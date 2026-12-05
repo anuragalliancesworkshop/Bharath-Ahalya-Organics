@@ -47,6 +47,10 @@ function RootNavigator() {
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="sign-up" />
       </Stack.Protected>
+
+      {/* Anyone, signed in or not (Google Play links to these on the web) */}
+      <Stack.Screen name="privacy" />
+      <Stack.Screen name="delete-account" />
     </Stack>
   );
 }

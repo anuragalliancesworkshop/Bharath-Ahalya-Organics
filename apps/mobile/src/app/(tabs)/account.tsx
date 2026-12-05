@@ -2,6 +2,7 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 import Constants from 'expo-constants';
+import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -99,6 +100,9 @@ export default function Account() {
 
             <View style={{ alignItems: 'center', gap: 6, marginTop: 8 }}>
               <Text style={st.muted}>Ahalya Organics · v{Constants.expoConfig?.version ?? '1.0.0'}</Text>
+              <Link href="/privacy" style={st.link}>
+                Privacy policy
+              </Link>
               <Credit />
             </View>
           </View>
@@ -113,4 +117,5 @@ const st = StyleSheet.create({
   body: { paddingHorizontal: 20, gap: 16 },
   section: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.forest900 },
   muted: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },
+  link: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest700, textDecorationLine: 'underline' },
 });

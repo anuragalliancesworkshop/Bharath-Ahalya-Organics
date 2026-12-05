@@ -1,0 +1,63 @@
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+
+// How to delete your account. Public (no sign-in needed): Google Play requires a web link to this,
+// at <appUrl>/delete-account.
+
+import { farm } from '@ahalya/brand/farm';
+import { router } from 'expo-router';
+import { Linking, Text } from 'react-native';
+
+import { B, Bullet, DocPage, P, Section } from '@/components/doc-page';
+import { Button } from '@/components/ui';
+import { useAuth } from '@/providers/auth';
+import { colors, fonts } from '@/theme';
+
+const email = farm.contact.email;
+const link = { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorationLine: 'underline' as const };
+
+export default function DeleteAccount() {
+  const { session } = useAuth();
+
+  return (
+    <DocPage title="Delete your account">
+      <P>
+        You can delete your {farm.name} account and all its data at any time, from the Android app or from this website (
+        {farm.appUrl.replace('https://', '')}).
+      </P>
+
+      <Section title="How">
+        <Bullet>Sign in to the app or the website.</Bullet>
+        <Bullet>
+          Open the <B>Account</B> tab.
+        </Bullet>
+        <Bullet>
+          Tap <B>Delete my account</B>, then <B>Yes, delete my account</B> to confirm.
+        </Bullet>
+      </Section>
+
+      <Section title="What gets deleted">
+        <P>
+          Your login (email and password), name, mobile number, delivery address and your whole order history. It’s deleted
+          permanently and straight away. Nothing is kept.
+        </P>
+      </Section>
+
+      <Section title="Can’t sign in?">
+        <P>
+          Email{' '}
+          <Text style={link} onPress={() => Linking.openURL(`mailto:${email}?subject=Delete my account`)}>
+            {email}
+          </Text>{' '}
+          from the email address on your account, and we’ll delete it for you.
+        </P>
+      </Section>
+
+      <Button
+        title={session ? 'Go to my account' : 'Sign in'}
+        icon={session ? 'person-circle-outline' : 'log-in-outline'}
+        onPress={() => router.navigate(session ? '/account' : '/sign-in')}
+      />
+    </DocPage>
+  );
+}

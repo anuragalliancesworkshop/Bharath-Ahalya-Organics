@@ -55,6 +55,48 @@ To use a real subdomain later (e.g. `app.ahalyaorganics.in`):
 - Add it under each project's **Settings → Domains** (free on Vercel).
 - Change `appUrl` in `farm.ts` and `site` in `apps/landing/astro.config.mjs`.
 
+## Publish to Google Play
+
+Builds run on Expo's build service (EAS, free plan) using [`eas.json`](eas.json). That file includes the two public Supabase values because `.env` isn't uploaded to the build servers.
+
+**Before submitting**
+- Put a real contact email in `contact.email` in [`packages/brand/src/farm.ts`](../../packages/brand/src/farm.ts).
+- Push, so the web app redeploys. The privacy and deletion pages show that email, and Google Play links to both pages:
+  - Privacy policy: `https://ahalyaorganics-app.vercel.app/privacy`
+  - Account deletion: `https://ahalyaorganics-app.vercel.app/delete-account`
+
+**Build** (from `apps/mobile`; you need a free Expo account)
+```bash
+npx eas-cli login
+npx eas-cli init                                        # first time only: adds the project id to app.json (commit it)
+npx eas-cli build -p android --profile production       # .aab for Play; say yes to generating a keystore
+npx eas-cli build -p android --profile preview          # optional: an .apk to install straight onto a phone
+```
+- EAS keeps the signing key, and `versionCode` goes up automatically with each build.
+- Bump `version` in `app.json` when you want users to see a new version number.
+- EAS needs `git` on the PATH; otherwise set `EAS_NO_VCS=1`.
+
+**Play Console** (play.google.com/console)
+1. **Create app:** name "Ahalya Organics", type App, free.
+2. **Store listing:**
+   - short description (80 characters) and full description
+   - 512×512 icon
+   - 1024×500 feature graphic
+   - at least 2 phone screenshots
+3. **App content:**
+   - Privacy policy: the URL above.
+   - App access: sign-in required. Give Google's reviewers a test customer login.
+   - Ads: none.
+   - Content rating questionnaire.
+   - Target audience: adults.
+   - Data safety:
+     - Collected: name, email, phone number, address and purchase history.
+     - Purpose: app functionality and account management.
+     - Not shared with anyone; encrypted in transit.
+     - Users can delete their data: give the deletion URL above.
+4. **Testing → Closed testing:** upload the `.aab` and add testers. New personal developer accounts must keep at least 12 testers opted in for 14 days before they can apply for **Production** access (check Google's current rule).
+5. **Production:** upload the same or a newer `.aab` and submit for review.
+
 ## Checks
 
 ```bash
@@ -69,8 +111,9 @@ src/
 ├── app/                 # screens (Expo Router: every file is a route)
 │   ├── _layout.tsx      # fonts, providers, signed-in / signed-out gating (Stack.Protected)
 │   ├── sign-in.tsx, sign-up.tsx, checkout.tsx
+│   ├── privacy.tsx, delete-account.tsx   # public pages (no sign-in), linked from Google Play
 │   └── (tabs)/          # Shop (index), Cart, Orders, Farm (admin), Account
-├── components/          # ui.tsx (buttons, inputs, stepper…), order-card.tsx
+├── components/          # ui.tsx (buttons, inputs, stepper…), order-card.tsx, doc-page.tsx
 ├── lib/                 # supabase client, types, formatting, useProducts
 ├── providers/           # auth (session + profile), cart (persisted on device)
 └── theme.ts             # brand colours + fonts (same palette as the landing site)

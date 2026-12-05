@@ -17,7 +17,7 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 - No payments in any app. Customers pay Bharath on delivery; he confirms the final amount after weighing.
 - Order flow: **Place order** saves the order in Supabase with status `placed` ("Awaiting confirmation"). Bharath accepts it in the app's Farm tab; only then does the customer get a **Chat with Bharath on WhatsApp** button with the order typed out. Status updates reach both sides live (Supabase Realtime).
-- The app's WhatsApp number is stored in the `app_settings` table, and Bharath edits it in Farm → Settings. `packages/brand/src/farm.ts` holds the landing site's contact details, plus `appUrl`, the web app address that the landing site's **Order Now** buttons link to.
+- The app's WhatsApp number is stored in the `app_settings` table, and Bharath edits it in Farm → Settings. `packages/brand/src/farm.ts` holds the contact details used by the landing site and by the app's privacy and account-deletion pages. It also holds `appUrl`, the web app address that the landing site's **Order Now** buttons link to.
 - Hosting: two Vercel projects, both built from this repo's `main` branch.
   - The landing site's project (root directory `apps/landing`) serves https://ahalyaorganics.vercel.app.
   - `ahalyaorganics-app` (root directory `apps/mobile`, build settings in `apps/mobile/vercel.json`) serves the web app at https://ahalyaorganics-app.vercel.app.
@@ -32,7 +32,11 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 - **Landing site:** live on Vercel. Its **Order Now** buttons (top nav and phone menu) now go to the web app. The hero's "Order on WhatsApp" button and the per-product links still open WhatsApp.
 - **Supabase:** live, schema applied.
 - **Web app:** the build works and renders. The `ahalyaorganics-app` Vercel project still has to be created; until it is, **Order Now** leads to a Vercel 404. Steps: `apps/mobile/README.md` → "Deploy the web version".
-- **Android app:** typecheck clean, **not yet published** to Google Play.
+- **Android app:** typecheck clean; the Android code bundle builds. Ready for Play but **not built or published yet**:
+  - EAS build settings are in `apps/mobile/eas.json`.
+  - The public `/privacy` and `/delete-account` pages are in the app and go live with the next push.
+  - It will be published from the owner's existing Google account.
+  - Steps: `apps/mobile/README.md` → "Publish to Google Play".
 - **Landing copy:** the AppTeaser and Journey sections still say online ordering is "coming soon".
 - **Placeholders:** the landing site's contact details and produce list are still samples. Search for `TODO`; Bharath has to supply the real values.
 
@@ -55,7 +59,10 @@ Checks: `npm run app:typecheck`. Run the app with `npm run app` (Expo Go on an A
 1. **Validate orders in the database.** The insert policy checks only `user_id` and `status`, so a customer can submit any prices or total. If `items` isn't a list, it crashes Bharath's Farm tab. Fix: a `before insert` trigger on `orders` that rebuilds items and the total from `products`.
 2. **Keep Supabase awake.** Free projects pause after 7 days with no activity. Add a daily ping as a free GitHub Action (promised in `supabase/README.md`, not done yet).
 3. **Password reset.** There's no "Forgot password", and Supabase's built-in email only delivers to the project's team members. Fixing this needs an email provider: ask Anurag before picking one (free tier only).
-4. **Google Play.** Needs the one-time $25 developer registration (ask Anurag first, per rule 1), a privacy-policy URL, and a web page where users can request account deletion. Build with the free EAS tier or locally.
+4. **Google Play.**
+   - Replace the placeholder `contact.email` in `farm.ts`. It shows on the privacy and deletion pages, and its domain doesn't exist.
+   - Then build with EAS and submit, following `apps/mobile/README.md`.
+   - New personal developer accounts need 12 testers for 14 days in closed testing before going to production.
 5. **Smaller app fixes:**
    - Checkout silently charges the new price if a price changes after the cart was shown (`checkout.tsx`).
    - A WhatsApp number typed with a leading 0 gives a broken link (`lib/whatsapp.ts`).

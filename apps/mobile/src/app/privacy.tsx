@@ -1,0 +1,100 @@
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+
+// Privacy policy. Public (no sign-in needed): Google Play links to it at <appUrl>/privacy.
+
+import { farm } from '@ahalya/brand/farm';
+import { Link } from 'expo-router';
+import { Linking, Text } from 'react-native';
+
+import { B, Bullet, DocPage, P, Section } from '@/components/doc-page';
+import { colors, fonts } from '@/theme';
+
+const email = farm.contact.email;
+const link = { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorationLine: 'underline' as const };
+
+export default function Privacy() {
+  return (
+    <DocPage title="Privacy policy" updated="5 December 2026">
+      <P>
+        {farm.name} is {farm.farmer.name}’s natural farm in {farm.location}. This app lets you order produce from the farm.
+        This page explains what the app collects, why, who can see it, and how to delete it.
+      </P>
+
+      <Section title="What we collect">
+        <Bullet>
+          <B>Your account:</B> name, mobile number, email address and password. The password is stored securely (hashed) by
+          our sign-in provider, and nobody at the farm can see it.
+        </Bullet>
+        <Bullet>
+          <B>Delivery details:</B> address, area and any note you add to an order.
+        </Bullet>
+        <Bullet>
+          <B>Your orders:</B> what you ordered, quantities, prices, status and when you ordered.
+        </Bullet>
+        <P>
+          The app does not collect payment details, your location, contacts or photos. It has no ads, no analytics and no
+          tracking.
+        </P>
+      </Section>
+
+      <Section title="Why">
+        <P>Only to take your orders, deliver them, and contact you about them.</P>
+      </Section>
+
+      <Section title="Who can see it">
+        <Bullet>
+          {farm.farmer.name.split(' ')[0]} sees your name, mobile number, address, note and orders, so he can deliver them and
+          call you if needed.
+        </Bullet>
+        <Bullet>
+          Everything is stored with Supabase, our database provider, on servers in Australia, and is sent over encrypted
+          (HTTPS) connections.
+        </Bullet>
+        <Bullet>We never sell your data or share it with anyone else.</Bullet>
+        <Bullet>
+          If you tap <B>Chat with Bharath on WhatsApp</B>, WhatsApp opens with your order typed out. Anything you send there is
+          covered by WhatsApp’s own privacy policy.
+        </Bullet>
+      </Section>
+
+      <Section title="On your device">
+        <P>The app keeps your cart and your sign-in on your phone (or in your browser), so they survive closing the app.</P>
+      </Section>
+
+      <Section title="How long we keep it">
+        <P>
+          For as long as you have an account. You can change your details at any time in the <B>Account</B> tab.
+        </P>
+      </Section>
+
+      <Section title="Deleting your account">
+        <P>
+          In the app, open <B>Account</B> and tap <B>Delete my account</B>. This permanently deletes your login, delivery
+          details and order history straight away.{' '}
+          <Link href="/delete-account" style={link}>
+            More about deleting your account
+          </Link>
+        </P>
+      </Section>
+
+      <Section title="Children">
+        <P>The app is meant for adults ordering for their household, not for children.</P>
+      </Section>
+
+      <Section title="Contact">
+        <P>
+          Questions about your data? Email{' '}
+          <Text style={link} onPress={() => Linking.openURL(`mailto:${email}`)}>
+            {email}
+          </Text>
+          .
+        </P>
+      </Section>
+
+      <Section title="Changes">
+        <P>If this policy changes, we’ll update this page and the date at the top.</P>
+      </Section>
+    </DocPage>
+  );
+}

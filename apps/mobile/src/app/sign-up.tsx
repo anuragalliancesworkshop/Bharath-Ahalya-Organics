@@ -2,7 +2,7 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -56,6 +56,12 @@ export default function SignUp() {
             <Field label="Password" value={password} onChangeText={setPassword} placeholder="At least 6 characters" secureTextEntry autoComplete="new-password" textContentType="newPassword" onSubmitEditing={create} />
             {error ? <Notice text={error} /> : null}
             <Button title="Create account" variant="sun" onPress={create} loading={busy} />
+            <Text style={st.legal}>
+              How we use your details:{' '}
+              <Link href="/privacy" style={st.legalLink}>
+                Privacy policy
+              </Link>
+            </Text>
           </View>
 
           <Credit style={{ marginTop: 28 }} />
@@ -71,4 +77,6 @@ const st = StyleSheet.create({
   title: { fontFamily: fonts.display, fontSize: 30, color: colors.forest900 },
   sub: { fontFamily: fonts.body, fontSize: 15, color: colors.inkSoft, marginTop: 6, marginBottom: 24 },
   form: { gap: 14 },
+  legal: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, textAlign: 'center' },
+  legalLink: { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorationLine: 'underline' },
 });
