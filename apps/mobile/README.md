@@ -1,8 +1,61 @@
-# apps/mobile: Android app (phase 3, not started)
+# apps/mobile: Ahalya Organics app
 
-An APK built by wrapping `apps/web` with **Capacitor**, so it shares one codebase and one Supabase backend with the website.
+Android app (and web version) built with **Expo SDK 58 + Expo Router**. It talks directly to Supabase; there is no separate backend.
 
-See [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#3-mobile-app-after-the-web-app).
+## What it does
+
+| Screen | For | What |
+|---|---|---|
+| Sign in / Create account | Everyone | Email + password (Supabase Auth). Name and mobile are saved to the profile on sign-up |
+| Shop | Customers | Products from Supabase, category filters, + / − in each product's step (0.5 kg, 1 bunch…), out-of-stock items greyed |
+| Cart | Customers | Kept on the phone; prices and stock re-synced with the server |
+| Checkout | Customers | Delivery details (remembered for next time), then **Place order**, which saves to `orders`. Pay on delivery, no online payment |
+| My orders | Customers | Order history with **live** status (Supabase Realtime). Shows "Awaiting confirmation" until Bharath accepts; then a **Chat with Bharath on WhatsApp** button opens his chat with the order typed out |
+| Account | Customers | Edit details, sign out, **delete account** (Google Play requirement) |
+| Farm | Bharath only | **Orders:** new orders appear live; **Accept order**, then Start harvesting → Out for delivery → Mark delivered, or Cancel; tap-to-call. **Products:** stock on/off, prices. **Settings:** the WhatsApp number customers chat with |
+
+## Order flow
+
+```
+Customer: Place order ──► "Awaiting confirmation"
+Bharath:  Farm tab shows it instantly ──► Accept order
+Customer: status flips to "Confirmed" instantly ──► "Chat with Bharath on WhatsApp"
+```
+
+The Farm tab only appears for accounts with `is_admin = true` (see [supabase/README.md](../../supabase/README.md)).
+
+## Run it
+
+From the repo root:
+
+```bash
+npm install
+npm run app        # Expo dev server: scan the QR code with the free Expo Go app on an Android phone
+npm run app:web    # same app in the browser at http://localhost:8081
+```
+
+Config lives in `apps/mobile/.env` (Supabase URL + publishable key; public values only).
+
+## Checks
+
+```bash
+npm run app:typecheck
+npx expo-doctor          # from apps/mobile
+```
+
+## Code map
+
+```
+src/
+├── app/                 # screens (Expo Router: every file is a route)
+│   ├── _layout.tsx      # fonts, providers, signed-in / signed-out gating (Stack.Protected)
+│   ├── sign-in.tsx, sign-up.tsx, checkout.tsx
+│   └── (tabs)/          # Shop (index), Cart, Orders, Farm (admin), Account
+├── components/          # ui.tsx (buttons, inputs, stepper…), order-card.tsx
+├── lib/                 # supabase client, types, formatting, useProducts
+├── providers/           # auth (session + profile), cart (persisted on device)
+└── theme.ts             # brand colours + fonts (same palette as the landing site)
+```
 
 ---
 Developed & maintained by [Anurag Gurumurthy](https://anuraggurumurthy.in).

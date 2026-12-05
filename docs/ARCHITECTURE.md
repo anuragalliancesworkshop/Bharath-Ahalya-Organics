@@ -2,55 +2,48 @@
 
 > Ahalya Organics · designed, developed & maintained by [Anurag Gurumurthy](https://anuraggurumurthy.in)
 
-## The three pieces
+Everything runs on free plans. There is one app and one database: the app talks to Supabase directly, with no separate backend. There are no online payments; customers pay Bharath on delivery.
+
+## The pieces
 
 ```
-                ┌──────────────────────────┐
-                │   packages/brand         │  colours · farm facts · produce list
-                └────────────┬─────────────┘
-          ┌──────────────────┼──────────────────────┐
-          ▼                  ▼                      ▼
- ┌─────────────────┐ ┌──────────────────┐ ┌───────────────────┐
- │ 1. apps/landing │ │ 2. apps/web      │ │ 3. apps/mobile    │
- │ Astro, static   │ │ Next.js          │ │ Capacitor shell   │
- │ Vercel CDN      │ │ Vercel functions │ │ around apps/web   │
- └─────────────────┘ └────────┬─────────┘ └─────────┬─────────┘
-                              │                     │
-                              ▼                     ▼
-                     ┌────────────────────────────────────┐
-                     │ Supabase: Postgres + Auth + Storage│
-                     └────────────────────────────────────┘
+ ┌──────────────────────┐        ┌──────────────────────────────────┐
+ │ 1. apps/landing      │        │ 2. apps/mobile                   │
+ │ Astro, static        │        │ Expo (React Native)              │
+ │ Vercel CDN           │        │ Android app → Google Play        │
+ │ the farm's story     │        │ (+ web version on Vercel later)  │
+ └──────────────────────┘        └────────────────┬─────────────────┘
+                                                  │ sign in · browse · order
+                                                  ▼
+                                   ┌──────────────────────────────┐
+                                   │ supabase/                    │
+                                   │ auth (email + password)      │
+                                   │ products · profiles · orders │
+                                   │ product-photos bucket        │
+                                   └──────────────────────────────┘
 ```
 
-## 1. Landing site (built)
+Shared brand colours and farm facts live in `packages/brand`.
 
-- **Astro, static output.** Zero JavaScript framework shipped; a few small inline scripts handle animation.
-- Ordering is via WhatsApp deep links (`wa.me`) until piece 2 exists, so the site works for customers from day one.
-- Hosted on Vercel's free plan. Static files never go down or cold-start.
+## 1. Landing site (live)
 
-## 2. Web ordering app (next phase)
+- **Astro, static output**, hosted on Vercel's free plan.
 
-**Vercel can run an app with a database.** Vercel hosts the code (pages + API routes as serverless functions), and the database lives with a managed provider that Vercel connects to. The recommended setup:
+## 2. Ordering app (built, not yet published)
 
-- **Next.js** on Vercel at e.g. `shop.ahalyaorganics.in` (or `/shop` on the same domain).
-- **Supabase** (free tier) for:
-  - Postgres tables: `products`, `orders`, `order_items`, `customers`, `harvest_slots`
-  - Auth: phone OTP login, which suits Indian customers better than passwords
-  - Storage: product photos that Bharath uploads from his phone
-- **Razorpay** for UPI/card payments, or start with cash on delivery.
-- A simple `/admin` area so Bharath can mark what's harvest-ready and see today's orders.
-- `packages/brand/src/produce.ts` becomes the seed data for the `products` table.
+- **Expo SDK 58 + Expo Router** in `apps/mobile`. The same code builds the Android app and a web version.
+- **Accounts:** Supabase email + password. A profile row (name, phone, address) is created automatically on sign-up. Customers can delete their account in the app, as Google Play requires.
+- **Shop and cart:** products read from Supabase; the cart is kept on the phone with per-product quantity steps (0.5 kg, 1 bunch…).
+- **Place order:** saved to the `orders` table. Customers follow its status in *My orders*.
+- **Farm tab (Bharath only):** all open orders with customer details and tap-to-call, status updates, stock toggles and price edits.
 
-## 3. Mobile app (after the web app)
+Details: [`apps/mobile/README.md`](../apps/mobile/README.md).
 
-The cheapest path to an APK that reuses everything from piece 2:
+## 3. Supabase (live)
 
-- **Capacitor** wraps the web app in a native Android shell, producing a real APK / Play Store bundle.
-- The same code, the same Supabase backend and the same features ship to both web and Android, with one codebase to maintain.
-- Native extras when needed: push notifications ("your greens were harvested!"), camera for Bharath's admin uploads.
-- If the app later needs a fully native feel, React Native / Expo is the upgrade path, still talking to the same Supabase backend.
+See [`supabase/README.md`](../supabase/README.md) for setup and [`supabase/schema.sql`](../supabase/schema.sql) for the full schema and security rules.
 
 ## Why one repo
 
-- Brand, contact details and product data are written once in `packages/` and shared.
-- Each app deploys independently: the landing site keeps running untouched while the shop is being built.
+- Brand, contact details and product data are defined once and shared.
+- Each piece deploys independently: the landing site keeps running untouched while the app is built.

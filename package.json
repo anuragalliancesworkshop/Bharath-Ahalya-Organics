@@ -14,7 +14,10 @@
   "scripts": {
     "dev": "npm run dev -w @ahalya/landing",
     "build": "npm run build -w @ahalya/landing",
-    "preview": "npm run preview -w @ahalya/landing"
+    "preview": "npm run preview -w @ahalya/landing",
+    "app": "npm run start -w @ahalya/mobile",
+    "app:web": "npm run web -w @ahalya/mobile",
+    "app:typecheck": "npm run typecheck -w @ahalya/mobile"
   },
   "engines": {
     "node": ">=20"

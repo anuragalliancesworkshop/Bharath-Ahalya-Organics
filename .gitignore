@@ -4,6 +4,8 @@ dist/
 .vercel/
 .next/
 .expo/
+supabase/.temp/
+supabase/.branches/
 .env
 .env.*
 !.env.example

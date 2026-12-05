@@ -1,0 +1,52 @@
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Tabs } from 'expo-router';
+import type { ComponentProps } from 'react';
+import type { ColorValue } from 'react-native';
+
+import { useAuth } from '@/providers/auth';
+import { useCart } from '@/providers/cart';
+import { colors, fonts } from '@/theme';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+const icon =
+  (name: IconName, active: IconName) =>
+  ({ color, focused, size }: { color: ColorValue; focused: boolean; size: number }) => (
+    <Ionicons name={focused ? active : name} size={size - 2} color={(color ?? colors.forest800) as string} />
+  );
+
+export default function TabsLayout() {
+  const { isAdmin } = useAuth();
+  const { count } = useCart();
+
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.forest800,
+        tabBarInactiveTintColor: '#8a978c',
+        tabBarStyle: { backgroundColor: colors.cream50, borderTopColor: colors.cream200 },
+        tabBarLabelStyle: { fontFamily: fonts.bodyBold, fontSize: 11 },
+      }}>
+      <Tabs.Screen name="index" options={{ title: 'Shop', tabBarIcon: icon('leaf-outline', 'leaf') }} />
+      <Tabs.Screen
+        name="cart"
+        options={{
+          title: 'Cart',
+          tabBarIcon: icon('basket-outline', 'basket'),
+          tabBarBadge: count > 0 ? count : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.turmeric500, color: colors.forest950, fontFamily: fonts.bodyBold },
+        }}
+      />
+      <Tabs.Screen name="orders" options={{ title: 'Orders', tabBarIcon: icon('receipt-outline', 'receipt') }} />
+      <Tabs.Screen
+        name="admin"
+        options={{ title: 'Farm', tabBarIcon: icon('storefront-outline', 'storefront'), href: isAdmin ? undefined : null }}
+      />
+      <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: icon('person-circle-outline', 'person-circle') }} />
+    </Tabs>
+  );
+}

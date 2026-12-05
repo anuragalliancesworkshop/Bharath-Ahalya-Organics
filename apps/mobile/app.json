@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Ahalya Organics",
+    "slug": "ahalya-organics",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "ahalya",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F6EEDD",
+    "android": {
+      "package": "in.ahalyaorganics.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F6EEDD",
+        "foregroundImage": "./assets/images/adaptive-icon.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "ios": {
+      "bundleIdentifier": "in.ahalyaorganics.app"
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F6EEDD",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 220
+        }
+      ]
+    ],
+    "experiments": {
+      "reactCompiler": true
+    }
+  }
+}

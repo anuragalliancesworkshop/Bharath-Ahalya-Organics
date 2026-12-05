@@ -1,0 +1,82 @@
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+
+import type { OrderStatus, Unit } from './types';
+
+/** ₹1,250 or ₹62.50, with Indian digit grouping. */
+export function money(n: number): string {
+  const fixed = Math.round(n * 100) / 100;
+  const [whole, dec] = fixed.toFixed(2).split('.');
+  const lastThree = whole.slice(-3);
+  const rest = whole.slice(0, -3);
+  const grouped = rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + lastThree : lastThree;
+  return `₹${grouped}${dec === '00' ? '' : '.' + dec}`;
+}
+
+/** Trim float noise: 1.5000000001 → "1.5". */
+export function num(n: number): string {
+  return String(Math.round(n * 100) / 100);
+}
+
+const plural: Partial<Record<Unit, string>> = { bunch: 'bunches', piece: 'pieces', pack: 'packs', litre: 'litres' };
+
+/** "1.5 kg", "3 bunches", "1 dozen". */
+export function qtyLabel(qty: number, unit: Unit): string {
+  const word = qty !== 1 && plural[unit] ? plural[unit] : unit;
+  return `${num(qty)} ${word}`;
+}
+
+export function perUnit(unit: Unit): string {
+  return unit === 'piece' ? 'each' : `per ${unit}`;
+}
+
+export const statusInfo: Record<OrderStatus, { label: string; bg: string; fg: string }> = {
+  placed: { label: 'Awaiting confirmation', bg: '#f0e4c8', fg: '#5e3d1f' },
+  confirmed: { label: 'Confirmed', bg: '#e4edd8', fg: '#275a34' },
+  harvesting: { label: 'Harvesting', bg: '#d6e6c6', fg: '#1c4427' },
+  out_for_delivery: { label: 'Out for delivery', bg: '#f6dca0', fg: '#5e3d1f' },
+  delivered: { label: 'Delivered', bg: '#275a34', fg: '#fcf8ef' },
+  cancelled: { label: 'Cancelled', bg: '#f1d5cd', fg: '#8c3424' },
+};
+
+/** The next step in the order's life, for Bharath's admin screen. */
+export function nextStatus(s: OrderStatus): OrderStatus | null {
+  const flow: OrderStatus[] = ['placed', 'confirmed', 'harvesting', 'out_for_delivery', 'delivered'];
+  const i = flow.indexOf(s);
+  return i >= 0 && i < flow.length - 1 ? flow[i + 1] : null;
+}
+
+/** Button text on Bharath's side for moving an order to `next`. */
+export function actionLabel(next: OrderStatus): string {
+  switch (next) {
+    case 'confirmed':
+      return 'Accept order';
+    case 'harvesting':
+      return 'Start harvesting';
+    case 'out_for_delivery':
+      return 'Out for delivery';
+    case 'delivered':
+      return 'Mark delivered';
+    default:
+      return statusInfo[next].label;
+  }
+}
+
+export function shortDate(iso: string): string {
+  const d = new Date(iso);
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const h = d.getHours();
+  const m = String(d.getMinutes()).padStart(2, '0');
+  return `${d.getDate()} ${months[d.getMonth()]}, ${h % 12 || 12}:${m} ${h < 12 ? 'am' : 'pm'}`;
+}
+
+/** Turn Supabase/auth errors into something a customer understands. */
+export function friendlyError(message: string | undefined): string {
+  const m = (message ?? '').toLowerCase();
+  if (m.includes('invalid login')) return 'That email and password don’t match. Please try again.';
+  if (m.includes('already registered') || m.includes('already been registered')) return 'An account with this email already exists. Try signing in.';
+  if (m.includes('password') && m.includes('6')) return 'Password must be at least 6 characters.';
+  if (m.includes('email') && m.includes('invalid')) return 'Please enter a valid email address.';
+  if (m.includes('network') || m.includes('fetch')) return 'Can’t reach the farm right now. Check your internet and try again.';
+  return message || 'Something went wrong. Please try again.';
+}

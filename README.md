@@ -9,8 +9,8 @@ One repo, three products, built in phases:
 | # | Product | Folder | Status | Hosting |
 |---|---------|--------|--------|---------|
 | 1 | **Landing website**: tells the farm's story, takes orders via WhatsApp | [`apps/landing`](apps/landing) | ✅ Built | Vercel (static, free tier) |
-| 2 | **Web ordering app**: browse, cart, checkout, order tracking, admin for Bharath | [`apps/web`](apps/web) | 📝 Planned | Vercel + Supabase |
-| 3 | **Mobile app**: Android APK (iOS later) | [`apps/mobile`](apps/mobile) | 📝 Planned | Play Store / direct APK |
+| 2 | **Ordering app**: accounts, browse produce, cart, place order via WhatsApp | [`apps/mobile`](apps/mobile) | 📝 Next | Google Play (Expo), web version on Vercel later |
+| – | **Backend**: products, customers, orders, photos | [`supabase`](supabase) | ✅ Schema ready | Supabase free plan |
 
 Shared code lives in [`packages/`](packages):
 
@@ -20,10 +20,11 @@ Shared code lives in [`packages/`](packages):
 .
 ├── apps/
 │   ├── landing/        # 1. Astro static site → Vercel
-│   ├── web/            # 2. (planned) Next.js ordering app
-│   └── mobile/         # 3. (planned) Android app
+│   └── mobile/         # 2. (next) Expo ordering app → Google Play
 ├── packages/
 │   └── brand/          # shared tokens, farm facts, produce data
+├── supabase/
+│   └── schema.sql      # database tables, security rules, sample products
 ├── docs/
 │   └── ARCHITECTURE.md # how the three pieces fit together
 └── package.json        # npm workspaces root

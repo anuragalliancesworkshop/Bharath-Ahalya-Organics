@@ -1,0 +1,288 @@
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
+import type { ComponentProps, ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+
+import { qtyLabel, statusInfo } from '@/lib/format';
+import type { OrderStatus, Unit } from '@/lib/types';
+import { colors, fonts, radius } from '@/theme';
+
+/* ── Layout ───────────────────────────────────────────── */
+
+export function Screen({
+  children,
+  edges = ['top'],
+  style,
+}: {
+  children: ReactNode;
+  edges?: Edge[];
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <SafeAreaView edges={edges} style={[{ flex: 1, backgroundColor: colors.cream100 }, style]}>
+      {children}
+    </SafeAreaView>
+  );
+}
+
+export function Header({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+  return (
+    <View style={s.header}>
+      <View style={{ flex: 1 }}>
+        {subtitle ? <Text style={s.eyebrow}>{subtitle}</Text> : null}
+        <Text style={s.h1}>{title}</Text>
+      </View>
+      {right}
+    </View>
+  );
+}
+
+export function Logo({ size = 44 }: { size?: number }) {
+  return (
+    <Image
+      source={require('@/assets/images/logo.png')}
+      style={{ width: size, height: size, borderRadius: size / 2 }}
+      contentFit="cover"
+      accessibilityLabel="Ahalya Organics"
+    />
+  );
+}
+
+/* ── Text ─────────────────────────────────────────────── */
+
+export function T({ style, ...rest }: ComponentProps<typeof Text>) {
+  return <Text style={[s.body, style]} {...rest} />;
+}
+
+/* ── Buttons ──────────────────────────────────────────── */
+
+type Variant = 'primary' | 'sun' | 'ghost' | 'danger';
+
+export function Button({
+  title,
+  onPress,
+  variant = 'primary',
+  loading,
+  disabled,
+  icon,
+  style,
+}: {
+  title: string;
+  onPress?: () => void;
+  variant?: Variant;
+  loading?: boolean;
+  disabled?: boolean;
+  icon?: ComponentProps<typeof Ionicons>['name'];
+  style?: StyleProp<ViewStyle>;
+}) {
+  const v = buttonVariants[variant];
+  const off = disabled || loading;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={off ? undefined : onPress}
+      style={({ pressed }) => [
+        s.btn,
+        { backgroundColor: v.bg, borderColor: v.border, opacity: off ? 0.55 : 1 },
+        pressed && !off && { transform: [{ scale: 0.97 }] },
+        style,
+      ]}>
+      {loading ? (
+        <ActivityIndicator color={v.fg} />
+      ) : (
+        <>
+          {icon ? <Ionicons name={icon} size={18} color={v.fg} /> : null}
+          <Text style={[s.btnText, { color: v.fg }]}>{title}</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+const buttonVariants: Record<Variant, { bg: string; fg: string; border: string }> = {
+  primary: { bg: colors.forest800, fg: colors.cream50, border: colors.forest800 },
+  sun: { bg: colors.turmeric500, fg: colors.forest950, border: colors.turmeric500 },
+  ghost: { bg: 'transparent', fg: colors.forest800, border: colors.forest800 },
+  danger: { bg: 'transparent', fg: colors.tomato500, border: colors.tomato500 },
+};
+
+export function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={[s.chip, active && { backgroundColor: colors.forest800 }]}>
+      <Text style={[s.chipText, active && { color: colors.cream50 }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/* ── Forms ────────────────────────────────────────────── */
+
+export function Field({ label, hint, ...input }: TextInputProps & { label: string; hint?: string }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={s.label}>{label}</Text>
+      <TextInput placeholderTextColor="#8f9a8f" style={[s.input, input.multiline && { minHeight: 84, textAlignVertical: 'top' }]} {...input} />
+      {hint ? <Text style={s.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export function Notice({ text, tone = 'error' }: { text: string; tone?: 'error' | 'success' | 'info' }) {
+  const palette = {
+    error: { bg: '#f8e1da', fg: '#8c3424', icon: 'alert-circle' as const },
+    success: { bg: colors.sage100, fg: colors.forest800, icon: 'checkmark-circle' as const },
+    info: { bg: '#f6e7c4', fg: colors.soil500, icon: 'information-circle' as const },
+  }[tone];
+  return (
+    <View style={[s.notice, { backgroundColor: palette.bg }]}>
+      <Ionicons name={palette.icon} size={18} color={palette.fg} />
+      <Text style={[s.noticeText, { color: palette.fg }]}>{text}</Text>
+    </View>
+  );
+}
+
+/* ── Shop bits ────────────────────────────────────────── */
+
+export function Stepper({
+  qty,
+  unit,
+  onAdd,
+  onRemove,
+  disabled,
+}: {
+  qty: number;
+  unit: Unit;
+  onAdd: () => void;
+  onRemove: () => void;
+  disabled?: boolean;
+}) {
+  if (qty <= 0) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Add to cart"
+        disabled={disabled}
+        onPress={onAdd}
+        style={({ pressed }) => [s.addBtn, disabled && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.95 }] }]}>
+        <Ionicons name="add" size={18} color={colors.cream50} />
+        <Text style={s.addText}>Add</Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={s.stepper}>
+      <Pressable accessibilityLabel="Less" onPress={onRemove} hitSlop={8} style={s.stepBtn}>
+        <Ionicons name="remove" size={18} color={colors.forest800} />
+      </Pressable>
+      <Text style={s.stepQty}>{qtyLabel(qty, unit)}</Text>
+      <Pressable accessibilityLabel="More" onPress={onAdd} hitSlop={8} style={s.stepBtn}>
+        <Ionicons name="add" size={18} color={colors.forest800} />
+      </Pressable>
+    </View>
+  );
+}
+
+export function ProductThumb({ emoji, photo, size = 56 }: { emoji: string | null; photo: string | null; size?: number }) {
+  return (
+    <View style={[s.thumb, { width: size, height: size, borderRadius: size * 0.3 }]}>
+      {photo ? (
+        <Image source={{ uri: photo }} style={{ width: size, height: size }} contentFit="cover" />
+      ) : (
+        <Text style={{ fontSize: size * 0.55 }}>{emoji ?? '🌱'}</Text>
+      )}
+    </View>
+  );
+}
+
+export function StatusPill({ status }: { status: OrderStatus }) {
+  const info = statusInfo[status];
+  return (
+    <View style={[s.pill, { backgroundColor: info.bg }]}>
+      <Text style={[s.pillText, { color: info.fg }]}>{info.label}</Text>
+    </View>
+  );
+}
+
+export function Empty({ icon, title, text, action }: { icon: ComponentProps<typeof Ionicons>['name']; title: string; text: string; action?: ReactNode }) {
+  return (
+    <View style={s.empty}>
+      <View style={s.emptyIcon}>
+        <Ionicons name={icon} size={34} color={colors.forest700} />
+      </View>
+      <Text style={s.h2}>{title}</Text>
+      <Text style={[s.body, { textAlign: 'center', color: colors.inkSoft }]}>{text}</Text>
+      {action}
+    </View>
+  );
+}
+
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[s.card, style]}>{children}</View>;
+}
+
+/* ── Credit ───────────────────────────────────────────── */
+
+export function Credit({ style }: { style?: StyleProp<TextStyle> }) {
+  return (
+    <Text style={[s.credit, style]}>
+      Designed, developed & maintained by{' '}
+      <Text
+        accessibilityRole="link"
+        style={s.creditLink}
+        onPress={() => Linking.openURL('https://anuraggurumurthy.in')}>
+        Anurag Gurumurthy ↗
+      </Text>
+    </Text>
+  );
+}
+
+/* ── Styles ───────────────────────────────────────────── */
+
+export const s = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 },
+  eyebrow: { fontFamily: fonts.bodyBold, fontSize: 12, letterSpacing: 1.6, textTransform: 'uppercase', color: colors.forest600, marginBottom: 2 },
+  h1: { fontFamily: fonts.display, fontSize: 30, color: colors.forest900, letterSpacing: -0.6 },
+  h2: { fontFamily: fonts.displayBold, fontSize: 21, color: colors.forest900 },
+  body: { fontFamily: fonts.body, fontSize: 15, color: colors.ink, lineHeight: 21 },
+  btn: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', minHeight: 52, paddingHorizontal: 22, borderRadius: radius.pill, borderWidth: 2 },
+  btnText: { fontFamily: fonts.bodyBold, fontSize: 16, letterSpacing: 0.3 },
+  chip: { paddingHorizontal: 16, height: 38, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.forest800 },
+  chipText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
+  label: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
+  hint: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
+  input: { fontFamily: fonts.body, fontSize: 16, color: colors.ink, backgroundColor: colors.cream50, borderWidth: 1.5, borderColor: colors.cream300, borderRadius: radius.sm, paddingHorizontal: 14, paddingVertical: 12 },
+  notice: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 12, borderRadius: radius.sm },
+  noticeText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 19 },
+  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.forest800, paddingHorizontal: 14, height: 38, borderRadius: radius.pill },
+  addText: { fontFamily: fonts.bodyBold, color: colors.cream50, fontSize: 14 },
+  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.sage100, borderRadius: radius.pill, height: 38, paddingHorizontal: 4 },
+  stepBtn: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cream50 },
+  stepQty: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest900, minWidth: 64, textAlign: 'center' },
+  thumb: { backgroundColor: colors.sage100, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  pill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
+  pillText: { fontFamily: fonts.bodyBold, fontSize: 12 },
+  empty: { alignItems: 'center', gap: 10, paddingHorizontal: 32, paddingVertical: 56 },
+  emptyIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.sage100, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  card: { backgroundColor: colors.cream50, borderRadius: radius.md, padding: 16, borderWidth: 1, borderColor: colors.cream200 },
+  credit: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft, textAlign: 'center' },
+  creditLink: { fontFamily: fonts.bodyBold, color: colors.forest700 },
+});
