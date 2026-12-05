@@ -1,0 +1,216 @@
+---
+import Base from "../layouts/Base.astro";
+import Nav from "../components/Nav.astro";
+import Hero from "../components/Hero.astro";
+import Ticker from "../components/Ticker.astro";
+import Farmer from "../components/Farmer.astro";
+import Promise from "../components/Promise.astro";
+import Produce from "../components/Produce.astro";
+import Journey from "../components/Journey.astro";
+import Stats from "../components/Stats.astro";
+import AppTeaser from "../components/AppTeaser.astro";
+import Footer from "../components/Footer.astro";
+---
+
+<Base>
+  <div class="progress" data-progress aria-hidden="true"></div>
+  <Nav />
+  <main>
+    <Hero />
+    <Ticker />
+    <Farmer />
+    <Promise />
+    <Produce />
+    <Journey />
+    <Stats />
+    <AppTeaser />
+  </main>
+  <Footer />
+</Base>
+
+<script>
+  console.log(
+    "%c🌱 Ahalya Organics %c Designed, developed & maintained by Anurag Gurumurthy → https://anuraggurumurthy.in",
+    "background:#1c4427;color:#f6eedd;padding:4px 8px;border-radius:4px 0 0 4px;font-weight:700",
+    "background:#d99a2b;color:#0f2416;padding:4px 8px;border-radius:0 4px 4px 0",
+  );
+
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  // 0. Split section titles into words so they can rise one at a time
+  if (!reduce) {
+    document.querySelectorAll<HTMLElement>(".section-title").forEach((title) => {
+      let wi = 0;
+      const split = (node: Node) => {
+        [...node.childNodes].forEach((child) => {
+          if (child.nodeType === Node.TEXT_NODE) {
+            const frag = document.createDocumentFragment();
+            (child.textContent ?? "").split(/(\s+)/).forEach((part) => {
+              if (!part) return;
+              if (/^\s+$/.test(part)) return frag.append(" ");
+              const outer = document.createElement("span");
+              outer.className = "sw";
+              const inner = document.createElement("span");
+              inner.style.setProperty("--wi", String(wi++));
+              inner.textContent = part;
+              outer.append(inner);
+              frag.append(outer);
+            });
+            child.replaceWith(frag);
+          } else if (child.nodeType === Node.ELEMENT_NODE && (child as Element).tagName !== "BR") {
+            split(child);
+          }
+        });
+      };
+      title.setAttribute("aria-label", title.textContent?.replace(/\s+/g, " ").trim() ?? "");
+      split(title);
+      title.classList.add("split");
+    });
+  }
+
+  // 1. Reveal on scroll
+  const revealer = new IntersectionObserver(
+    (entries) =>
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add("in");
+          revealer.unobserve(e.target);
+        }
+      }),
+    { rootMargin: "0px 0px -8% 0px", threshold: 0.12 },
+  );
+  document.querySelectorAll("[data-reveal]").forEach((el) => revealer.observe(el));
+
+  // 2. Count-up numbers (zeros count *down* — "0 pesticides" lands harder that way)
+  const counter = new IntersectionObserver(
+    (entries) =>
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        counter.unobserve(e.target);
+        const el = e.target as HTMLElement;
+        const to = Number(el.dataset.count);
+        const from = to === 0 ? 60 : 0;
+        if (reduce) return;
+        const start = performance.now();
+        const dur = 1600;
+        const tick = (now: number) => {
+          const p = Math.min(1, (now - start) / dur);
+          const eased = 1 - Math.pow(1 - p, 4);
+          el.textContent = String(Math.round(from + (to - from) * eased));
+          if (p < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+    { threshold: 0.6 },
+  );
+  document.querySelectorAll("[data-count]").forEach((el) => counter.observe(el));
+
+  // 3. Scroll-linked: hero parallax + journey vine
+  const layers = [...document.querySelectorAll<SVGGElement>("[data-depth]")];
+  const journey = document.querySelector<HTMLElement>("[data-journey]");
+  const vine = document.querySelector<SVGPathElement>("[data-vine]");
+  const steps = [...document.querySelectorAll<HTMLElement>("[data-step]")];
+
+  const progress = document.querySelector<HTMLElement>("[data-progress]");
+
+  let ticking = false;
+  const onScroll = () => {
+    const y = window.scrollY;
+    const vh = window.innerHeight;
+    const max = document.documentElement.scrollHeight - vh;
+    progress?.style.setProperty("--p", String(max > 0 ? y / max : 0));
+
+    if (!reduce && y < vh * 1.5) {
+      layers.forEach((l) => {
+        l.style.transform = `translateY(${y * Number(l.dataset.depth)}px)`;
+      });
+    }
+
+    if (journey && vine) {
+      const r = journey.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, (vh * 0.6 - r.top) / (r.height - vh * 0.3)));
+      vine.style.setProperty("--vine", String(1 - p));
+      steps.forEach((s) => {
+        s.classList.toggle("lit", s.getBoundingClientRect().top < vh * 0.62);
+      });
+    }
+    ticking = false;
+  };
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(onScroll);
+      }
+    },
+    { passive: true },
+  );
+  onScroll();
+
+  // 5. Tap / click the hero field → a burst of leaves
+  const hero = document.querySelector<HTMLElement>(".hero");
+  const leafColors = ["#356b40", "#7fa66a", "#9dbb88", "#d99a2b", "#f0c46a"];
+  if (hero && !reduce) {
+    hero.addEventListener("pointerdown", (e) => {
+      if ((e.target as Element).closest("a, button")) return;
+      for (let i = 0; i < 14; i++) {
+        const leaf = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        leaf.setAttribute("viewBox", "0 0 24 24");
+        leaf.setAttribute("class", "burst-leaf");
+        leaf.innerHTML = `<path d="M4 20C4 9 11 4 20 4c0 9-5 16-16 16z" fill="${leafColors[i % leafColors.length]}"/>`;
+        leaf.style.left = `${e.clientX - 9}px`;
+        leaf.style.top = `${e.clientY - 9}px`;
+        document.body.append(leaf);
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 60 + Math.random() * 110;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist - 40;
+        const rot = (Math.random() - 0.5) * 720;
+        leaf
+          .animate(
+            [
+              { transform: "translate(0,0) scale(0.3) rotate(0deg)", opacity: 1 },
+              { transform: `translate(${dx}px, ${dy}px) scale(1.2) rotate(${rot / 2}deg)`, opacity: 1, offset: 0.45 },
+              { transform: `translate(${dx * 1.3}px, ${dy + 140}px) scale(0.9) rotate(${rot}deg)`, opacity: 0 },
+            ],
+            { duration: 1100 + Math.random() * 500, easing: "cubic-bezier(.2,.7,.4,1)" },
+          )
+          .finished.then(() => leaf.remove());
+      }
+    });
+  }
+
+  // 6. Magnetic buttons (mouse only)
+  if (!reduce && finePointer) {
+    document.querySelectorAll<HTMLElement>(".btn").forEach((btn) => {
+      btn.addEventListener("pointermove", (e) => {
+        const r = btn.getBoundingClientRect();
+        const x = e.clientX - (r.left + r.width / 2);
+        const y = e.clientY - (r.top + r.height / 2);
+        btn.style.translate = `${x * 0.25}px ${y * 0.35}px`;
+      });
+      btn.addEventListener("pointerleave", () => {
+        btn.style.translate = "";
+      });
+    });
+  }
+
+  // 4. Tilt on hover (pointer devices only)
+  if (!reduce && finePointer) {
+    document.querySelectorAll<HTMLElement>("[data-tilt]").forEach((el) => {
+      const base = getComputedStyle(el).transform;
+      const baseT = base === "none" ? "" : base;
+      el.addEventListener("pointermove", (e) => {
+        const r = el.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5;
+        const y = (e.clientY - r.top) / r.height - 0.5;
+        el.style.transform = `${baseT} perspective(900px) rotateY(${x * 10}deg) rotateX(${-y * 10}deg) translateY(-4px)`;
+      });
+      el.addEventListener("pointerleave", () => {
+        el.style.transform = "";
+      });
+    });
+  }
+</script>

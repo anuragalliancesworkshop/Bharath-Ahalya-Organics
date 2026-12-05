@@ -1,0 +1,246 @@
+---
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+import { Image } from "astro:assets";
+import logo from "../assets/logo.jpeg";
+import { whatsappLink } from "@ahalya/brand/farm";
+
+const links = [
+  { href: "#farmer", label: "The Farmer" },
+  { href: "#promise", label: "Our Promise" },
+  { href: "#produce", label: "Produce" },
+  { href: "#journey", label: "How it works" },
+];
+---
+
+<header class="nav" data-nav>
+  <div class="nav__inner wrap">
+    <a href="#top" class="nav__brand" aria-label="Ahalya Organics — home">
+      <span class="nav__logo">
+        <Image src={logo} alt="" width={96} height={96} loading="eager" />
+      </span>
+      <span class="nav__name">Ahalya <small>Organics</small></span>
+    </a>
+
+    <nav class="nav__links" aria-label="Main">
+      {links.map((l) => <a href={l.href}>{l.label}</a>)}
+    </nav>
+
+    <a class="btn nav__cta" href={whatsappLink()} target="_blank" rel="noopener">
+      Order Now
+    </a>
+
+    <button class="nav__burger" aria-label="Open menu" aria-expanded="false" data-burger>
+      <span></span><span></span>
+    </button>
+  </div>
+
+  <div class="nav__sheet" data-sheet hidden>
+    {links.map((l) => <a href={l.href} data-sheet-link>{l.label}</a>)}
+    <a class="btn btn--sun" href={whatsappLink()} target="_blank" rel="noopener">Order on WhatsApp</a>
+  </div>
+</header>
+
+<style>
+  .nav {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 50;
+    padding: 1rem 0;
+    transition: padding 0.35s, background 0.35s, box-shadow 0.35s;
+  }
+
+  .nav.scrolled {
+    padding: 0.5rem 0;
+    background: rgba(246, 238, 221, 0.86);
+    backdrop-filter: blur(14px) saturate(1.3);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    box-shadow: 0 1px 0 rgba(21, 50, 30, 0.12);
+  }
+
+  .nav__inner {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  .nav__brand {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    text-decoration: none;
+    margin-right: auto;
+  }
+
+  .nav__logo {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex: none;
+    box-shadow: 0 0 0 2px var(--forest-800);
+    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1.3);
+  }
+
+  .nav__logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.32);
+  }
+
+  .nav__brand:hover .nav__logo {
+    transform: rotate(-14deg) scale(1.06);
+  }
+
+  .nav__name {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.45rem;
+    color: var(--forest-900);
+    line-height: 1;
+  }
+
+  .nav__name small {
+    display: block;
+    font-family: var(--font-label);
+    font-weight: 500;
+    font-size: 0.68rem;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--forest-600);
+    margin-top: 0.2rem;
+  }
+
+  .nav__links {
+    display: flex;
+    gap: 1.8rem;
+  }
+
+  .nav__links a {
+    font-family: var(--font-label);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 0.88rem;
+    text-decoration: none;
+    color: var(--forest-900);
+    position: relative;
+    padding: 0.3rem 0;
+  }
+
+  .nav__links a::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--turmeric-500);
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 0.35s;
+  }
+
+  .nav__links a:hover::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  .nav__cta {
+    padding: 0.7rem 1.2rem;
+    font-size: 0.9rem;
+  }
+
+  .nav__burger {
+    display: none;
+    width: 46px;
+    height: 46px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--forest-800);
+    cursor: pointer;
+    position: relative;
+  }
+
+  .nav__burger span {
+    position: absolute;
+    left: 13px;
+    right: 13px;
+    height: 2px;
+    background: var(--cream-50);
+    border-radius: 2px;
+    transition: transform 0.3s;
+  }
+
+  .nav__burger span:first-child {
+    top: 18px;
+  }
+
+  .nav__burger span:last-child {
+    top: 26px;
+  }
+
+  .nav__burger[aria-expanded="true"] span:first-child {
+    transform: translateY(4px) rotate(45deg);
+  }
+
+  .nav__burger[aria-expanded="true"] span:last-child {
+    transform: translateY(-4px) rotate(-45deg);
+  }
+
+  .nav__sheet {
+    display: grid;
+    gap: 0.4rem;
+    padding: 1.2rem 1rem 1.6rem;
+    margin: 0.6rem 1rem 0;
+    background: var(--forest-900);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lift);
+  }
+
+  .nav__sheet[hidden] {
+    display: none;
+  }
+
+  .nav__sheet a:not(.btn) {
+    color: var(--cream-100);
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    text-decoration: none;
+    padding: 0.35rem 0.4rem;
+  }
+
+  .nav__sheet .btn {
+    justify-content: center;
+    margin-top: 0.8rem;
+  }
+
+  @media (max-width: 900px) {
+    .nav__links,
+    .nav__cta {
+      display: none;
+    }
+
+    .nav__burger {
+      display: block;
+    }
+  }
+</style>
+
+<script>
+  const nav = document.querySelector<HTMLElement>("[data-nav]")!;
+  const burger = document.querySelector<HTMLButtonElement>("[data-burger]")!;
+  const sheet = document.querySelector<HTMLElement>("[data-sheet]")!;
+
+  const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 40);
+  onScroll();
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  const setOpen = (open: boolean) => {
+    burger.setAttribute("aria-expanded", String(open));
+    burger.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    sheet.hidden = !open;
+  };
+  burger.addEventListener("click", () => setOpen(sheet.hidden));
+  sheet.querySelectorAll("[data-sheet-link]").forEach((a) => a.addEventListener("click", () => setOpen(false)));
+</script>

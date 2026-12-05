@@ -1,0 +1,263 @@
+/*! Ahalya Organics · Farm to Family
+ * Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in */
+@import "@ahalya/brand/tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--cream-100);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+main {
+  overflow-x: clip;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 0;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+}
+
+p {
+  margin: 0;
+}
+
+::selection {
+  background: var(--sage-300);
+  color: var(--forest-900);
+}
+
+:focus-visible {
+  outline: 3px solid var(--turmeric-500);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* Paper grain over everything — matches the textured logo background */
+.grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  opacity: 0.09;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.15  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.wrap {
+  width: min(1180px, 100% - 2rem);
+  margin-inline: auto;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: var(--font-label);
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--forest-600);
+}
+
+.eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  background: currentColor;
+  border-radius: 2px;
+}
+
+.section-title {
+  font-size: clamp(2.3rem, 5.5vw, 4.4rem);
+  color: var(--forest-900);
+  margin-top: 0.8rem;
+}
+
+.section-title em {
+  font-style: italic;
+  color: var(--forest-600);
+}
+
+.hand {
+  font-family: var(--font-hand);
+  font-weight: 600;
+}
+
+/* Buttons */
+.btn {
+  --bg: var(--forest-800);
+  --fg: var(--cream-50);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.95rem 1.5rem;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-label);
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  border: 2px solid var(--bg);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1.4), box-shadow 0.25s, background 0.25s;
+  box-shadow: 0 6px 0 var(--forest-950);
+  white-space: nowrap;
+}
+
+.btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 9px 0 var(--forest-950);
+}
+
+.btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--forest-950);
+}
+
+.btn--ghost {
+  --bg: transparent;
+  --fg: var(--forest-800);
+  border-color: var(--forest-800);
+  box-shadow: none;
+}
+
+.btn--ghost:hover {
+  box-shadow: none;
+  background: var(--forest-800);
+  --fg: var(--cream-50);
+}
+
+.btn--sun {
+  --bg: var(--turmeric-500);
+  --fg: var(--forest-950);
+  box-shadow: 0 6px 0 var(--soil-500);
+}
+
+.btn--sun:hover {
+  box-shadow: 0 9px 0 var(--soil-500);
+}
+
+.btn svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+/* Scroll progress — a little vine growing across the top */
+.progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  z-index: 60;
+  background: linear-gradient(90deg, var(--forest-700), var(--sage-500), var(--turmeric-500));
+  transform-origin: left;
+  transform: scaleX(var(--p, 0));
+  border-radius: 0 4px 4px 0;
+}
+
+/* Section titles: words rise out of the soil one by one (split in JS) */
+.section-title .sw {
+  display: inline-block;
+  overflow: hidden;
+  padding: 0 0.08em 0.14em;
+  margin: 0 -0.08em -0.14em;
+  vertical-align: top;
+}
+
+.section-title .sw > span {
+  display: inline-block;
+  transform: translateY(110%) rotate(5deg);
+  transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-delay: calc(var(--delay, 0s) + var(--wi) * 0.06s);
+}
+
+.section-title.split[data-reveal] {
+  opacity: 1;
+  transform: none;
+}
+
+.section-title.in .sw > span {
+  transform: none;
+}
+
+/* Magnetic buttons use `translate` so they don't fight hover transforms */
+.btn {
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1.4), translate 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s, background 0.25s;
+}
+
+/* Leaf burst particles (spawned by tapping the hero) */
+.burst-leaf {
+  position: fixed;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  z-index: 90;
+}
+
+/* Scroll reveal */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(40px);
+  transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--delay, 0s);
+}
+
+[data-reveal].in {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+}

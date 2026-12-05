@@ -1,0 +1,88 @@
+---
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+import { farm } from "@ahalya/brand/farm";
+
+const stats = [
+  { value: 0, suffix: "", label: "Synthetic pesticides used" },
+  { value: 100, suffix: "%", label: "Natural inputs" },
+  { value: 0, suffix: "", label: "Middlemen between us" },
+  { value: farm.farmer.yearsFarming, suffix: "+", label: "Years of farming" },
+];
+---
+
+<section class="stats" aria-label="Ahalya Organics in numbers">
+  <svg class="stats__wave" viewBox="0 0 2880 60" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 30 Q 180 0 360 30 T 720 30 T 1080 30 T 1440 30 T 1800 30 T 2160 30 T 2520 30 T 2880 30 V60 H0Z" />
+  </svg>
+  <div class="wrap stats__grid">
+    {stats.map((s, i) => (
+      <div class="stat" data-reveal style={`--delay:${i * 0.08}s`}>
+        <strong>
+          <span data-count={s.value}>{s.value}</span>{s.suffix}
+        </strong>
+        <span>{s.label}</span>
+      </div>
+    ))}
+  </div>
+</section>
+
+<style>
+  .stats {
+    background: var(--turmeric-500);
+    padding: clamp(3.5rem, 7vw, 5rem) 0;
+    color: var(--forest-950);
+    position: relative;
+  }
+
+  .stats__wave {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% - 1px);
+    width: 200%;
+    height: 36px;
+    fill: var(--turmeric-500);
+    animation: wave 9s linear infinite;
+  }
+
+  @keyframes wave {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  .stats__grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.5rem;
+  }
+
+  .stat {
+    display: grid;
+    gap: 0.3rem;
+    padding-left: 1.2rem;
+    border-left: 3px solid var(--forest-900);
+  }
+
+  .stat strong {
+    font-family: var(--font-display);
+    font-size: clamp(3rem, 7vw, 5.4rem);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+
+  .stat > span {
+    font-family: var(--font-label);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-size: 0.9rem;
+  }
+
+  @media (max-width: 800px) {
+    .stats__grid {
+      grid-template-columns: repeat(2, 1fr);
+      row-gap: 2.4rem;
+    }
+  }
+</style>

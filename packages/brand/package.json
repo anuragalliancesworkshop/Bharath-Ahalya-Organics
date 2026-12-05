@@ -1,0 +1,13 @@
+{
+  "name": "@ahalya/brand",
+  "version": "0.1.0",
+  "private": true,
+  "author": "Anurag Gurumurthy (https://anuraggurumurthy.in)",
+  "description": "Shared brand tokens and farm facts for every Ahalya Organics app.",
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./farm": "./src/farm.ts",
+    "./produce": "./src/produce.ts"
+  }
+}

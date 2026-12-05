@@ -1,0 +1,193 @@
+---
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+const pillars = [
+  {
+    title: "Natural Farming",
+    body: "Compost, cow dung, crop rotation and patience. No synthetic pesticides, no chemical fertilisers, no shortcuts.",
+    icon: "M32 56V28M32 32c0-12 9-20 22-20 0 12-9 20-22 20zm0 8c0-10-8-17-19-17 0 10 8 17 19 17z",
+    tone: "forest",
+  },
+  {
+    title: "Honest Marketing",
+    body: "What you see is what grew. Fair prices you can talk about with the farmer himself, and no fake 'organic' stickers.",
+    icon: "M14 30l12 12 24-26M32 6a26 26 0 1 0 0 52 26 26 0 0 0 0-52z",
+    tone: "sun",
+  },
+  {
+    title: "Farm to Family",
+    body: "From Bharath's field to your kitchen, with no mandi, no cold-storage warehouse and no five pairs of hands in between.",
+    icon: "M8 30L32 10l24 20M14 26v28h36V26M26 54V38h12v16",
+    tone: "sage",
+  },
+  {
+    title: "Harvested to Order",
+    body: "We pick after you order, not weeks before. Greens with roots on, fruit ripened on the tree.",
+    icon: "M32 8a24 24 0 1 0 0 48 24 24 0 0 0 0-48zm0 10v14l10 6",
+    tone: "soil",
+  },
+];
+---
+
+<section class="promise" id="promise">
+  <div class="wrap">
+    <div class="promise__head">
+      <p class="eyebrow" data-reveal>Our promise</p>
+      <h2 class="section-title" data-reveal style="--delay:.08s">
+        Four things we <em>will never</em> compromise on.
+      </h2>
+    </div>
+
+    <ul class="promise__grid">
+      {pillars.map((p, i) => (
+        <li class={`card card--${p.tone}`} data-reveal style={`--delay:${i * 0.1}s`} data-tilt>
+          <span class="card__num">0{i + 1}</span>
+          <svg class="card__icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d={p.icon} pathLength="1" />
+          </svg>
+          <h3>{p.title}</h3>
+          <p>{p.body}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .promise {
+    padding: clamp(5rem, 10vw, 8rem) 0;
+    background: var(--forest-900);
+    color: var(--cream-100);
+    position: relative;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .promise .eyebrow {
+    color: var(--sage-400);
+  }
+
+  .promise .section-title {
+    color: var(--cream-50);
+    max-width: 14ch;
+  }
+
+  .promise .section-title em {
+    color: var(--turmeric-300);
+  }
+
+  .promise__grid {
+    list-style: none;
+    padding: 0;
+    margin: 3.5rem 0 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.2rem;
+  }
+
+  .card {
+    --c-bg: var(--forest-800);
+    --c-fg: var(--cream-100);
+    --c-accent: var(--sage-400);
+    position: relative;
+    padding: 2rem 1.6rem 2.2rem;
+    border-radius: var(--radius-md);
+    background: var(--c-bg);
+    color: var(--c-fg);
+    overflow: hidden;
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s;
+    transform-style: preserve-3d;
+  }
+
+  .card:hover {
+    box-shadow: 0 30px 50px -20px rgba(0, 0, 0, 0.6);
+  }
+
+  .card--sun {
+    --c-bg: var(--turmeric-500);
+    --c-fg: var(--forest-950);
+    --c-accent: var(--forest-900);
+  }
+
+  .card--sage {
+    --c-bg: var(--sage-300);
+    --c-fg: var(--forest-950);
+    --c-accent: var(--forest-700);
+  }
+
+  .card--soil {
+    --c-bg: var(--cream-100);
+    --c-fg: var(--forest-950);
+    --c-accent: var(--soil-500);
+  }
+
+  .card__num {
+    position: absolute;
+    right: 1.2rem;
+    top: 0.6rem;
+    font-family: var(--font-display);
+    font-size: 4.5rem;
+    font-weight: 900;
+    opacity: 0.14;
+    line-height: 1;
+  }
+
+  .card__icon {
+    width: 58px;
+    height: 58px;
+    color: var(--c-accent);
+    margin-bottom: 1.6rem;
+    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1.4);
+  }
+
+  /* Icons draw themselves in when the card scrolls into view */
+  .card__icon path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 1.6s cubic-bezier(0.6, 0, 0.2, 1);
+    transition-delay: calc(var(--delay, 0s) + 0.35s);
+  }
+
+  .card.in .card__icon path {
+    stroke-dashoffset: 0;
+  }
+
+  .card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.22) 50%, transparent 60%);
+    transform: translateX(-100%);
+    transition: transform 0.9s;
+    pointer-events: none;
+  }
+
+  .card:hover::after {
+    transform: translateX(100%);
+  }
+
+  .card:hover .card__icon {
+    transform: rotate(-10deg) scale(1.12);
+  }
+
+  .card h3 {
+    font-size: 1.6rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .card p {
+    font-size: 0.98rem;
+    opacity: 0.88;
+  }
+
+  @media (max-width: 1000px) {
+    .promise__grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (max-width: 560px) {
+    .promise__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

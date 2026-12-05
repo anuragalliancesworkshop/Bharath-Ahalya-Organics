@@ -1,0 +1,22 @@
+{
+  "name": "ahalya-organics",
+  "private": true,
+  "description": "Ahalya Organics — farm to family. Monorepo for the landing site, web ordering app and mobile app.",
+  "author": "Anurag Gurumurthy (https://anuraggurumurthy.in)",
+  "contributors": [
+    "Anurag Gurumurthy (https://anuraggurumurthy.in)"
+  ],
+  "homepage": "https://anuraggurumurthy.in",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @ahalya/landing",
+    "build": "npm run build -w @ahalya/landing",
+    "preview": "npm run preview -w @ahalya/landing"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

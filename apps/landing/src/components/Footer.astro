@@ -1,0 +1,236 @@
+---
+import { Image } from "astro:assets";
+import logo from "../assets/logo.jpeg";
+import { farm, whatsappLink } from "@ahalya/brand/farm";
+const { contact } = farm;
+const year = new Date().getFullYear();
+---
+
+<footer class="footer" id="contact">
+  <div class="wrap">
+    <div class="footer__cta">
+      <h2 data-reveal>
+        Eat like you <br /><em>know your farmer.</em>
+      </h2>
+      <p data-reveal style="--delay:.08s">Because now you do. Say hi to Bharath and he'll tell you what's fresh this week.</p>
+      <div class="footer__btns" data-reveal style="--delay:.16s">
+        <a class="btn btn--sun" href={whatsappLink()} target="_blank" rel="noopener">WhatsApp Bharath</a>
+        <a class="btn btn--line" href={`tel:${contact.phone.replace(/\s/g, "")}`}>Call {contact.phone}</a>
+      </div>
+    </div>
+
+    <div class="footer__bottom">
+      <div class="footer__brand">
+        <span class="footer__logo"><Image src={logo} alt="Ahalya Organics logo" width={160} height={160} /></span>
+        <div>
+          <strong>{farm.name}</strong>
+          <span>{farm.promise.join(" · ")}</span>
+          <span>{farm.location}</span>
+        </div>
+      </div>
+      <ul class="footer__links">
+        {contact.email && <li><a href={`mailto:${contact.email}`}>{contact.email}</a></li>}
+        {contact.instagram && <li><a href={`https://instagram.com/${contact.instagram}`} target="_blank" rel="noopener">Instagram @{contact.instagram}</a></li>}
+        <li><a href="#top">Back to top ↑</a></li>
+      </ul>
+    </div>
+    <div class="footer__legal">
+      <p>© {year} {farm.name}. Grown with care by {farm.farmer.name}.</p>
+      <p class="credit">
+        Designed, developed &amp; maintained by
+        <a href="https://anuraggurumurthy.in" target="_blank" rel="noopener author">
+          Anurag Gurumurthy
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
+        </a>
+      </p>
+    </div>
+  </div>
+
+  <svg class="footer__roots" data-reveal viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+    <path pathLength="1" d="M720 0 V40 C 700 70, 640 80, 600 120 M720 40 C 740 70, 800 80, 840 120 M720 30 C 680 40, 560 30, 480 80 M720 30 C 760 40, 880 30, 960 80 M720 50 V120" />
+  </svg>
+</footer>
+
+<style>
+  .footer {
+    background: var(--forest-950);
+    color: var(--cream-100);
+    padding: clamp(5rem, 10vw, 8rem) 0 2rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .footer__cta {
+    text-align: center;
+    display: grid;
+    justify-items: center;
+    gap: 1.4rem;
+    padding-bottom: clamp(4rem, 8vw, 6rem);
+    border-bottom: 1px solid rgba(246, 238, 221, 0.15);
+  }
+
+  .footer__cta h2 {
+    font-size: clamp(2.6rem, 8vw, 6.4rem);
+    color: var(--cream-50);
+    font-weight: 800;
+  }
+
+  .footer__cta em {
+    color: var(--sage-400);
+  }
+
+  .footer__cta p {
+    max-width: 30rem;
+    opacity: 0.8;
+  }
+
+  .footer__btns {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 0.6rem;
+  }
+
+  .btn--line {
+    --bg: transparent;
+    --fg: var(--cream-100);
+    border-color: var(--cream-100);
+    box-shadow: none;
+  }
+
+  .btn--line:hover {
+    box-shadow: none;
+    background: var(--cream-100);
+    --fg: var(--forest-950);
+  }
+
+  .footer__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2rem;
+    padding: 2.6rem 0 1.6rem;
+  }
+
+  .footer__brand {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .footer__brand div {
+    display: grid;
+    font-size: 0.9rem;
+    opacity: 0.85;
+  }
+
+  .footer__brand strong {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    opacity: 1;
+  }
+
+  .footer__logo {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex: none;
+  }
+
+  .footer__logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.32);
+  }
+
+  .footer__links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.6rem;
+  }
+
+  .footer__links a {
+    text-decoration: none;
+    opacity: 0.8;
+  }
+
+  .footer__links a:hover {
+    opacity: 1;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .footer__legal {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.6rem 2rem;
+    font-size: 0.82rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  .footer__legal p {
+    opacity: 0.55;
+  }
+
+  .footer__legal .credit {
+    opacity: 0.75;
+  }
+
+  .credit a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-left: 0.3em;
+    color: var(--turmeric-300);
+    font-weight: 700;
+    text-decoration: none;
+    background: linear-gradient(currentColor, currentColor) left bottom / 0 1.5px no-repeat;
+    transition: background-size 0.35s;
+  }
+
+  .credit a:hover {
+    background-size: 100% 1.5px;
+  }
+
+  .credit svg {
+    width: 0.9em;
+    height: 0.9em;
+    transition: transform 0.3s;
+  }
+
+  .credit a:hover svg {
+    transform: translate(2px, -2px);
+  }
+
+  .footer__roots {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 90px;
+    fill: none;
+    stroke: var(--forest-800);
+    stroke-width: 3;
+    stroke-linecap: round;
+    transform: none;
+  }
+
+  .footer__roots path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 2.8s cubic-bezier(0.5, 0, 0.2, 1) 0.3s;
+  }
+
+  .footer__roots.in path {
+    stroke-dashoffset: 0;
+  }
+</style>

@@ -1,0 +1,274 @@
+---
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+import { whatsappLink } from "@ahalya/brand/farm";
+import { produce } from "@ahalya/brand/produce";
+const preview = produce.slice(0, 3);
+---
+
+<section class="teaser" id="app">
+  <div class="wrap teaser__grid">
+    <div class="teaser__copy">
+      <p class="eyebrow" data-reveal>Coming soon</p>
+      <h2 class="section-title" data-reveal style="--delay:.08s">
+        The farm, <em>in your pocket.</em>
+      </h2>
+      <p class="teaser__lede" data-reveal style="--delay:.16s">
+        We're building online ordering and an Ahalya Organics app for Android, so you can see what's
+        harvest-ready, order in a couple of taps and track it from the field to your door. Until then,
+        WhatsApp works just fine.
+      </p>
+      <ul class="teaser__list" data-reveal style="--delay:.22s">
+        <li>Live list of what's ready to harvest</li>
+        <li>Order and pay online</li>
+        <li>Weekly veggie-box subscriptions</li>
+      </ul>
+      <div data-reveal style="--delay:.28s">
+        <a class="btn btn--sun" href={whatsappLink("Hi Bharath! Please tell me when the Ahalya app launches.")} target="_blank" rel="noopener">
+          Tell me when it launches
+        </a>
+      </div>
+    </div>
+
+    <div class="phone-wrap" data-reveal style="--delay:.1s">
+      <div class="phone" data-tilt>
+        <div class="phone__notch"></div>
+        <div class="phone__screen">
+          <div class="ui__top">
+            <span class="ui__hi">Good morning 👋</span>
+            <span class="ui__title">Harvest today</span>
+          </div>
+          <div class="ui__banner">
+            <span>Fresh this morning</span>
+            <strong>Greens box</strong>
+          </div>
+          {preview.map((p) => (
+            <div class="ui__row">
+              <span class="ui__emoji">{p.emoji}</span>
+              <span class="ui__name">{p.name}<small>{p.season}</small></span>
+              <span class="ui__add">+</span>
+            </div>
+          ))}
+          <div class="ui__cta">Checkout</div>
+        </div>
+      </div>
+      <span class="phone-wrap__badge hand">Android app<br />on the way!</span>
+    </div>
+  </div>
+</section>
+
+<style>
+  .teaser {
+    padding: clamp(5rem, 10vw, 8rem) 0;
+    background: var(--forest-900);
+    color: var(--cream-100);
+    overflow: hidden;
+  }
+
+  .teaser .eyebrow {
+    color: var(--turmeric-300);
+  }
+
+  .teaser .section-title {
+    color: var(--cream-50);
+  }
+
+  .teaser .section-title em {
+    color: var(--sage-400);
+  }
+
+  .teaser__grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: clamp(3rem, 6vw, 5rem);
+    align-items: center;
+  }
+
+  .teaser__lede {
+    margin-top: 1.4rem;
+    max-width: 34rem;
+    opacity: 0.88;
+  }
+
+  .teaser__list {
+    list-style: none;
+    padding: 0;
+    margin: 1.8rem 0 2.2rem;
+    display: grid;
+    gap: 0.7rem;
+  }
+
+  .teaser__list li {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .teaser__list li::before {
+    content: "";
+    width: 22px;
+    height: 22px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--sage-500) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315321e' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 12l4 4 8-9'/></svg>") center / 62% no-repeat;
+  }
+
+  .phone-wrap {
+    position: relative;
+    justify-self: center;
+  }
+
+  .phone {
+    width: 280px;
+    height: 570px;
+    border-radius: 44px;
+    background: var(--forest-950);
+    padding: 12px;
+    box-shadow:
+      0 0 0 2px #2f5a3a,
+      0 50px 80px -30px rgba(0, 0, 0, 0.7);
+    position: relative;
+    transform: rotate(5deg);
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .phone__notch {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    width: 80px;
+    height: 22px;
+    margin-left: -40px;
+    border-radius: 99px;
+    background: var(--forest-950);
+    z-index: 2;
+  }
+
+  .phone__screen {
+    height: 100%;
+    border-radius: 33px;
+    background: var(--cream-100);
+    color: var(--ink);
+    padding: 3.2rem 1rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    overflow: hidden;
+  }
+
+  .ui__top {
+    display: grid;
+  }
+
+  .ui__hi {
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+  }
+
+  .ui__title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.6rem;
+    color: var(--forest-900);
+    line-height: 1.1;
+  }
+
+  .ui__banner {
+    background: var(--forest-700);
+    color: var(--cream-50);
+    border-radius: 16px;
+    padding: 1rem;
+    display: grid;
+    background-image: radial-gradient(circle at 90% 20%, var(--turmeric-500) 0 18%, transparent 19%);
+  }
+
+  .ui__banner span {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-family: var(--font-label);
+    opacity: 0.85;
+  }
+
+  .ui__banner strong {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+  }
+
+  .ui__row {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    background: var(--cream-50);
+    border-radius: 14px;
+    padding: 0.6rem 0.7rem;
+  }
+
+  .ui__emoji {
+    font-size: 1.6rem;
+  }
+
+  .ui__name {
+    flex: 1;
+    font-weight: 700;
+    font-size: 0.88rem;
+    display: grid;
+    line-height: 1.25;
+  }
+
+  .ui__name small {
+    font-weight: 400;
+    color: var(--ink-soft);
+    font-size: 0.72rem;
+  }
+
+  .ui__add {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--forest-800);
+    color: var(--cream-50);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+  }
+
+  .ui__cta {
+    margin-top: auto;
+    background: var(--turmeric-500);
+    color: var(--forest-950);
+    border-radius: 99px;
+    text-align: center;
+    padding: 0.8rem;
+    font-family: var(--font-label);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .phone-wrap__badge {
+    position: absolute;
+    left: -9.5rem;
+    top: 5rem;
+    font-size: 1.6rem;
+    line-height: 1.05;
+    color: var(--turmeric-300);
+    transform: rotate(-10deg);
+  }
+
+  @media (max-width: 860px) {
+    .teaser__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .phone-wrap__badge {
+      display: none;
+    }
+  }
+
+  @media (max-width: 400px) {
+    .phone {
+      width: 250px;
+      height: 510px;
+    }
+  }
+</style>

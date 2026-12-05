@@ -1,0 +1,10 @@
+/* TEAM */
+Farmer & founder: Bharath Puttaswamy
+Site: Ahalya Organics
+
+Designed, developed & maintained by: Anurag Gurumurthy
+Website: https://anuraggurumurthy.in
+
+/* SITE */
+Built with: Astro
+Hosted on: Vercel

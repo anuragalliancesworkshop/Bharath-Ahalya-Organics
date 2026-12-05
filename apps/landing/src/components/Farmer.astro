@@ -1,0 +1,226 @@
+---
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+import { farm } from "@ahalya/brand/farm";
+const { name, yearsFarming } = farm.farmer;
+const first = name.split(" ")[0];
+---
+
+<section class="farmer" id="farmer">
+  <div class="wrap farmer__grid">
+    <div class="farmer__portrait" data-reveal>
+      <!-- TODO: replace .photo placeholder with a real photo of Bharath on the farm -->
+      <figure class="photo" data-tilt>
+        <div class="photo__img">
+          <span class="photo__mono">{first[0]}</span>
+          <span class="photo__hint">Bharath's photo goes here</span>
+        </div>
+        <figcaption class="hand">{first}, out in the fields</figcaption>
+      </figure>
+      <div class="stamp" aria-label={`${yearsFarming} years of farming`}>
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <defs><path id="stampCircle" d="M100 100 m-74 0 a74 74 0 1 1 148 0 a74 74 0 1 1 -148 0" /></defs>
+          <text><textPath href="#stampCircle">• {yearsFarming} YEARS OF FARMING • ROOTED IN THE SOIL </textPath></text>
+        </svg>
+        <strong>{yearsFarming}<small>years</small></strong>
+      </div>
+    </div>
+
+    <div class="farmer__story">
+      <p class="eyebrow" data-reveal>Meet the farmer</p>
+      <h2 class="section-title" data-reveal style="--delay:.08s">
+        Hi, I'm {first}. <em>I grow your food.</em>
+      </h2>
+      <div class="farmer__body" data-reveal style="--delay:.16s">
+        <p>
+          I'm {name}, and I've spent the last {yearsFarming} years with my hands in this soil. Ahalya Organics is my farm and my promise: I grow food
+          the slow, natural way and send it straight to your family, with no middlemen in between.
+        </p>
+        <p>
+          No synthetic pesticides or chemical fertilisers. The soil gets compost, cow dung and time. It
+          takes longer and the yields are smaller, but you can taste it, and the land is still alive
+          for the next harvest.
+        </p>
+      </div>
+      <blockquote class="farmer__quote" data-reveal style="--delay:.24s">
+        <p>"If I wouldn't feed it to my own family, it doesn't leave my farm."</p>
+        <cite class="hand">— {name}</cite>
+      </blockquote>
+    </div>
+  </div>
+</section>
+
+<style>
+  .farmer {
+    padding: clamp(6rem, 12vw, 10rem) 0;
+  }
+
+  .farmer__grid {
+    display: grid;
+    grid-template-columns: 0.9fr 1.1fr;
+    gap: clamp(3rem, 7vw, 6rem);
+    align-items: center;
+  }
+
+  .farmer__portrait {
+    position: relative;
+    max-width: 440px;
+    width: 100%;
+    justify-self: center;
+  }
+
+  .photo {
+    margin: 0;
+    background: var(--cream-50);
+    padding: 1rem 1rem 0.4rem;
+    border-radius: 6px;
+    box-shadow: var(--shadow-lift);
+    transform: rotate(-3deg);
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .photo__img {
+    aspect-ratio: 4 / 5;
+    border-radius: 3px;
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(circle at 70% 25%, var(--turmeric-300) 0 12%, transparent 12.5%),
+      repeating-linear-gradient(-12deg, var(--forest-700) 0 18px, var(--forest-600) 18px 36px) bottom / 100% 42% no-repeat,
+      linear-gradient(var(--cream-100), var(--cream-200));
+  }
+
+  .photo__mono {
+    font-family: var(--font-display);
+    font-size: 9rem;
+    font-weight: 900;
+    font-style: italic;
+    color: var(--forest-900);
+    line-height: 1;
+    margin-top: -3rem;
+  }
+
+  .photo__hint {
+    position: absolute;
+    bottom: 0.8rem;
+    font-family: var(--font-label);
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--cream-100);
+    opacity: 0.8;
+  }
+
+  .photo figcaption {
+    font-size: 1.6rem;
+    color: var(--forest-800);
+    text-align: center;
+    padding: 0.4rem 0 0.2rem;
+  }
+
+  .stamp {
+    position: absolute;
+    right: -2.2rem;
+    top: -2.2rem;
+    width: 140px;
+    height: 140px;
+    display: grid;
+    place-items: center;
+    background: var(--turmeric-500);
+    border-radius: 50%;
+    color: var(--forest-950);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .stamp svg {
+    position: absolute;
+    inset: 0;
+    animation: spin 22s linear infinite;
+  }
+
+  .stamp text {
+    font-family: var(--font-label);
+    font-size: 15.5px;
+    letter-spacing: 2.4px;
+    fill: currentColor;
+  }
+
+  .stamp strong {
+    font-family: var(--font-display);
+    font-size: 2.8rem;
+    font-weight: 900;
+    line-height: 0.9;
+    text-align: center;
+  }
+
+  .stamp strong small {
+    display: block;
+    font-family: var(--font-label);
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .farmer__body {
+    display: grid;
+    gap: 1.1rem;
+    margin-top: 1.8rem;
+    color: var(--ink-soft);
+    max-width: 36rem;
+  }
+
+  .farmer__quote {
+    margin: 2.4rem 0 0;
+    padding: 1.6rem 1.8rem;
+    background: var(--sage-100);
+    border-left: 5px solid var(--forest-700);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    max-width: 36rem;
+  }
+
+  .farmer__quote p {
+    font-family: var(--font-display);
+    font-size: clamp(1.3rem, 2.4vw, 1.7rem);
+    font-style: italic;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--forest-900);
+  }
+
+  .farmer__quote cite {
+    display: block;
+    margin-top: 0.6rem;
+    font-size: 1.5rem;
+    font-style: normal;
+    color: var(--forest-600);
+  }
+
+  @media (max-width: 860px) {
+    .farmer__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .farmer__portrait {
+      max-width: 340px;
+    }
+
+    .stamp {
+      right: -0.8rem;
+      width: 116px;
+      height: 116px;
+    }
+
+    .stamp strong {
+      font-size: 2.2rem;
+    }
+  }
+</style>

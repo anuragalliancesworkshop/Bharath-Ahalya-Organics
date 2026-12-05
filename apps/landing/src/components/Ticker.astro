@@ -1,0 +1,79 @@
+---
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+const words = [
+  "No synthetic pesticides",
+  "No middlemen",
+  "Harvested to order",
+  "Natural farming",
+  "Honest prices",
+  "Farm to family",
+];
+---
+
+<div class="ticker" id="ticker" aria-label={words.join(", ")}>
+  <div class="ticker__track" aria-hidden="true">
+    {[0, 1].map(() => (
+      <div class="ticker__set">
+        {words.map((w) => (
+          <span class="ticker__item">
+            {w}
+            <svg viewBox="0 0 24 24"><path d="M12 22V10M12 12c0-5 4-8 9-8 0 5-4 8-9 8zm0 3c0-4-3-7-8-7 0 4 3 7 8 7z" fill="currentColor" /></svg>
+          </span>
+        ))}
+      </div>
+    ))}
+  </div>
+</div>
+
+<style>
+  .ticker {
+    background: var(--forest-800);
+    color: var(--cream-100);
+    overflow: hidden;
+    padding: 1.15rem 0;
+    transform: rotate(-1.2deg) scale(1.03);
+    margin: -1.6rem 0 0;
+    position: relative;
+    z-index: 2;
+    box-shadow: 0 0 0 6px var(--cream-100);
+  }
+
+  .ticker__track {
+    display: flex;
+    width: max-content;
+    animation: marquee 38s linear infinite;
+  }
+
+  .ticker:hover .ticker__track {
+    animation-play-state: paused;
+  }
+
+  .ticker__set {
+    display: flex;
+  }
+
+  .ticker__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.6rem;
+    padding-right: 1.6rem;
+    font-family: var(--font-label);
+    font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .ticker__item svg {
+    width: 1.3em;
+    height: 1.3em;
+    color: var(--sage-400);
+  }
+
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+</style>

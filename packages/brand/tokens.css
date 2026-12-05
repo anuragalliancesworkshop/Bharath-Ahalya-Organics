@@ -1,0 +1,45 @@
+/*! Ahalya Organics · Farm to Family
+ * Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in */
+/* Ahalya Organics brand tokens — colours pulled from the logo badge.
+   Import in any app: @import "@ahalya/brand/tokens.css"; */
+:root {
+  /* Greens (badge ring, ribbon, leaves) */
+  --forest-950: #0f2416;
+  --forest-900: #15321e;
+  --forest-800: #1c4427;
+  --forest-700: #275a34;
+  --forest-600: #356b40;
+  --sage-500: #7fa66a;
+  --sage-400: #9dbb88;
+  --sage-300: #bcd2a8;
+  --sage-100: #e4edd8;
+
+  /* Paper (logo background + lettering) */
+  --cream-50: #fcf8ef;
+  --cream-100: #f6eedd;
+  --cream-200: #ede0c4;
+  --cream-300: #dfcda6;
+
+  /* Earth accents */
+  --soil-700: #5e3d1f;
+  --soil-500: #8a5a2b;
+  --turmeric-500: #d99a2b;
+  --turmeric-300: #f0c46a;
+  --tomato-500: #c8553d;
+
+  --ink: #17281b;
+  --ink-soft: #3f5244;
+
+  /* Type */
+  --font-display: "Fraunces", Georgia, serif;
+  --font-label: "Oswald", "Arial Narrow", sans-serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-hand: "Caveat", cursive;
+
+  /* Shape */
+  --radius-sm: 10px;
+  --radius-md: 18px;
+  --radius-lg: 32px;
+  --shadow-soft: 0 18px 40px -18px rgba(21, 50, 30, 0.35);
+  --shadow-lift: 0 30px 60px -25px rgba(21, 50, 30, 0.55);
+}

@@ -1,0 +1,311 @@
+---
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+import { produce, categories } from "@ahalya/brand/produce";
+import { whatsappLink } from "@ahalya/brand/farm";
+const filters = ["All", ...categories];
+---
+
+<section class="produce" id="produce">
+  <div class="wrap">
+    <div class="produce__head">
+      <div>
+        <p class="eyebrow" data-reveal>From the fields</p>
+        <h2 class="section-title" data-reveal style="--delay:.08s">
+          What's <em>growing</em> right now.
+        </h2>
+      </div>
+      <p class="produce__aside" data-reveal style="--delay:.16s">
+        Nature sets the menu, not a warehouse. Availability changes with the season, so tap any item to ask
+        Bharath what's ready this week.
+      </p>
+    </div>
+
+    <div class="chips" role="group" aria-label="Filter produce" data-reveal>
+      {filters.map((f, i) => (
+        <button class="chip" aria-pressed={i === 0 ? "true" : "false"} data-filter={f}>
+          {f}
+        </button>
+      ))}
+    </div>
+
+    <ul class="produce__grid" data-grid>
+      {produce.map((p, i) => (
+        <li class="item" data-cat={p.category} data-reveal style={`--delay:${(i % 4) * 0.06}s`}>
+          <a href={whatsappLink(`Hi Bharath! Is ${p.name} available this week?`)} target="_blank" rel="noopener">
+            <span class="item__emoji" aria-hidden="true" style={`--b:${(i % 5) * -0.6}s`}>{p.emoji}</span>
+            <span class="item__season">{p.season}</span>
+            <h3>{p.name}</h3>
+            <p>{p.note}</p>
+            <span class="item__ask">
+              Ask availability
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .produce {
+    padding: clamp(5rem, 10vw, 8rem) 0;
+    background: var(--cream-50);
+  }
+
+  .produce__head {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 2rem;
+    align-items: end;
+  }
+
+  .produce__aside {
+    color: var(--ink-soft);
+    max-width: 28rem;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 2.6rem 0 2rem;
+  }
+
+  .chip {
+    font: inherit;
+    font-family: var(--font-label);
+    font-size: 0.9rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.6rem 1.15rem;
+    border-radius: 99px;
+    border: 2px solid var(--forest-800);
+    background: transparent;
+    color: var(--forest-800);
+    cursor: pointer;
+    transition: background 0.25s, color 0.25s, transform 0.2s;
+  }
+
+  .chip:hover {
+    transform: translateY(-2px);
+  }
+
+  .chip[aria-pressed="true"] {
+    background: var(--forest-800);
+    color: var(--cream-50);
+  }
+
+  .produce__grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 1.1rem;
+  }
+
+  .item.hide {
+    display: none;
+  }
+
+  .item a {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 1.5rem 1.4rem 1.3rem;
+    border-radius: var(--radius-md);
+    background: var(--cream-100);
+    border: 2px solid var(--cream-200);
+    text-decoration: none;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1.3), border-color 0.3s, background 0.3s;
+  }
+
+  .item a::before {
+    content: "";
+    position: absolute;
+    width: 160px;
+    height: 160px;
+    right: -50px;
+    top: -50px;
+    border-radius: 50%;
+    background: var(--sage-100);
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .item a:hover {
+    transform: translateY(-6px) rotate(-0.6deg);
+    border-color: var(--forest-700);
+    background: var(--cream-50);
+  }
+
+  .item a:hover::before {
+    transform: scale(1.5);
+  }
+
+  .item__emoji {
+    font-size: 3.4rem;
+    line-height: 1;
+    position: relative;
+    width: fit-content;
+    filter: drop-shadow(0 8px 6px rgba(21, 50, 30, 0.2));
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1.6);
+    animation: bob 3s ease-in-out infinite;
+    animation-delay: var(--b, 0s);
+  }
+
+  @keyframes bob {
+    50% {
+      translate: 0 -7px;
+    }
+  }
+
+  .item a:hover .item__emoji {
+    transform: rotate(-14deg) scale(1.18);
+  }
+
+  .item__season {
+    position: absolute;
+    top: 1.2rem;
+    right: 1.2rem;
+    font-family: var(--font-label);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--forest-800);
+    background: var(--cream-50);
+    border: 1.5px solid var(--forest-800);
+    padding: 0.2rem 0.55rem;
+    border-radius: 99px;
+  }
+
+  .item h3 {
+    font-size: 1.45rem;
+    margin: 1.2rem 0 0.4rem;
+    color: var(--forest-900);
+    position: relative;
+  }
+
+  .item p {
+    font-size: 0.95rem;
+    color: var(--ink-soft);
+    position: relative;
+    flex: 1;
+  }
+
+  .item__ask {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 1.1rem;
+    font-family: var(--font-label);
+    font-size: 0.82rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--forest-700);
+  }
+
+  .item__ask svg {
+    width: 16px;
+    transition: transform 0.3s;
+  }
+
+  .item a:hover .item__ask svg {
+    transform: translateX(5px);
+  }
+
+  @media (max-width: 800px) {
+    .produce__head {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Phones: compact 2-up grid instead of a very long single column */
+  @media (max-width: 560px) {
+    .chips {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      margin-inline: -1rem;
+      padding: 0 1rem 0.4rem;
+      scrollbar-width: none;
+    }
+
+    .chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      flex: none;
+    }
+
+    .produce__grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.7rem;
+    }
+
+    .item a {
+      padding: 1rem 0.9rem;
+    }
+
+    .item__emoji {
+      font-size: 2.5rem;
+    }
+
+    .item__season {
+      position: relative;
+      inset: auto;
+      order: 2;
+      width: fit-content;
+      max-width: 100%;
+      letter-spacing: 0.04em;
+      margin-top: 0.3rem;
+      font-size: 0.62rem;
+    }
+
+    .item h3 {
+      font-size: 1.15rem;
+      margin: 0.8rem 0 0;
+      order: 1;
+    }
+
+    .item__emoji {
+      order: 0;
+    }
+
+    .item p {
+      order: 3;
+      font-size: 0.82rem;
+      margin-top: 0.5rem;
+    }
+
+    .item__ask {
+      order: 4;
+      font-size: 0.7rem;
+      margin-top: 0.8rem;
+    }
+  }
+</style>
+
+<script>
+  const chips = document.querySelectorAll<HTMLButtonElement>("[data-filter]");
+  const items = document.querySelectorAll<HTMLElement>("[data-grid] .item");
+
+  chips.forEach((chip) =>
+    chip.addEventListener("click", () => {
+      const f = chip.dataset.filter;
+      chips.forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+      items.forEach((item, i) => {
+        const show = f === "All" || item.dataset.cat === f;
+        item.classList.toggle("hide", !show);
+        if (show) {
+          item.classList.remove("in");
+          item.style.setProperty("--delay", `${(i % 4) * 0.04}s`);
+          requestAnimationFrame(() => requestAnimationFrame(() => item.classList.add("in")));
+        }
+      });
+    }),
+  );
+</script>

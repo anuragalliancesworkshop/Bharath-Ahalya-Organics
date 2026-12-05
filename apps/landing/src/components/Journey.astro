@@ -1,0 +1,206 @@
+---
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+const steps = [
+  {
+    when: "Day 0 · Anytime",
+    title: "You place an order",
+    body: "Send a WhatsApp message with what you'd like. Soon you'll be able to order on the website and the Ahalya app too.",
+  },
+  {
+    when: "Day 1 · At dawn",
+    title: "Bharath harvests it",
+    body: "Your order is picked fresh in the cool of the morning, not taken out of a cold-storage warehouse.",
+  },
+  {
+    when: "Day 1 · By noon",
+    title: "Cleaned & packed",
+    body: "Washed, sorted by hand and packed in simple, low-plastic packaging. Nothing added, nothing sprayed.",
+  },
+  {
+    when: "Day 1–2",
+    title: "At your doorstep",
+    body: "It arrives with the soil barely off it. Cook it, taste the difference, and tell us what you think.",
+  },
+];
+---
+
+<section class="journey" id="journey" data-journey>
+  <div class="wrap journey__grid">
+    <div class="journey__head">
+      <p class="eyebrow" data-reveal>How it works</p>
+      <h2 class="section-title" data-reveal style="--delay:.08s">
+        From seed to <em>your plate</em>, in a day or two.
+      </h2>
+      <p class="journey__aside hand" data-reveal style="--delay:.16s">not weeks in a supply chain ↓</p>
+    </div>
+
+    <ol class="journey__steps">
+      <svg class="vine" viewBox="0 0 40 1000" preserveAspectRatio="none" aria-hidden="true">
+        <path class="vine__bg" d="M20 0 C 36 120, 4 250, 20 370 S 36 620, 20 740 S 4 900, 20 1000" />
+        <path class="vine__fg" data-vine pathLength="1" d="M20 0 C 36 120, 4 250, 20 370 S 36 620, 20 740 S 4 900, 20 1000" />
+      </svg>
+      {steps.map((s, i) => (
+        <li class="step" data-step>
+          <span class="step__dot" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 21V11M12 13c0-5 4-8 9-8 0 5-4 8-9 8zm0 3c0-4-3-7-8-7 0 4 3 7 8 7z" fill="currentColor" /></svg>
+          </span>
+          <span class="step__when">{s.when}</span>
+          <h3>
+            <span class="step__n">{i + 1}.</span> {s.title}
+          </h3>
+          <p>{s.body}</p>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<style>
+  .journey {
+    padding: clamp(5rem, 10vw, 8rem) 0;
+    background: var(--sage-100);
+  }
+
+  .journey__grid {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    gap: clamp(2rem, 6vw, 6rem);
+  }
+
+  .journey__head {
+    position: sticky;
+    top: 7rem;
+    align-self: start;
+  }
+
+  .journey__aside {
+    font-size: 1.7rem;
+    color: var(--forest-600);
+    margin-top: 1.2rem;
+  }
+
+  .journey__steps {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 4.2rem;
+    position: relative;
+    display: grid;
+    gap: clamp(3rem, 7vw, 5.5rem);
+  }
+
+  .vine {
+    position: absolute;
+    left: 0.1rem;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    width: 40px;
+    height: calc(100% - 1rem);
+    overflow: visible;
+  }
+
+  .vine path {
+    fill: none;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .vine__bg {
+    stroke: var(--sage-300);
+    stroke-width: 4;
+    stroke-dasharray: 2 10;
+  }
+
+  .vine__fg {
+    stroke: var(--forest-700);
+    stroke-width: 5;
+    stroke-dasharray: 1;
+    stroke-dashoffset: var(--vine, 1);
+  }
+
+  .step {
+    position: relative;
+    opacity: 0.35;
+    transform: translateX(16px);
+    transition: opacity 0.6s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .step.lit {
+    opacity: 1;
+    transform: none;
+  }
+
+  .step__dot {
+    position: absolute;
+    left: -4.35rem;
+    top: -0.2rem;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: var(--cream-50);
+    border: 3px solid var(--sage-300);
+    display: grid;
+    place-items: center;
+    color: var(--sage-400);
+    transition: background 0.4s, border-color 0.4s, color 0.4s, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1.6);
+  }
+
+  .step__dot svg {
+    width: 60%;
+  }
+
+  .step.lit .step__dot {
+    background: var(--forest-800);
+    border-color: var(--forest-800);
+    color: var(--sage-300);
+    transform: scale(1.12) rotate(-12deg);
+  }
+
+  .step__when {
+    font-family: var(--font-label);
+    font-size: 0.8rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--soil-500);
+  }
+
+  .step h3 {
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    color: var(--forest-900);
+    margin: 0.3rem 0 0.6rem;
+  }
+
+  .step__n {
+    color: var(--sage-500);
+    font-style: italic;
+  }
+
+  .step p {
+    color: var(--ink-soft);
+    max-width: 30rem;
+  }
+
+  @media (max-width: 860px) {
+    .journey__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .journey__head {
+      position: static;
+    }
+
+    .journey__steps {
+      padding-left: 3.6rem;
+    }
+
+    .step__dot {
+      left: -3.75rem;
+      width: 2.6rem;
+      height: 2.6rem;
+    }
+
+    .vine {
+      left: -0.1rem;
+    }
+  }
+</style>
