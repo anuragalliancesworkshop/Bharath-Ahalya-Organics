@@ -19,6 +19,10 @@ export const farm = {
   // TODO: village / taluk / district, e.g. "Hosahalli, Mandya, Karnataka"
   location: "Karnataka, India",
 
+  // The web ordering app (apps/mobile's web build), its own Vercel project.
+  // Change this one line if the app moves (e.g. to app.<custom-domain>).
+  appUrl: "https://ahalyaorganics-app.vercel.app",
+
   contact: {
     // TODO: real WhatsApp number in international format, digits only (91 + 10 digits)
     whatsapp: "919999999999",

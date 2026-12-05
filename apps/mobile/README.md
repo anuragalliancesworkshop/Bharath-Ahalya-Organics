@@ -36,6 +36,25 @@ npm run app:web    # same app in the browser at http://localhost:8081
 
 Config lives in `apps/mobile/.env` (Supabase URL + publishable key; public values only).
 
+## Deploy the web version (Vercel, free)
+
+The web app is a separate Vercel project from the landing site. Its build settings live in [`vercel.json`](vercel.json): `expo export -p web` → `dist`, with every path served by `index.html` so refreshing `/orders` works.
+
+One-time setup, in Vercel:
+
+1. **Add New → Project**, then import this GitHub repo again (the landing site's project stays as it is).
+2. **Project name:** `ahalyaorganics-app`. This gives the address `https://ahalyaorganics-app.vercel.app`, which the landing site's **Order Now** buttons link to. If you choose a different name, update `appUrl` in [`packages/brand/src/farm.ts`](../../packages/brand/src/farm.ts) to match.
+3. **Root Directory:** `apps/mobile`. **Framework Preset:** Other (`vercel.json` supplies the build settings).
+4. **Environment Variables:** the same two as `.env`. They're baked in at build time, and without them the app shows a blank page.
+   - `EXPO_PUBLIC_SUPABASE_URL` = `https://fagihltvubqoaigltrbe.supabase.co`
+   - `EXPO_PUBLIC_SUPABASE_KEY` = the **publishable** key (never the secret key)
+5. **Deploy.** After that, every push to `main` redeploys it.
+
+To use a real subdomain later (e.g. `app.ahalyaorganics.in`):
+- Buy the domain. This costs money, so ask Anurag first.
+- Add it under each project's **Settings → Domains** (free on Vercel).
+- Change `appUrl` in `farm.ts` and `site` in `apps/landing/astro.config.mjs`.
+
 ## Checks
 
 ```bash

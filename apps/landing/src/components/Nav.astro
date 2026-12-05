@@ -3,7 +3,7 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 import { Image } from "astro:assets";
 import logo from "../assets/logo.jpeg";
-import { whatsappLink } from "@ahalya/brand/farm";
+import { farm } from "@ahalya/brand/farm";
 
 const links = [
   { href: "#farmer", label: "The Farmer" },
@@ -26,7 +26,7 @@ const links = [
       {links.map((l) => <a href={l.href}>{l.label}</a>)}
     </nav>
 
-    <a class="btn nav__cta" href={whatsappLink()} target="_blank" rel="noopener">
+    <a class="btn nav__cta" href={farm.appUrl}>
       Order Now
     </a>
 
@@ -37,7 +37,7 @@ const links = [
 
   <div class="nav__sheet" data-sheet hidden>
     {links.map((l) => <a href={l.href} data-sheet-link>{l.label}</a>)}
-    <a class="btn btn--sun" href={whatsappLink()} target="_blank" rel="noopener">Order on WhatsApp</a>
+    <a class="btn btn--sun" href={farm.appUrl}>Order Now</a>
   </div>
 </header>
 
