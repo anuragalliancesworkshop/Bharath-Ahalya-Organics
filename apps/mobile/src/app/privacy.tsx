@@ -8,17 +8,21 @@ import { Link } from 'expo-router';
 import { Linking, Text } from 'react-native';
 
 import { B, Bullet, DocPage, P, Section } from '@/components/doc-page';
+import { useSettings } from '@/lib/useSettings';
 import { colors, fonts } from '@/theme';
 
-const email = farm.contact.email;
 const link = { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorationLine: 'underline' as const };
 
 export default function Privacy() {
+  // Contact details come from the database (Farm → Settings), not the code.
+  const { settings } = useSettings();
+  const { contact_email: email, contact_phone: phone, location } = settings;
+
   return (
     <DocPage title="Privacy policy" updated="5 December 2026">
       <P>
-        {farm.name} is {farm.farmer.name}’s natural farm in {farm.location}. This app lets you order produce from the farm.
-        This page explains what the app collects, why, who can see it, and how to delete it.
+        {farm.name} is {farm.farmer.name}’s natural farm{location ? ` in ${location}` : ''}. This app lets you order produce
+        from the farm. This page explains what the app collects, why, who can see it, and how to delete it.
       </P>
 
       <Section title="What we collect">
@@ -83,13 +87,17 @@ export default function Privacy() {
       </Section>
 
       <Section title="Contact">
-        <P>
-          Questions about your data? Email{' '}
-          <Text style={link} onPress={() => Linking.openURL(`mailto:${email}`)}>
-            {email}
-          </Text>
-          .
-        </P>
+        {email ? (
+          <P>
+            Questions about your data? Email{' '}
+            <Text style={link} onPress={() => Linking.openURL(`mailto:${email}`)}>
+              {email}
+            </Text>
+            .
+          </P>
+        ) : phone ? (
+          <P>Questions about your data? Call or WhatsApp {phone}.</P>
+        ) : null}
       </Section>
 
       <Section title="Changes">

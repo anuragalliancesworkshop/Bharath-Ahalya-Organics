@@ -17,7 +17,10 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 - No payments in any app. Customers pay Bharath on delivery; he confirms the final amount after weighing.
 - Order flow: **Place order** saves the order in Supabase with status `placed` ("Awaiting confirmation"). Bharath accepts it in the app's Farm tab; only then does the customer get a **Chat with Bharath on WhatsApp** button with the order typed out. Status updates reach both sides live (Supabase Realtime).
-- The app's WhatsApp number is stored in the `app_settings` table, and Bharath edits it in Farm → Settings. `packages/brand/src/farm.ts` holds the contact details used by the landing site and by the app's privacy and account-deletion pages. It also holds `appUrl`, the web app address that the landing site's **Order Now** buttons link to.
+- **Contact details are never hard-coded.** The WhatsApp number, phone, email, location and Instagram handle live in the database's single `app_settings` row. Any admin edits them in the app's Farm → Settings.
+  - The app reads them live.
+  - The landing site reads them when it's built (`apps/landing/src/lib/contact.ts`), so it shows a change only after its next deploy. If they can't be read, its build fails on purpose and Vercel keeps the last good version live.
+  - `packages/brand/src/farm.ts` holds only fixed facts: name, farmer, and `appUrl`, the web app address that the landing site's **Order Now** buttons link to.
 - Hosting: two Vercel projects, both built from this repo's `main` branch.
   - The landing site's project (root directory `apps/landing`) serves https://ahalyaorganics.vercel.app.
   - `ahalyaorganics-app` (root directory `apps/mobile`, build settings in `apps/mobile/vercel.json`) serves the web app at https://ahalyaorganics-app.vercel.app.
@@ -31,14 +34,15 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 - **Landing site:** live on Vercel. Its **Order Now** buttons (top nav and phone menu) now go to the web app. The hero's "Order on WhatsApp" button and the per-product links still open WhatsApp.
 - **Supabase:** live, schema applied.
-- **Web app:** the build works and renders. The `ahalyaorganics-app` Vercel project still has to be created; until it is, **Order Now** leads to a Vercel 404. Steps: `apps/mobile/README.md` → "Deploy the web version".
-- **Android app:** typecheck clean; the Android code bundle builds. Ready for Play but **not built or published yet**:
+- **Web app:** live at https://ahalyaorganics-app.vercel.app, including the public `/privacy` and `/delete-account` pages that Google Play links to.
+- **Android app:** typecheck clean; the Android code bundle builds. **Not published yet**:
   - EAS build settings are in `apps/mobile/eas.json`.
-  - The public `/privacy` and `/delete-account` pages are in the app and go live with the next push.
+  - Expo account: `bharathsogalapalya`.
   - It will be published from the owner's existing Google account.
   - Steps: `apps/mobile/README.md` → "Publish to Google Play".
+- **Admin:** one admin account so far (the owner's).
 - **Landing copy:** the AppTeaser and Journey sections still say online ordering is "coming soon".
-- **Placeholders:** the landing site's contact details and produce list are still samples. Search for `TODO`; Bharath has to supply the real values.
+- **Placeholders:** the produce list on the landing site (`packages/brand/src/produce.ts`) is still a sample.
 
 ## Setting up on a new machine
 
@@ -60,8 +64,7 @@ Checks: `npm run app:typecheck`. Run the app with `npm run app` (Expo Go on an A
 2. **Keep Supabase awake.** Free projects pause after 7 days with no activity. Add a daily ping as a free GitHub Action (promised in `supabase/README.md`, not done yet).
 3. **Password reset.** There's no "Forgot password", and Supabase's built-in email only delivers to the project's team members. Fixing this needs an email provider: ask Anurag before picking one (free tier only).
 4. **Google Play.**
-   - Replace the placeholder `contact.email` in `farm.ts`. It shows on the privacy and deletion pages, and its domain doesn't exist.
-   - Then build with EAS and submit, following `apps/mobile/README.md`.
+   - Build with EAS and submit, following `apps/mobile/README.md`.
    - New personal developer accounts need 12 testers for 14 days in closed testing before going to production.
 5. **Smaller app fixes:**
    - Checkout silently charges the new price if a price changes after the cart was shown (`checkout.tsx`).
@@ -74,6 +77,7 @@ Checks: `npm run app:typecheck`. Run the app with `npm run app` (Expo Go on an A
    - `supabase/README.md` says 12 sample products, but the schema seeds 10.
    - `packages/brand/src/produce.ts` mentions `apps/web`, which doesn't exist.
    - The landing teaser (`AppTeaser.astro`) promises "Order and pay online", which conflicts with no payments. It's on the landing site, so ask before changing it.
+7. **Optional: redeploy the landing site automatically when contact details change.** A free Vercel deploy hook, called by a Supabase database webhook on `app_settings` updates, would do it. Until then, after editing contact details, redeploy the landing project in Vercel.
 
 ## Layout
 

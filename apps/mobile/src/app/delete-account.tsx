@@ -10,14 +10,17 @@ import { Linking, Text } from 'react-native';
 
 import { B, Bullet, DocPage, P, Section } from '@/components/doc-page';
 import { Button } from '@/components/ui';
+import { useSettings } from '@/lib/useSettings';
 import { useAuth } from '@/providers/auth';
 import { colors, fonts } from '@/theme';
 
-const email = farm.contact.email;
 const link = { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorationLine: 'underline' as const };
 
 export default function DeleteAccount() {
   const { session } = useAuth();
+  // Contact details come from the database (Farm → Settings), not the code.
+  const { settings } = useSettings();
+  const { contact_email: email, contact_phone: phone } = settings;
 
   return (
     <DocPage title="Delete your account">
@@ -44,13 +47,17 @@ export default function DeleteAccount() {
       </Section>
 
       <Section title="Can’t sign in?">
-        <P>
-          Email{' '}
-          <Text style={link} onPress={() => Linking.openURL(`mailto:${email}?subject=Delete my account`)}>
-            {email}
-          </Text>{' '}
-          from the email address on your account, and we’ll delete it for you.
-        </P>
+        {email ? (
+          <P>
+            Email{' '}
+            <Text style={link} onPress={() => Linking.openURL(`mailto:${email}?subject=Delete my account`)}>
+              {email}
+            </Text>{' '}
+            from the email address on your account, and we’ll delete it for you.
+          </P>
+        ) : phone ? (
+          <P>Call or WhatsApp {phone} with the email address on your account, and we’ll delete it for you.</P>
+        ) : null}
       </Section>
 
       <Button

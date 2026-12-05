@@ -26,6 +26,13 @@ export function qtyLabel(qty: number, unit: Unit): string {
   return `${num(qty)} ${word}`;
 }
 
+/** "9876543210" or "+91-98765 43210" → "+91 98765 43210". Anything else is returned trimmed, as typed. */
+export function displayPhone(input: string): string {
+  const digits = input.replace(/\D/g, '');
+  const ten = digits.length === 10 ? digits : digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : null;
+  return ten ? `+91 ${ten.slice(0, 5)} ${ten.slice(5)}` : input.trim();
+}
+
 export function perUnit(unit: Unit): string {
   return unit === 'piece' ? 'each' : `per ${unit}`;
 }

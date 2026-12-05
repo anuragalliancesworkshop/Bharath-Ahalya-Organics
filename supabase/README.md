@@ -42,6 +42,7 @@ npx supabase config push                                # apply config.jsonc cha
 
 ## Everyday use for Bharath
 
+- **Contact details** (WhatsApp, phone, email, location, Instagram): in the app, **Farm → Settings**. They're stored in the `app_settings` table. The landing site shows a change after its next deploy (Vercel → landing project → Deployments → Redeploy).
 - **Add or edit products:** Table Editor → `products`. Set `available` to false for "Out of stock".
 - **Add a photo:** Storage → `product-photos` → upload, then copy its public URL into the product's `photo_url`.
 - **See orders:** Table Editor → `orders`, newest first.

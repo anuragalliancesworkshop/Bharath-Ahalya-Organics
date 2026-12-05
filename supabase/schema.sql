@@ -192,13 +192,20 @@ create policy "product-photos: admin delete" on storage.objects
   for delete to authenticated using (bucket_id = 'product-photos' and public.is_admin());
 
 -- ─────────────────────────────────────────────────────────────
--- App settings (one row): Bharath's WhatsApp number, editable from the Farm tab.
+-- App settings (one row): the farm's public contact details, editable by any admin
+-- in the app's Farm → Settings. The app reads them live; the landing site reads them
+-- when it is built (so its build fails, keeping the last good version live, if they're missing).
 -- ─────────────────────────────────────────────────────────────
 create table if not exists public.app_settings (
   id               int primary key default 1 check (id = 1),
   whatsapp_number  text,                      -- digits with country code, e.g. 919876543210
   updated_at       timestamptz not null default now()
 );
+
+alter table public.app_settings add column if not exists contact_phone text;  -- as shown, e.g. +91 98765 43210
+alter table public.app_settings add column if not exists contact_email text;
+alter table public.app_settings add column if not exists location      text;  -- e.g. Channapatna, Karnataka
+alter table public.app_settings add column if not exists instagram     text;  -- handle without @
 
 insert into public.app_settings (id) values (1) on conflict (id) do nothing;
 

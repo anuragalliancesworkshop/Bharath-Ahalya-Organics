@@ -10,6 +10,7 @@ import {
   Linking,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -19,7 +20,7 @@ import {
 
 import { OrderCard } from '@/components/order-card';
 import { Button, Card, Chip, Empty, Field, Header, Notice, ProductThumb, Screen } from '@/components/ui';
-import { actionLabel, friendlyError, nextStatus, perUnit } from '@/lib/format';
+import { actionLabel, displayPhone, friendlyError, nextStatus, perUnit } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import type { Order, OrderStatus, Product } from '@/lib/types';
 import { useProducts } from '@/lib/useProducts';
@@ -217,53 +218,74 @@ function ProductsAdmin() {
 
 /* ── Settings ─────────────────────────────────────────── */
 
+type ContactForm = { whatsapp: string; phone: string; email: string; location: string; instagram: string };
+
 function SettingsAdmin() {
   const { settings, reload } = useSettings();
-  const [number, setNumber] = useState('');
+  const [form, setForm] = useState<ContactForm>({ whatsapp: '', phone: '', email: '', location: '', instagram: '' });
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
-    setNumber(settings.whatsapp_number ?? '');
-  }, [settings.whatsapp_number]);
+    setForm({
+      whatsapp: settings.whatsapp_number ?? '',
+      phone: settings.contact_phone ?? '',
+      email: settings.contact_email ?? '',
+      location: settings.location ?? '',
+      instagram: settings.instagram ?? '',
+    });
+  }, [settings]);
+
+  const set = (key: keyof ContactForm) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   async function save() {
     setMsg(null);
-    const normalised = number.trim() ? normaliseWhatsApp(number) : null;
-    if (number.trim() && !normalised) {
-      return setMsg({ tone: 'error', text: 'Enter a 10-digit mobile number (or include the country code).' });
-    }
+    const whatsapp = normaliseWhatsApp(form.whatsapp);
+    if (!whatsapp) return setMsg({ tone: 'error', text: 'Enter the WhatsApp number: 10 digits, or with the country code.' });
+    if (form.phone.replace(/\D/g, '').length < 10) return setMsg({ tone: 'error', text: 'Enter the phone number (10 digits).' });
+    const email = form.email.trim();
+    if (email && !/^\S+@\S+\.\S+$/.test(email)) return setMsg({ tone: 'error', text: 'That email address doesn’t look right.' });
+    // Accept "@handle", "handle" or a full instagram.com link; store just the handle.
+    const instagram = form.instagram
+      .trim()
+      .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+      .replace(/^@/, '')
+      .replace(/[/?].*$/, '');
+
     setSaving(true);
-    const { error } = await supabase.from('app_settings').update({ whatsapp_number: normalised }).eq('id', 1);
+    const { error } = await supabase
+      .from('app_settings')
+      .update({
+        whatsapp_number: whatsapp,
+        contact_phone: displayPhone(form.phone),
+        contact_email: email || null,
+        location: form.location.trim() || null,
+        instagram: instagram || null,
+      })
+      .eq('id', 1);
     setSaving(false);
     if (error) return setMsg({ tone: 'error', text: friendlyError(error.message) });
     await reload();
-    setMsg({
-      tone: 'success',
-      text: normalised ? `Saved. Customers will message +${normalised} after you accept their order.` : 'WhatsApp button turned off.',
-    });
+    setMsg({ tone: 'success', text: 'Saved. The app uses these straight away; the website shows them after its next deploy.' });
   }
 
   return (
-    <View style={{ paddingHorizontal: 20, gap: 14 }}>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, gap: 14 }} keyboardShouldPersistTaps="handled">
       <Card style={{ gap: 14 }}>
-        <Text style={st.settingsTitle}>WhatsApp number</Text>
+        <Text style={st.settingsTitle}>Contact details</Text>
         <Text style={st.muted}>
-          Once you accept an order, the customer gets a “Chat with Bharath on WhatsApp” button that opens a chat with this
-          number, with their order already typed out. Leave empty to hide the button.
+          Shown to customers on the website and in the app (privacy page, account deletion). Once you accept an order, the
+          customer also gets a “Chat with Bharath on WhatsApp” button for the WhatsApp number, with their order typed out.
         </Text>
-        <Field
-          label="WhatsApp number"
-          value={number}
-          onChangeText={setNumber}
-          placeholder="e.g. 98765 43210"
-          keyboardType="phone-pad"
-          maxLength={16}
-        />
+        <Field label="WhatsApp number" value={form.whatsapp} onChangeText={set('whatsapp')} placeholder="e.g. 98765 43210" keyboardType="phone-pad" maxLength={16} />
+        <Field label="Phone number (for calls)" value={form.phone} onChangeText={set('phone')} placeholder="e.g. 98765 43210" keyboardType="phone-pad" maxLength={18} />
+        <Field label="Email" value={form.email} onChangeText={set('email')} placeholder="e.g. farm@gmail.com" keyboardType="email-address" autoCapitalize="none" />
+        <Field label="Location" value={form.location} onChangeText={set('location')} placeholder="e.g. Channapatna, Karnataka" />
+        <Field label="Instagram" value={form.instagram} onChangeText={set('instagram')} placeholder="e.g. @ahalyaorganics" autoCapitalize="none" />
         {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
         <Button title="Save" onPress={save} loading={saving} />
       </Card>
-    </View>
+    </ScrollView>
   );
 }
 

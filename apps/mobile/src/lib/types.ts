@@ -48,8 +48,16 @@ export const ORDER_STATUSES = [
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
+/** The farm's public contact details (one row), edited by admins in Farm → Settings. */
 export interface AppSettings {
+  /** digits with country code, e.g. 919876543210 */
   whatsapp_number: string | null;
+  /** as shown to people, e.g. +91 98765 43210 */
+  contact_phone: string | null;
+  contact_email: string | null;
+  location: string | null;
+  /** handle without @ */
+  instagram: string | null;
 }
 
 export interface Order {

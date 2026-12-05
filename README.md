@@ -14,7 +14,8 @@ One repo, three products, built in phases:
 
 Shared code lives in [`packages/`](packages):
 
-- [`packages/brand`](packages/brand): colours, fonts, farm facts (name, phone, WhatsApp) and the produce list. **Edit contact details here once and every app picks them up.**
+- [`packages/brand`](packages/brand): colours, fonts, fixed farm facts (name, farmer, app address) and the produce list.
+- **Contact details** (WhatsApp, phone, email, location, Instagram) are not in the code. They live in the database, and any admin edits them in the app under **Farm → Settings**. The landing site shows a change after its next deploy.
 
 ```
 .
@@ -59,7 +60,6 @@ For changes, new features or support, get in touch at [anuraggurumurthy.in](http
 
 Search the repo for `TODO`. The main ones:
 
-- [`packages/brand/src/farm.ts`](packages/brand/src/farm.ts): real WhatsApp number, phone, email, Instagram, village/district
 - [`packages/brand/src/produce.ts`](packages/brand/src/produce.ts): what actually grows, and in which season
 - [`apps/landing/src/components/Farmer.astro`](apps/landing/src/components/Farmer.astro): a real photo of Bharath, and confirm the story and quote are in his words
 - [`apps/landing/src/components/Journey.astro`](apps/landing/src/components/Journey.astro): confirm the delivery timings match reality

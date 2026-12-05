@@ -1,6 +1,7 @@
 ---
 import "../styles/global.css";
 import { farm } from "@ahalya/brand/farm";
+import { contact } from "../lib/contact";
 
 interface Props {
   title?: string;
@@ -49,8 +50,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site).toString();
       name: farm.name,
       slogan: farm.tagline,
       founder: { "@type": "Person", name: farm.farmer.name },
-      address: farm.location,
-      telephone: farm.contact.phone,
+      address: contact.location || undefined,
+      telephone: contact.phone,
       image: ogImage,
       url: canonical,
     })} />

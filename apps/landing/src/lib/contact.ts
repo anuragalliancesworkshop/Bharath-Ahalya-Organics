@@ -1,0 +1,49 @@
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+
+// The farm's contact details, read from the database (app_settings) when the site is built.
+// Admins change them in the app (Farm → Settings); the site shows the change after its next deploy.
+// If they can't be read, the build fails on purpose, so Vercel keeps the last good version live
+// instead of publishing a site with missing or wrong numbers.
+
+const SUPABASE_URL = "https://fagihltvubqoaigltrbe.supabase.co";
+// Publishable key: public by design (the app ships it too). The database's security rules decide what it can do.
+const SUPABASE_KEY = "sb_publishable_tB2b7HMGRZiLDfqJ83w-3Q_qSiCuBPH";
+
+export interface Contact {
+  /** digits with country code, for wa.me links, e.g. 919876543210 */
+  whatsapp: string;
+  /** as shown on the site, e.g. +91 98765 43210 */
+  phone: string;
+  email: string;
+  /** handle without @ */
+  instagram: string;
+  location: string;
+}
+
+async function loadContact(): Promise<Contact> {
+  const fields = "whatsapp_number,contact_phone,contact_email,location,instagram";
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?id=eq.1&select=${fields}`, {
+    headers: { apikey: SUPABASE_KEY },
+  });
+  if (!res.ok) {
+    throw new Error(`Couldn't read contact details from Supabase (HTTP ${res.status}): ${await res.text()}`);
+  }
+  const [row] = (await res.json()) as Record<string, string | null>[];
+  if (!row?.whatsapp_number || !row?.contact_phone) {
+    throw new Error("Contact details are missing: set the WhatsApp and phone numbers in the app (Farm → Settings), then redeploy.");
+  }
+  return {
+    whatsapp: row.whatsapp_number,
+    phone: row.contact_phone,
+    email: row.contact_email ?? "",
+    instagram: (row.instagram ?? "").replace(/^@/, ""),
+    location: row.location ?? "",
+  };
+}
+
+export const contact = await loadContact();
+
+export function whatsappLink(message = "Hi Bharath! I'd like to order from Ahalya Organics.") {
+  return `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent(message)}`;
+}

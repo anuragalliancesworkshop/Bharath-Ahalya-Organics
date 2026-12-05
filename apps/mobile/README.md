@@ -60,8 +60,8 @@ To use a real subdomain later (e.g. `app.ahalyaorganics.in`):
 Builds run on Expo's build service (EAS, free plan) using [`eas.json`](eas.json). That file includes the two public Supabase values because `.env` isn't uploaded to the build servers.
 
 **Before submitting**
-- Put a real contact email in `contact.email` in [`packages/brand/src/farm.ts`](../../packages/brand/src/farm.ts).
-- Push, so the web app redeploys. The privacy and deletion pages show that email, and Google Play links to both pages:
+- Check the contact details in the app under **Farm → Settings**. The privacy and deletion pages show them.
+- Google Play links to both pages:
   - Privacy policy: `https://ahalyaorganics-app.vercel.app/privacy`
   - Account deletion: `https://ahalyaorganics-app.vercel.app/delete-account`
 
