@@ -6,9 +6,12 @@
 // If they can't be read, the build fails on purpose, so Vercel keeps the last good version live
 // instead of publishing a site with missing or wrong numbers.
 
-const SUPABASE_URL = "https://fagihltvubqoaigltrbe.supabase.co";
-// Publishable key: public by design (the app ships it too). The database's security rules decide what it can do.
-const SUPABASE_KEY = "sb_publishable_tB2b7HMGRZiLDfqJ83w-3Q_qSiCuBPH";
+import { backend } from "@ahalya/brand/backend";
+
+// Shared with the app: packages/brand/src/backend.ts. The key is public by design (the app ships
+// it too); the database's security rules decide what it can do.
+const SUPABASE_URL = backend.supabaseUrl;
+const SUPABASE_KEY = backend.supabaseKey;
 
 export interface Contact {
   /** digits with country code, for wa.me links, e.g. 919876543210 */

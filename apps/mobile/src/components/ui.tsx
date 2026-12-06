@@ -53,9 +53,20 @@ export function Header({ title, subtitle, right }: { title: string; subtitle?: s
 }
 
 /** Back arrow + title, for screens opened on top of the tabs. With nothing to go back to (a web link), goes to `fallback`. */
-export function BackBar({ title, fallback = '/', label = 'Back' }: { title: string; fallback?: Href; label?: string }) {
+export function BackBar({
+  title,
+  fallback = '/',
+  label = 'Back',
+  maxWidth,
+}: {
+  title: string;
+  fallback?: Href;
+  label?: string;
+  /** Match a wider page below (default 760). */
+  maxWidth?: number;
+}) {
   return (
-    <View style={s.backBar}>
+    <View style={[s.backBar, maxWidth ? { maxWidth } : null]}>
       <Pressable
         onPress={() => (router.canGoBack() ? router.back() : router.replace(fallback))}
         hitSlop={10}
@@ -249,8 +260,8 @@ export function Empty({ icon, title, text, action }: { icon: ComponentProps<type
 }
 
 /**
- * A spinner, with optional text, for anything waiting on the server. The database is in Sydney,
- * so each request takes a second or two from India: never leave a screen blank or a tap silent.
+ * A spinner, with optional text, for anything waiting on the server. Requests are quick from
+ * Mumbai, but mobile data can be slow: never leave a screen blank or a tap silent.
  */
 export function Loading({ label, inline, style }: { label?: string; inline?: boolean; style?: StyleProp<ViewStyle> }) {
   return (

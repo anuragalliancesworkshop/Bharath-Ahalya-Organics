@@ -25,7 +25,10 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - The landing site's project (root directory `apps/landing`) serves https://ahalyaorganics.vercel.app.
   - `ahalyaorganics-app` (root directory `apps/mobile`, build settings in `apps/mobile/vercel.json`) serves the web app at https://ahalyaorganics-app.vercel.app.
   - There's no custom domain. A real subdomain like `app.<domain>` needs a bought domain, which costs money (rule 1).
-- Backend: Supabase project `fagihltvubqoaigltrbe`, free plan, region **Sydney (`ap-southeast-2`)**. The original plan was Mumbai; moving region means a new project. The schema is in `supabase/schema.sql`, which can safely be run again. Test changes to it locally before asking for it to be run (see "Testing the schema" below).
+- Backend: Supabase project **`topqxalgidpzynjwbsyn`** ("Ahalya Organics Mumbai"), free plan, region **Mumbai (`ap-south-1`)**.
+  - Its URL and publishable key live in **`packages/brand/src/backend.ts`**, the one place the app, its Android build, the landing site and the e2e test read them from. No `.env` and no Vercel environment variables are involved.
+  - It replaced the Sydney project `fagihltvubqoaigltrbe` on 2026-12-06, because every request to Sydney took about 1 s from India (see Status).
+  - The schema is in `supabase/schema.sql`, which can safely be run again, and the auth settings are in `supabase/config.jsonc` (`config push`). Test schema changes locally before asking for them to be run (see "Testing the schema" below).
 - **Login is by mobile number only:** no email, no password for customers, no SMS/OTP (SMS costs money, rule 1). No Google sign-in.
   - One screen: enter the number. If it has an account, the customer is signed straight in. If not, they enter a name to create the account.
   - Under the hood, each number is a Supabase email account `<10 digits>@phone.ahalyaorganics.app` with a password derived from the number (`lib/phoneAuth.ts`). The `login_kind` database function tells the screen which case it is.
@@ -40,7 +43,7 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 - **Prices show only on the shop's product lists** (and the ⓘ info). Cart, checkout, My orders and the WhatsApp message show quantities only (owner's request).
   - The Farm tab's order cards do show prices and the estimate, for the farm's own use.
   - The delivery fee is shown at checkout.
-- **Shop home** is category tiles ("All" first), with no heading. Categories live in the `categories` table, and admins manage them in Farm → Categories. A category with no products is hidden from customers.
+- **Shop home** is category tiles ("All" first), with no page heading, then **"Everything we have"**: every product with its price (owner's request, 2026-12-06). On a laptop the tiles share one row across the full width and products go two to a row; on a phone, tiles go two to a row. Categories live in the `categories` table, and admins manage them in Farm → Categories. A category with no products is hidden from customers.
 - **Delivery fees** live in the `delivery_zones` table plus `app_settings.scheduled_delivery_fee`, and admins edit them in Farm → Settings → Delivery. Starting values from the owner:
   - Channapatna and Ramanagara: free.
   - Bangalore: ₹200.
@@ -51,20 +54,29 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 ## Status (as of 2026-12-06)
 
+- **Database moved to Mumbai (2026-12-06, owner's decision; in the code, not yet pushed):**
+  - Measured from India first: about 0.8–1.5 s per request to Sydney, against 0.1–0.2 s to Mumbai.
+  - Mumbai was set up with `schema.sql` and `config push` (Confirm email off). The products, categories, delivery areas and settings were copied over exactly, ids included. The owner's account ("Anurag") was created there and made admin; its password isn't set yet.
+  - The e2e test passed on Mumbai; its waits went from 0.5–3.5 s to 0.1–0.9 s.
+  - Accounts weren't copied: the two "Bharath P" accounts made on Sydney sign up again (number + name).
+  - **Sydney is still running, and the live sites use it until the push.** After the push: check Sydney has no new orders, then pause it (Supabase dashboard → project → Pause). That stops an old open tab or an old Android build from ordering there unseen. Pause it only with the owner's OK.
+  - Vercel's app project still has `EXPO_PUBLIC_SUPABASE_*` variables from before. They're now ignored and can be deleted.
+  - `apps/mobile/.env` and `.env.example` are no longer read. The classifier blocked Claude from deleting them, so the owner can delete them.
+- **Shop home layout (2026-12-06, not yet pushed):** tiles, then every product (see Decisions).
 - **Mobile-number login, categories, delivery fees, admin product editing:** **live since 2026-12-06.**
   - Schema applied. Clean start done: all old test accounts and orders deleted, products kept, order numbers reset to start at #1. Contact details filled in.
   - Tested live through the app's own API calls: sign-up, sign-in by number, the fees (₹200 / free / ₹300), prices rebuilt by the database, and that customers can't change prices, their number or admin rights, or set a password. The test accounts were deleted afterwards.
   - Claude runs changing SQL on the live database only when the owner explicitly asks.
-- **Loading states and a crash fix (2026-12-06, in the code, not yet pushed or deployed):**
-  - Because the database is in Sydney, every wait in the app now shows a loading label, and some saves send their requests together instead of one by one.
+- **Loading states and a crash fix (pushed and live on the web, 2026-12-06):**
+  - Every wait in the app shows a loading label (added while the database was in Sydney), and some saves send their requests together instead of one by one.
   - Fixed a crash: placing a second order, or opening Farm → Orders a second time, could blank the whole app. Realtime channel names are now unique per screen visit (`liveTopic` in `lib/supabase.ts`).
-  - The customer journey passed in a browser against the live database (see "Testing the app"). The test accounts and orders were deleted, and the order counter was reset to start at #1 again.
-- **Admin:** one account so far, the owner's (name "Anurag"). Its own password is **not set yet**, so admin powers stay off until it is set in the Farm tab. The other two farmers still need to sign up and be added in Farm → Settings → Admins.
+  - The customer journey passed in a browser against the live database, both locally and on the deployed website (see "Testing the app"). The test accounts and orders were deleted, and the order counter was reset to start at #1 again.
+- **Admin:** one account so far, the owner's (name "Anurag"). Its own password is **not set yet**, so admin powers stay off until it is set in the Farm tab. The other two farmers still need to sign up and be added in Farm → Settings → Admins. Two "Bharath P" accounts were made on Sydney; if he's one of the farmers, he signs up again on Mumbai and an admin adds his number.
 - **Landing site:** live on Vercel. Its **Order Now** buttons (top nav and phone menu) go to the web app. The hero's "Order on WhatsApp" button and the per-product links still open WhatsApp. It needs a redeploy to pick up the contact details: its build fails on purpose without them, and they were only filled in on 2026-12-06.
 - **Web app:** live at https://ahalyaorganics-app.vercel.app (new version), including the public `/privacy` and `/delete-account` pages that Google Play links to.
 - **Android app:** **not published yet**.
   - EAS build settings are in `apps/mobile/eas.json`. Expo account: `bharathsogalapalya`.
-  - Build versionCode 3 (id `4c86e9f1-1279-4484-a7e9-4135a156db2f`) finished on 2026-12-06, but it predates the loading states and the crash fix above: **don't upload it** (nor versionCode 2, the old version). Build again once those changes are pushed; EAS numbers it 4 by itself (`autoIncrement`).
+  - **Next build: versionCode 5**, after the Mumbai move is pushed. Upload that one. Builds 2–4 point at the old Sydney project: don't upload them. (Build 4, id `a7f84892-18f3-4871-8cfb-ffc38d1b0391`, finished 2026-12-06 but predates the move.) EAS numbers each production build by itself (`autoIncrement`).
   - It will be published from the owner's existing Google account. Steps: `apps/mobile/README.md` → "Publish to Google Play".
 - **Harvest place:** the owner said produce is harvested at **Sogalapalya**. It's stored in `app_settings.harvest_place` and shown in each product's ⓘ.
 - **Landing copy:** the AppTeaser and Journey sections still say online ordering is "coming soon".
@@ -82,32 +94,26 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 `npm run app:e2e` (Node 22+) builds the web app and runs `apps/mobile/e2e/customer.mjs` in headless Edge. It runs against the **live** database.
 
-- **What it covers:** sign-up with a throwaway number (9000000301), the category tiles, prices and ⓘ, the cart, two orders (Bangalore ₹200 usual delivery; Channapatna with a chosen day and slot, ₹300), saving account details, sign out and back in, the reload sign-out on the web, the privacy page and deleting the account.
+- **What it covers:** sign-up with a throwaway number (9000000301), the shop home (tiles, every product listed; on a laptop width, tiles in one row and products in two columns), prices and ⓘ, the cart, two orders (Bangalore ₹200 usual delivery; Channapatna with a chosen day and slot, ₹300), saving account details, sign out and back in, the reload sign-out on the web, the privacy page and deleting the account.
 - **What it checks besides that:** that every wait shows its loading label, how long each wait took, and that the page logs no errors.
 - **Cleanup:** it deletes the account at the end, which deletes its orders. The orders still use up order numbers, so if no real orders exist yet, reset the counter afterwards (changing SQL on live: only with the owner's OK):
   ```sql
   select setval('public.orders_id_seq', 1, false) where not exists (select 1 from public.orders);
   ```
-- **Last run, 2026-12-06:** all 15 steps passed. Typical waits from India: 0.5–3.5 s.
+- **Testing the deployed website instead:** set `E2E_URL=https://ahalyaorganics-app.vercel.app`, then run `node e2e/customer.mjs` from `apps/mobile` (no local build needed).
+- **Last run, 2026-12-06, locally against Mumbai:** all 17 steps passed. Typical waits from India: 0.1–0.9 s (0.5–3.5 s on Sydney).
 - **Not covered yet:** the Farm (admin) side. It needs an admin account with a password, and creating a test admin on live needs the owner's explicit OK.
 
 ## Setting up on a new machine
 
-`apps/mobile/.env` and the Supabase CLI link are not in git, so a fresh clone needs:
-
-1. `npm ci` (Node 20+).
-2. `apps/mobile/.env`, copied from `.env.example`:
-   - URL: `https://fagihltvubqoaigltrbe.supabase.co`
-   - Key: the **publishable** key from Supabase → Project Settings → API Keys. Never use the secret / service_role key.
-
-   Without this file the app throws on startup.
-3. For the Supabase CLI: `npx supabase login`, then `npx supabase link --project-ref fagihltvubqoaigltrbe`.
+1. `npm ci` (Node 20+; Node 22+ for the e2e test). No config file is needed: the Supabase URL and publishable key are committed in `packages/brand/src/backend.ts`. Never put the secret / service_role key anywhere.
+2. For the Supabase CLI: `npx supabase login`. Then pass `--remote=topqxalgidpzynjwbsyn` on each command, or link once with `npx supabase link --project-ref topqxalgidpzynjwbsyn`.
 
 Checks: `npm run app:typecheck`. Run the app with `npm run app` (Expo Go on an Android phone) or `npm run app:web`.
 
 ## Next up (rough priority order)
 
-1. **Finish going live** (see Status): push the loading-state and crash-fix changes (that also redeploys the web app and the landing site), then build the Android app again. The owner sets their admin password; then test the admin side in the app, which so far is tested only locally:
+1. **Finish going live** (see Status): the owner sets their admin password; then test the admin side in the app, which so far is tested only locally:
    - accept an order;
    - add a product and a category;
    - change a fee;

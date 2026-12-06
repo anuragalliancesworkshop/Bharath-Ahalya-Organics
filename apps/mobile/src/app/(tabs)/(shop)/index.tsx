@@ -1,15 +1,19 @@
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
-// Shop home: a tile per category (plus "All"). Tap one to see its products and prices.
+// Shop home: a tile per category (plus "All"), then everything on sale with prices.
+// On a phone the tiles go two to a row; on a laptop they share one row across the full width,
+// and the products below go two to a row. Tap a tile to see just that category.
 
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
+import { ProductCellView, ProductInfo, SHOP_MAX_WIDTH, toCells, useProductColumns } from '@/components/product-list';
 import { Empty, Loading, Notice, Screen } from '@/components/ui';
-import { ALL_CATEGORY as ALL } from '@/lib/types';
+import { ALL_CATEGORY as ALL, type Product } from '@/lib/types';
+import { useSettings } from '@/lib/useSettings';
 import { useCart } from '@/providers/cart';
 import { useShop } from '@/providers/shop';
 import { colors, fonts, radius } from '@/theme';
@@ -19,8 +23,10 @@ type Tile = { name: string; emoji: string; count: number } | { name: null };
 export default function ShopHome() {
   const shop = useShop();
   const cart = useCart();
+  const { settings } = useSettings();
   const { width } = useWindowDimensions();
-  const cols = width >= 720 ? 3 : 2;
+  const cols = useProductColumns();
+  const [info, setInfo] = useState<Product | null>(null);
 
   // Pick up the farm's latest changes whenever the tab comes back into view.
   const { reload } = shop;
@@ -37,30 +43,49 @@ export default function ShopHome() {
       const n = count(c.name);
       if (n > 0) list.push({ name: c.name, emoji: c.emoji ?? '🌱', count: n });
     }
-    while (list.length % cols) list.push({ name: null }); // keep the last row's tiles the same size
     return list;
-  }, [shop.products, shop.categories, cols]);
+  }, [shop.products, shop.categories]);
+
+  // Laptop: every tile in one row (up to 6 a row); phone: two a row.
+  const tileCols = width >= 720 ? Math.min(Math.max(tiles.length, 1), 6) : 2;
+  const tileRows = useMemo(() => {
+    const padded: Tile[] = [...tiles];
+    while (padded.length % tileCols) padded.push({ name: null }); // keep the last row's tiles the same size
+    const rows: Tile[][] = [];
+    for (let i = 0; i < padded.length; i += tileCols) rows.push(padded.slice(i, i + tileCols));
+    return rows;
+  }, [tiles, tileCols]);
+
+  const cells = useMemo(() => toCells(shop.products, cols), [shop.products, cols]);
 
   return (
     <Screen>
       <FlatList
         key={cols}
-        // Wait for products and categories both, so tiles don't pop in one by one.
-        data={shop.loading ? [] : tiles}
+        // Wait for products and categories both, so nothing pops in piece by piece.
+        data={shop.loading ? [] : cells}
         numColumns={cols}
-        keyExtractor={(t, i) => t.name ?? `blank-${i}`}
+        keyExtractor={(c) => String(c.id)}
         contentContainerStyle={[st.list, { paddingBottom: cart.count ? CART_BAR_SPACE : 32 }]}
-        columnWrapperStyle={{ gap: 12 }}
+        columnWrapperStyle={cols > 1 ? { gap: 10 } : undefined}
         refreshControl={<RefreshControl refreshing={shop.refreshing} onRefresh={shop.refresh} tintColor={colors.forest700} />}
         ListHeaderComponent={
-          shop.error || shop.dropped.length ? (
-            <View style={{ gap: 10, marginBottom: 4 }}>
-              {shop.error ? <Notice text={shop.error} /> : null}
-              {shop.dropped.length ? (
-                <Notice tone="info" text={`Removed from your cart (now out of stock): ${shop.dropped.join(', ')}`} />
-              ) : null}
-            </View>
-          ) : undefined
+          <View style={{ gap: 12 }}>
+            {shop.error ? <Notice text={shop.error} /> : null}
+            {shop.dropped.length ? (
+              <Notice tone="info" text={`Removed from your cart (now out of stock): ${shop.dropped.join(', ')}`} />
+            ) : null}
+            {!shop.loading && tiles.length ? (
+              <>
+                {tileRows.map((row, r) => (
+                  <View key={r} style={st.tileRow}>
+                    {row.map((t, i) => (t.name === null ? <View key={`blank-${i}`} style={{ flex: 1 }} /> : <CategoryTile key={t.name} tile={t} />))}
+                  </View>
+                ))}
+                <Text style={st.section}>Everything we have</Text>
+              </>
+            ) : null}
+          </View>
         }
         ListEmptyComponent={
           shop.loading ? (
@@ -69,35 +94,36 @@ export default function ShopHome() {
             <Empty icon="leaf-outline" title="Nothing here yet" text="Bharath hasn’t listed anything yet. Pull down to refresh." />
           )
         }
-        renderItem={({ item }) =>
-          item.name === null ? (
-            <View style={{ flex: 1 }} />
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${item.name}, ${item.count} ${item.count === 1 ? 'item' : 'items'}`}
-              onPress={() => router.push({ pathname: '/category/[name]', params: { name: item.name } })}
-              style={({ pressed }) => [st.tile, item.name === ALL && st.tileAll, pressed && { transform: [{ scale: 0.97 }] }]}>
-              <View style={[st.emojiWrap, item.name === ALL && { backgroundColor: colors.forest700 }]}>
-                <Text style={st.emoji}>{item.emoji}</Text>
-              </View>
-              <Text style={[st.name, item.name === ALL && { color: colors.cream50 }]} numberOfLines={2}>
-                {item.name}
-              </Text>
-              <Text style={[st.count, item.name === ALL && { color: colors.sage300 }]}>
-                {item.count === 1 ? '1 item' : `${item.count} items`}
-              </Text>
-            </Pressable>
-          )
-        }
+        renderItem={({ item }) => <ProductCellView cell={item} onInfo={setInfo} />}
       />
       <CartBar />
+      <ProductInfo product={info} harvestPlace={settings.harvest_place} onClose={() => setInfo(null)} />
     </Screen>
   );
 }
 
+function CategoryTile({ tile }: { tile: { name: string; emoji: string; count: number } }) {
+  const all = tile.name === ALL;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${tile.name}, ${tile.count} ${tile.count === 1 ? 'item' : 'items'}`}
+      onPress={() => router.push({ pathname: '/category/[name]', params: { name: tile.name } })}
+      style={({ pressed }) => [st.tile, all && st.tileAll, pressed && { transform: [{ scale: 0.97 }] }]}>
+      <View style={[st.emojiWrap, all && { backgroundColor: colors.forest700 }]}>
+        <Text style={st.emoji}>{tile.emoji}</Text>
+      </View>
+      <Text style={[st.name, all && { color: colors.cream50 }]} numberOfLines={2}>
+        {tile.name}
+      </Text>
+      <Text style={[st.count, all && { color: colors.sage300 }]}>{tile.count === 1 ? '1 item' : `${tile.count} items`}</Text>
+    </Pressable>
+  );
+}
+
 const st = StyleSheet.create({
-  list: { gap: 12, paddingHorizontal: 20, paddingTop: 20, maxWidth: 760, width: '100%', alignSelf: 'center' },
+  list: { gap: 10, paddingHorizontal: 20, paddingTop: 20, maxWidth: SHOP_MAX_WIDTH, width: '100%', alignSelf: 'center' },
+  tileRow: { flexDirection: 'row', gap: 12 },
   tile: {
     flex: 1,
     minHeight: 150,
@@ -114,4 +140,5 @@ const st = StyleSheet.create({
   emoji: { fontSize: 32 },
   name: { fontFamily: fonts.displayBold, fontSize: 19, color: colors.forest900, marginTop: 12 },
   count: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkSoft },
+  section: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.forest900, marginTop: 10 },
 });

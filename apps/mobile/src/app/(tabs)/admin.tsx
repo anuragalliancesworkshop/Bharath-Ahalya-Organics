@@ -815,7 +815,7 @@ function DeliveryForm({
 
     setSaving(true);
     try {
-      // Three rounds, each sent all at once (every request to Sydney takes a moment):
+      // Three rounds, each sent all at once (every request takes a moment):
       // removals first, so a re-added name doesn't clash; then changes; then new areas.
       const check = (results: { error: unknown }[]) => {
         const failed = results.find((r) => r.error);

@@ -4,11 +4,11 @@ The backend for the Ahalya Organics app: database, sign-in and security rules. F
 
 ## Status
 
-Live project: `fagihltvubqoaigltrbe` (free plan, region Sydney `ap-southeast-2`). Set up on 2026-12-05 with the Supabase CLI.
+Live project: `topqxalgidpzynjwbsyn` ("Ahalya Organics Mumbai"; free plan, region Mumbai `ap-south-1`).
 
-On 2026-12-06, `schema.sql` gained mobile-number sign-in, categories, delivery fees and in-app admin management. It was applied to the live project the same day, followed by a clean start: old test accounts and orders were removed, and the products kept.
-
-The app's public config is in `apps/mobile/.env` (URL + publishable key).
+- **History:** the first project, `fagihltvubqoaigltrbe`, was in Sydney (`ap-southeast-2`). On 2026-12-06, `schema.sql` gained mobile-number sign-in, categories, delivery fees and in-app admin management, and was applied there, followed by a clean start: old test accounts and orders removed, products kept.
+- **The move:** on 2026-12-06 the project moved to Mumbai, because every request to Sydney took about 1 s from India (about 0.2 s now). The move used `schema.sql`, then `config push` for the settings, then a copy of the products, categories, delivery areas and settings (identical, ids included). Accounts weren't copied: people sign up again with the same number.
+- **The app's public config** (URL + publishable key) is in [`packages/brand/src/backend.ts`](../packages/brand/src/backend.ts), shared by the app, its Android build and the landing site.
 
 ## Sign-in, in short
 
@@ -20,22 +20,23 @@ Because of this, keep **Authentication → Sign In / Providers → Email** enabl
 
 ## Working with the CLI
 
-The CLI runs through `npx` (no install needed), and this repo is already linked to the project.
+The CLI runs through `npx` (no install needed). Name the project on each command with `--remote=topqxalgidpzynjwbsyn` (or link it once: `npx supabase link --project-ref topqxalgidpzynjwbsyn`). Commands that change the live project also need `--yes`.
 
 ```bash
-npx supabase db query --remote -f supabase/schema.sql   # re-apply schema (safe to re-run)
-npx supabase config diff                                # compare config.jsonc with the live project
-npx supabase config push                                # apply config.jsonc changes
+npx supabase db query --read-only --remote=topqxalgidpzynjwbsyn "select count(*) from public.orders"
+npx supabase db query --remote=topqxalgidpzynjwbsyn --yes -f supabase/schema.sql   # re-apply schema (safe to re-run)
+npx supabase config diff --remote=topqxalgidpzynjwbsyn                             # compare config.jsonc with the live project
+npx supabase config push --remote=topqxalgidpzynjwbsyn --yes                       # apply config.jsonc changes
 ```
 
 Before applying a schema change, run the local test (it never touches the live database). How to run it is at the top of [`tests/schema-test.mjs`](tests/schema-test.mjs).
 
 ## One-time setup (for a new project)
 
-1. Sign up at [supabase.com](https://supabase.com) and create a project. Save the database password somewhere safe.
-2. **SQL Editor → New query**, paste all of [`schema.sql`](schema.sql) and click **Run**. This creates the tables, the security rules and a starting product list.
-3. **Authentication → Sign In / Providers → Email**: keep Email enabled and turn **Confirm email** off.
-4. **Project Settings → API Keys**: copy the **Project URL** and the **publishable** key into the app's `.env` file. The publishable key is safe to ship inside the app; the security rules decide what it can do. Never put the **secret** (service_role) key in the app.
+1. Create a project in **Mumbai (`ap-south-1`)**, the region closest to the customers: on [supabase.com](https://supabase.com), or `npx supabase projects create`. Check it's free first (rule 1 in CLAUDE.md).
+2. Apply [`schema.sql`](schema.sql): `npx supabase db query --remote=<ref> --yes -f supabase/schema.sql` (or paste it into **SQL Editor** and **Run**). This creates the tables, the security rules and a starting product list.
+3. Apply the settings: `npx supabase config push --remote=<ref> --yes`. Among other things, it turns **Confirm email** off.
+4. **Project Settings → API Keys**: put the **Project URL** and the **publishable** key in [`packages/brand/src/backend.ts`](../packages/brand/src/backend.ts). The publishable key is safe to ship inside the app; the security rules decide what it can do. Never put the **secret** (service_role) key anywhere in the repo.
 5. Make the first admin (below).
 
 ## Tables
@@ -60,7 +61,7 @@ Everything is in the app's **Farm** tab. No need for the Supabase dashboard:
 
 ## Admins
 
-**First admin:** after they've signed up in the app with their mobile number, run this in the SQL Editor (with their number):
+**First admin:** after they've signed up in the app with their mobile number, run this in the SQL Editor or with `db query` (with their number):
 
 ```sql
 update public.profiles set is_admin = true where phone = '9876543210';

@@ -22,25 +22,21 @@ import { fileURLToPath } from 'node:url';
 import { launch, sleep } from './cdp.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const env = Object.fromEntries(
-  readFileSync(join(here, '..', '.env'), 'utf8')
-    .split(/\r?\n/)
-    .map((l) => l.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/))
-    .filter(Boolean)
-    .map((m) => [m[1], m[2].replace(/^["']|["']$/g, '')]),
-);
-const SB = env.EXPO_PUBLIC_SUPABASE_URL;
-const KEY = env.EXPO_PUBLIC_SUPABASE_KEY;
+// The same project the app uses (packages/brand/src/backend.ts), read as text.
+const backendTs = readFileSync(join(here, '..', '..', '..', 'packages', 'brand', 'src', 'backend.ts'), 'utf8');
+const SB = backendTs.match(/supabaseUrl:\s*"([^"]+)"/)[1];
+const KEY = backendTs.match(/supabaseKey:\s*"([^"]+)"/)[1];
 const PHONE = process.env.E2E_PHONE ?? '9000000301';
 const PORT = 4799;
-const APP = `http://localhost:${PORT}`;
+// E2E_URL tests a deployed copy instead, e.g. E2E_URL=https://ahalyaorganics-app.vercel.app node e2e/customer.mjs
+const APP = process.env.E2E_URL?.replace(/\/$/, '') ?? `http://localhost:${PORT}`;
 const run = join(tmpdir(), 'ahalya-e2e', new Date().toISOString().replace(/[:.]/g, '-'));
 const SHOTS = join(run, 'shots');
 
 /* ── Serve dist/ (a single-page app: unknown paths get index.html) ── */
 const dist = join(here, '..', 'dist');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.json': 'application/json' };
-const server = createServer(async (req, res) => {
+const server = process.env.E2E_URL ? null : createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
   let file = join(dist, path);
   let body;
@@ -128,6 +124,29 @@ try {
     const lines = (await page.text()).split('\n').map((s) => s.trim());
     expect(!lines.includes('Farm'), 'a customer can see the Farm tab');
     return spin('Create account → shop', w);
+  });
+
+  await step('Shop home lists every product under the tiles', async () => {
+    await page.waitText('Everything we have');
+    const adds = await page.eval(`document.querySelectorAll('[aria-label="Add to cart"]').length`);
+    expect(adds > 0, 'no products listed on the shop home');
+    return `${adds} products with an Add button`;
+  });
+
+  await step('Laptop width: all tiles in one row, products two to a row', async () => {
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+    await sleep(600);
+    await page.shot('04b-laptop');
+    const layout = await page.eval(`(() => {
+      const tiles = [...document.querySelectorAll('[aria-label$=" items"], [aria-label$=" item"]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+      const adds = [...document.querySelectorAll('[aria-label="Add to cart"]')].map((e) => Math.round(e.getBoundingClientRect().left)).filter((x) => x > 0);
+      return { tiles: tiles.length, rows: new Set(tiles.map((r) => Math.round(r.top))).size, span: tiles.length ? Math.round(tiles.at(-1).right - tiles[0].left) : 0, columns: new Set(adds).size };
+    })()`);
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 412, height: 900, deviceScaleFactor: 1, mobile: false });
+    await sleep(400);
+    expect(layout.rows === 1, `tiles are on ${layout.rows} rows`);
+    expect(layout.columns === 2, `products are in ${layout.columns} column(s)`);
+    return `${layout.tiles} tiles in one row, ${layout.span}px wide; products in 2 columns`;
   });
 
   await step('All produce: prices, and ⓘ shows the harvest place', async () => {
@@ -257,6 +276,6 @@ try {
   if (page.errors.length) failed = true;
   console.log('Timings:', JSON.stringify(timings));
   await page.close();
-  server.close();
+  server?.close();
   process.exitCode = failed ? 1 : 0;
 }

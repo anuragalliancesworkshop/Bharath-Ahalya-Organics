@@ -55,8 +55,8 @@ export default function Privacy() {
           call you if needed.
         </Bullet>
         <Bullet>
-          Everything is stored with Supabase, our database provider, on servers in Australia, and is sent over encrypted
-          (HTTPS) connections.
+          Everything is stored with Supabase, our database provider, on servers in India (Mumbai), and is sent over
+          encrypted (HTTPS) connections.
         </Bullet>
         <Bullet>We never sell your data or share it with anyone else.</Bullet>
         <Bullet>

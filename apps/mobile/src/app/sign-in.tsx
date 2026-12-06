@@ -43,8 +43,11 @@ export default function SignIn() {
       const ten = tenDigitPhone(phoneInput);
       if (!ten) throw new Error('Please enter your 10-digit mobile number.');
       setPhone(ten);
+      // Both at once: a new number (or an admin) then needs no second trip to the server.
+      const kindLater = loginKind(ten).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))));
       if (await trySignInWithPhone(ten)) return true; // returning customer: signed in
-      const kind = await loginKind(ten);
+      const kind = await kindLater;
+      if (kind instanceof Error) throw kind;
       if (kind === 'invalid') throw new Error('Please enter your 10-digit mobile number.');
       if (kind === 'phone') {
         await signInWithPhone(ten);

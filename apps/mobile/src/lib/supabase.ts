@@ -1,21 +1,15 @@
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
+import { backend } from '@ahalya/brand/backend';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import { storage } from './storage';
 
-// Public values only (see apps/mobile/.env). Row Level Security in supabase/schema.sql
-// decides what this key can do.
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const key = process.env.EXPO_PUBLIC_SUPABASE_KEY;
-
-if (!url || !key) {
-  throw new Error('Missing EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_KEY in apps/mobile/.env');
-}
-
-export const supabase = createClient(url, key, {
+// Public values only, kept in packages/brand/src/backend.ts (shared with the landing site).
+// Row Level Security in supabase/schema.sql decides what the key can do.
+export const supabase = createClient(backend.supabaseUrl, backend.supabaseKey, {
   auth: {
     storage,
     autoRefreshToken: true,

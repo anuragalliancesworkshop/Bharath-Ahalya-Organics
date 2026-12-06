@@ -7,7 +7,7 @@ Android app (and web version) built with **Expo SDK 58 + Expo Router**. It talks
 | Screen | For | What |
 |---|---|---|
 | Sign in | Everyone | One screen: enter your mobile number. A known number signs straight in; a new one asks for a name and creates the account; an admin's asks for their password. No email, no SMS (see [`lib/phoneAuth.ts`](src/lib/phoneAuth.ts)) |
-| Shop | Customers | Category tiles ("All" first, no heading). Tap one to see its products with **prices** (the only place prices show), + / − in each product's step (0.5 kg, 1 bunch…), out-of-stock items greyed, and an ⓘ with the farm's description and harvest place |
+| Shop | Customers | Category tiles ("All" first, no page heading), then "Everything we have": every product with its **price** (the only place prices show), + / − in each product's step (0.5 kg, 1 bunch…), out-of-stock items greyed, and an ⓘ with the farm's description and harvest place. Tap a tile to see just that category. On a laptop the tiles share one row across the full width and products go two to a row |
 | Cart | Customers | Quantities only. Kept on the device; stock re-synced with the server |
 | Checkout | Customers | Quantities only. Delivery area (each with its fee), then the usual delivery or a chosen day and two-hour slot (one flat fee), delivery details (remembered), **Place order**. Pay on delivery |
 | My orders | Customers | Order history with **live** status (Supabase Realtime), quantities and delivery, no prices. "Awaiting confirmation" until Bharath accepts; then a **Chat with Bharath on WhatsApp** button opens his chat with the order typed out |
@@ -36,7 +36,7 @@ npm run app        # Expo dev server: scan the QR code with the free Expo Go app
 npm run app:web    # same app in the browser at http://localhost:8081
 ```
 
-Config lives in `apps/mobile/.env` (Supabase URL + publishable key; public values only).
+No config file is needed: the Supabase URL and publishable key (public values only) are in [`packages/brand/src/backend.ts`](../../packages/brand/src/backend.ts), shared with the landing site.
 
 ## Deploy the web version (Vercel, free)
 
@@ -47,9 +47,7 @@ One-time setup, in Vercel:
 1. **Add New → Project**, then import this GitHub repo again (the landing site's project stays as it is).
 2. **Project name:** `ahalyaorganics-app`. This gives the address `https://ahalyaorganics-app.vercel.app`, which the landing site's **Order Now** buttons link to. If you choose a different name, update `appUrl` in [`packages/brand/src/farm.ts`](../../packages/brand/src/farm.ts) to match.
 3. **Root Directory:** `apps/mobile`. **Framework Preset:** Other (`vercel.json` supplies the build settings).
-4. **Environment Variables:** the same two as `.env`. They're baked in at build time, and without them the app shows a blank page.
-   - `EXPO_PUBLIC_SUPABASE_URL` = `https://fagihltvubqoaigltrbe.supabase.co`
-   - `EXPO_PUBLIC_SUPABASE_KEY` = the **publishable** key (never the secret key)
+4. **Environment Variables:** none needed (the app reads `packages/brand/src/backend.ts`). The project still has `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` from before 2026-12-06; they're ignored and can be deleted.
 5. **Deploy.** After that, every push to `main` redeploys it.
 
 To use a real subdomain later (e.g. `app.ahalyaorganics.in`):
@@ -59,11 +57,11 @@ To use a real subdomain later (e.g. `app.ahalyaorganics.in`):
 
 ## Publish to Google Play
 
-Builds run on Expo's build service (EAS, free plan) using [`eas.json`](eas.json). That file includes the two public Supabase values because `.env` isn't uploaded to the build servers.
+Builds run on Expo's build service (EAS, free plan) using [`eas.json`](eas.json). The Supabase address comes from `packages/brand/src/backend.ts`, like the web app's.
 
 **Before submitting**
 - Check the contact details in the app under **Farm → Settings**. The privacy and deletion pages show them.
-- Build only after the 2026-12-06 changes are pushed. The first build (versionCode 2) is the old version: don't upload it.
+- Upload versionCode 5 or later, the first builds that use the Mumbai database. Builds 2–4 use the old Sydney project: don't upload them.
 - Google Play links to both pages:
   - Privacy policy: `https://ahalyaorganics-app.vercel.app/privacy`
   - Account deletion: `https://ahalyaorganics-app.vercel.app/delete-account`
@@ -111,7 +109,7 @@ npm run app:e2e         # whole customer journey in headless Edge, against the L
 
 `npm run app:e2e` builds the web app into `dist/` and runs `e2e/customer.mjs`. It signs up a throwaway number (9000000301), places two orders, then deletes the account; screenshots go to a temp folder it prints. Details and the order-number caveat: CLAUDE.md → "Testing the app".
 
-**Slow server:** the database is in Sydney, so every request takes about 0.5–2 s from India. Every wait shows a loading label (`Loading` in `components/ui.tsx`, or a `Button` with `loading` and a "…ing" title). Keep it that way in new screens, and send independent requests together (`Promise.all`) rather than one after another.
+**Waiting on the server:** the database is in Mumbai, so a request usually takes 0.1–0.3 s (it was about 1 s in Sydney, before 2026-12-06), but slow mobile data can stretch that. Every wait shows a loading label (`Loading` in `components/ui.tsx`, or a `Button` with `loading` and a "…ing" title). Keep it that way in new screens, and send independent requests together (`Promise.all`) rather than one after another.
 
 ## Code map
 
@@ -124,10 +122,11 @@ src/
 │   ├── edit-product.tsx      # admins: add / edit / delete a product (?id=)
 │   ├── privacy.tsx, delete-account.tsx   # public pages (no sign-in), linked from Google Play
 │   └── (tabs)/
-│       ├── (shop)/           # Shop tab: index = category tiles, category/[name] = products + ⓘ
+│       ├── (shop)/           # Shop tab: index = category tiles + every product, category/[name] = one category
 │       ├── cart.tsx, orders.tsx, account.tsx
 │       └── admin.tsx         # Farm: Orders, Products, Categories, Settings (contact, delivery, admins, password)
-├── components/               # ui.tsx (buttons, inputs, stepper, BackBar…), cart-bar, order-card, doc-page
+├── components/               # ui.tsx (buttons, inputs, stepper, BackBar…), product-list (row with price + ⓘ sheet),
+│                             # cart-bar, order-card, doc-page
 ├── lib/                      # supabase client, phoneAuth, delivery (days, slots, fees), types,
 │                             # formatting, useProducts (+ categories, zones), useSettings, whatsapp
 ├── providers/                # auth (session + profile + admin flags), cart (persisted), shop (Shop tab data)

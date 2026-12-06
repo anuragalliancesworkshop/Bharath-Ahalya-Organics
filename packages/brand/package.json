@@ -8,6 +8,7 @@
   "exports": {
     "./tokens.css": "./tokens.css",
     "./farm": "./src/farm.ts",
+    "./backend": "./src/backend.ts",
     "./produce": "./src/produce.ts"
   }
 }
