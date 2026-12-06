@@ -17,20 +17,16 @@ const empty: AppSettings = {
   location: null,
   instagram: null,
   harvest_place: null,
-  scheduled_delivery_fee: 0,
 };
 
-/** The farm's contact details, harvest place and scheduled-delivery fee, editable from the Farm tab. */
+/** The farm's contact details and harvest place, editable from the Farm tab. */
 export function useSettings() {
   const [settings, setSettings] = useState<AppSettings>(empty);
   const [loaded, setLoaded] = useState(false);
 
   const reload = useCallback(async () => {
     const { data } = await supabase.from('app_settings').select(SETTINGS_FIELDS).eq('id', 1).maybeSingle();
-    if (data) {
-      const row = data as AppSettings;
-      setSettings({ ...row, scheduled_delivery_fee: Number(row.scheduled_delivery_fee ?? 0) });
-    }
+    if (data) setSettings(data as AppSettings);
     setLoaded(true);
   }, []);
 

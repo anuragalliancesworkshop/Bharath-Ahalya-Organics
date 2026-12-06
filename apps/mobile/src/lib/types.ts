@@ -43,11 +43,14 @@ export interface Category {
   sort_order: number;
 }
 
-/** A delivery area and its fee (0 = free). */
+/** A delivery area and its fees in ₹ (0 = free). */
 export interface DeliveryZone {
   id: number;
   name: string;
+  /** the usual delivery */
   fee: number;
+  /** when the customer picks their own date & time (owner's values: Channapatna and Ramanagara ₹25, Bangalore ₹300) */
+  scheduled_fee: number;
   sort_order: number;
 }
 
@@ -97,8 +100,6 @@ export interface AppSettings {
   youtube?: string | null;
   /** where the produce is grown, shown in each product's ⓘ info */
   harvest_place: string | null;
-  /** ₹ when the customer picks their own delivery date and time, in areas that charge for delivery (free areas stay free) */
-  scheduled_delivery_fee: number;
 }
 
 export interface Order {

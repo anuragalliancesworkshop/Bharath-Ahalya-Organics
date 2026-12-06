@@ -3,7 +3,8 @@
 
 // Layout check of the Farm (admin) tab on a narrow phone, a phone and a laptop: the section buttons
 // (Orders, Products, Categories, Settings) must be fully visible, never covered by the section below;
-// each product's price box and stock switch must sit on one line, on screen; and on a laptop the
+// each product's price box and stock switch must sit on one line, on screen; each delivery area's two
+// fee boxes (usual delivery, chosen date & time) side by side, on screen; and on a laptop the
 // heading, buttons and cards must line up in one column.
 //
 //   node e2e/farm-layout.mjs        (from apps/mobile, after a web build into dist/; or set E2E_URL)
@@ -60,6 +61,18 @@ const productRowProblems = (page) =>
     return { checked: document.querySelectorAll('[aria-label^="Price of "]').length, problems: out };
   })()`);
 
+/** Settings → Delivery: each area's two fee boxes, with their values and positions. */
+const deliveryFees = (page) =>
+  page.eval(`(() => {
+    const areas = {};
+    for (const input of document.querySelectorAll('[aria-label*=" fee for "]')) {
+      const [kind, area] = input.getAttribute('aria-label').split(' fee for ');
+      const r = input.getBoundingClientRect();
+      (areas[area] ??= {})[kind] = { value: input.value, top: Math.round(r.top), right: Math.round(r.right) };
+    }
+    return { areas, width: innerWidth };
+  })()`);
+
 /** The left edge of the section's first card or button, to compare with the heading. */
 const contentLeft = (page, text) =>
   page.eval(`(() => {
@@ -113,6 +126,19 @@ try {
           expect(p.checked > 0, 'Products: no product rows found');
           expect(!p.problems.length, `Products: ${p.problems.slice(0, 5).join('; ')}`);
           notes.push(`${p.checked} product rows tidy`);
+        }
+        if (section === 'Settings') {
+          const d = await deliveryFees(page);
+          const areas = Object.entries(d.areas);
+          expect(areas.length >= 1, 'Settings: no delivery fee boxes found');
+          const usual = 'Usual delivery';
+          const chosen = 'Chosen date & time';
+          const bad = areas.filter(([, f]) => !f[usual] || !f[chosen] || f[usual].top !== f[chosen].top || f[chosen].right > d.width).map(([a]) => a);
+          expect(!bad.length, `Delivery: the two fee boxes aren't side by side on screen for ${bad.join(', ')}`);
+          notes.push(`Delivery: ${areas.map(([a, f]) => `${a} ₹${f[usual].value} / ₹${f[chosen].value}`).join(', ')}`);
+          await page.eval(`document.querySelector('[aria-label*=" fee for "]').scrollIntoView({ block: 'start' }); 1`);
+          await sleep(300);
+          await page.shot(`${width}-settings-delivery`);
         }
         if (width === 1366) {
           const first = { Orders: null, Products: 'Add a product', Categories: null, Settings: 'Contact details' }[section];

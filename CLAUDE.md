@@ -48,13 +48,14 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - The Farm tab's order cards do show prices and the estimate, for the farm's own use.
   - The delivery fee is shown at checkout.
 - **Shop home** is category tiles ("All" first), with no page heading, then **"Everything we have"**: every product with its price (owner's request, 2026-12-06). On a laptop the tiles share one row across the full width and products go two to a row; on a phone, tiles go two to a row. Categories live in the `categories` table, and admins manage them in Farm → Categories. A category with no products is hidden from customers.
-- **Delivery fees** live in the `delivery_zones` table plus `app_settings.scheduled_delivery_fee`, and admins edit them in Farm → Settings → Delivery. Values from the owner:
-  - Channapatna and Ramanagara: free, **even with a chosen date & time** (owner's rule, 2026-12-06).
-  - Bangalore: ₹200; with a chosen date & time, ₹300 instead.
-  - In general: a chosen date & time costs `scheduled_delivery_fee` in place of the area's fee, but only in areas that charge for delivery. Free areas stay free (`deliveryFee` in `lib/delivery.ts`; the same rule in `orders_before_insert`).
+- **Delivery fees** live in the `delivery_zones` table: each area has `fee` (the usual delivery) and `scheduled_fee` (when the customer picks the date & time). Admins edit both per area in Farm → Settings → Delivery. Values from the owner (latest rule, 2026-12-06):
+  - Channapatna and Ramanagara: free; **₹25 with a chosen date & time**.
+  - Bangalore: ₹200; ₹300 with a chosen date & time.
+  - `deliveryFee` in `lib/delivery.ts` picks one of the two; `orders_before_insert` does the same when the order is saved.
+  - `app_settings.scheduled_delivery_fee` (one date-and-time fee for every paying area, with free areas staying free) is the earlier rule and is **no longer used**. It's kept only so the app version that's live until the next push still loads, and can be dropped after that.
   - The owner asked that the UI never say "always free" or similar.
   - The database computes the fee and rebuilds every order's items and prices from `products` (`orders_before_insert`); nothing money-related is trusted from the app.
-- **Checkout** (owner's request, 2026-12-06): the customer must pick both a delivery area and "When" (usual delivery or a date & time). Nothing is preselected, and Place order refuses until both are picked. The area tiles are all the same size. The fee reads "₹0" for a free area (and before an area is picked), never a dash.
+- **Checkout** (owner's request, 2026-12-06): the customer must pick both a delivery area and "When" (usual delivery or a date & time). Nothing is preselected, and Place order refuses until both are picked. The area tiles are all the same size, and show each area's fee for the "When" picked (the usual fee until "Choose a date & time" is picked). The fee reads "₹0" for a free area (and before an area is picked), never a dash.
 - **Quantity steps are fixed by unit** (owner's rule, 2026-12-06): 250 g at a time for anything sold by the kilo (250 g, 500 g, 750 g, 1 kg, 1.25 kg…), whole bunches (never half), one at a time for dozens, pieces and packs.
   - `UNIT_STEP` in `apps/mobile/src/lib/types.ts`; the database has the same table (`unit_step`) and rejects orders that aren't in whole steps.
   - Admins no longer set a step per product. `products.step` is kept equal to the unit's step.
@@ -70,9 +71,10 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - The neighbours are not part of Ahalya Organics; the site says so and only helps them reach people. They're not in the app.
   - Shashikumar's list also said "Coco": left out until the owner confirms what it is.
 - **Bharath's own number (8431816924) is on the landing site only as the footer's "WhatsApp Bharath" and "Call Bharath" buttons**, which open WhatsApp or the phone's dialler. The number itself is never shown (owner's request, 2026-12-06). It's also in `farmers.ts`. The app's "Chat with Bharath on WhatsApp" still uses `app_settings.whatsapp_number`.
-- **No ordering on WhatsApp from the landing site** (owner, 2026-12-06): no "Order on WhatsApp" button, and the produce tiles are for show only (no link, no "Ask availability"). Orders go through the app (the nav's **Order Now**). What Bharath grows himself (naati onions, mushrooms) is in the app's product list, not written on the site.
+- **No ordering on WhatsApp from the landing site** (owner, 2026-12-06): no "Order on WhatsApp" button, and the produce tiles are for show only (no link, no "Ask availability"). Orders go through the app (the **Order now** buttons in the nav, the hero and the app section). What Bharath grows himself (naati onions, mushrooms) is in the app's product list, not written on the site.
 - **Landing site, other owner's choices (2026-12-06):**
-  - The farmer picture is a little kid waving from the fields with a small basket.
+  - The farmer picture is a cute little kid (about four: fair skin, big round face, soft brown hair with a side fringe and nothing standing up, yellow T-shirt, green dungarees) waving from the fields with a small basket. The owner found the first kid ugly; this is the second.
+  - The hero has an **Order now** button (to the web app) next to "Meet the farmer", and above it on a phone. The nav's Order Now stays at the top right.
   - The app section says the Android app is built (no "coming soon"); the phone picture stays.
   - The footer has no "Channapatna, Karnataka". It has a row of Gmail, Instagram and YouTube logos in their own colours, in that order, each shown once it's set in `app_settings`.
 - **Products:** admins add, edit and delete them, including the ⓘ description, in Farm → Products. Photo upload was dropped by the owner; products show their emoji.
@@ -95,14 +97,14 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - Product rows now give the name the full width (ⓘ right after it), with price and Add / stepper on the line below.
   - The e2e test now checks that tiles and products are equal widths at 360 px, 412 px and 1366 px.
 - **Landing site and logo update (2026-12-06, owner's request), not yet pushed:**
-  - The "Bharath's photo goes here" placeholder is now an animated illustration (a little kid waving from the fields with a small basket of produce; sun, clouds, birds, swaying sprouts, a butterfly). It's an inline SVG in `Farmer.astro`; all motion stops for visitors who ask for reduced motion.
+  - The "Bharath's photo goes here" placeholder is now an animated illustration (a little kid waving from the fields with a small basket of produce, redrawn since; sun, clouds, birds, swaying sprouts, a butterfly). It's an inline SVG in `Farmer.astro`; all motion stops for visitors who ask for reduced motion.
   - "Puttaswamy" removed everywhere (`farm.ts`, `humans.txt`, README). Checked: the database had no copies of it.
   - The farmer heading breaks after the name: "Hi, I'm Bharath." / "I grow your food."
   - The produce section, the hero sentence and the app teaser's preview now come from the app's products and categories. The old sample list (`packages/brand/src/produce.ts`) is deleted.
   - The logo was redrawn as a vector (see Decisions), and the app's icons and logos were re-exported from it. They ship with Android build 5.
   - Checked locally: the site builds, every section renders on a laptop and a 390 px phone with no page errors, the logos are sharp at 4× zoom, and the wave pivots at the shoulder. Pushing redeploys the landing site, which also picks up the contact details.
 - **Checkout, quantities, account, light mode and neighbouring farmers (2026-12-06, owner's requests), not yet pushed.** See the Decisions above for what each does.
-  - **The live database has the matching change (applied 2026-12-06, owner's explicit OK):** `schema.sql` was re-run on Mumbai, giving the new `orders_before_insert` (free areas stay free with a chosen date & time; whole steps only), `unit_step`, and every product's step (now 0.25 for all 9 kg products, 1 for Curry Leaves).
+  - **The live database has the matching change (applied 2026-12-06, owner's explicit OK):** `schema.sql` was re-run on Mumbai, giving the new `orders_before_insert` (free areas stayed free with a chosen date & time, since replaced by the ₹25 rule; whole steps only), `unit_step`, and every product's step (now 0.25 for all 9 kg products, 1 for Curry Leaves).
     - Checked afterwards: the new rules are in place, and the 10 products, 3 delivery areas and the one real order are untouched.
     - The app still shown on the live website is the old one, which steps by 0.5 kg. Those orders still pass: 0.5 kg is a whole number of 250 g steps.
   - Checked locally: tsc, the web build, the customer test (19 steps), the Farm layout test, and the landing build. Also: under forced dark mode (Edge's automatic dark mode for websites), the live web app turns dark but the new build and landing site stay light. The neighbours' cards open one at a time on a laptop and a 390 px phone.
@@ -110,8 +112,13 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 - **Landing site, second round (2026-12-06, owner's requests), not yet pushed.** See Decisions: no WhatsApp ordering, display-only produce, neighbour tiles, Bharath's number only in the footer buttons, the kid picture, the app section, the footer logos and the credit alignment (the name now starts under "Designed" when it wraps on a phone).
   - The "How it works" step 1 now says to order in the app (it said WhatsApp).
   - Checked locally: the site builds; on a laptop and a 390 px phone every change renders, both tiles open their card and close with × or a tap outside, and the page logs no errors. App tsc passes.
-  - **`app_settings.youtube` is on the live database** (`schema.sql` re-run on Mumbai with the owner's explicit OK, 2026-12-06). Checked afterwards: the column exists, the website and signed-in users can read it, admins can update it, and the 10 products, 4 categories, 3 delivery areas, the one order and the contact details are untouched. No channel is set yet, so the YouTube logo stays hidden until an admin enters it in Farm → Settings → Contact details (and the landing site is redeployed).
-- **Order numbers:** a real order, #1, was placed and delivered on 2026-12-06. The customer test's two orders used #2 and #3, so the next real order is #4. (Setting the counter back needs changing SQL on live: only with the owner's OK.)
+  - **`app_settings.youtube` is on the live database** (`schema.sql` re-run on Mumbai with the owner's explicit OK, 2026-12-06). Checked afterwards: the column exists, the website and signed-in users can read it, admins can update it, and the 10 products, 4 categories, 3 delivery areas, the one order and the contact details are untouched. The owner then gave the handles, and Claude saved them in `app_settings`: email **ahalyaorganicfarm@gmail.com** (was ahalyaorganics@gmail.com) and YouTube **AhalyaOrganicFarm** (→ youtube.com/@AhalyaOrganicFarm). Instagram stays **ahalyaorganics** (no new handle given). The app shows them at once; the landing site does after its next deploy. Checked in a local build: the footer's Gmail, Instagram and YouTube logos sit in one row, in that order, with these links.
+  - Third round, same day, not yet pushed: the hero's Order now button and the redrawn kid (see Decisions). Checked on a laptop and a 390 px phone: Order now sits left of Meet the farmer, above it on a phone, and goes to the web app; no page errors.
+- **₹25 for a chosen date & time in Channapatna and Ramanagara (2026-12-06, owner's rule).** App changes not yet pushed; **the database side is live** (`schema.sql` re-run on Mumbai with the owner's explicit OK: "Run it now").
+  - Checked afterwards: the areas read Channapatna ₹0 / ₹25, Ramanagara ₹0 / ₹25, Bangalore ₹200 / ₹300; the new order rule is in place; the products, categories, the real order and contact details are untouched.
+  - Then the customer test (all 19 steps) and the Farm layout test passed against it.
+  - Until the push, the live web app's checkout still shows ₹0 for Channapatna and Ramanagara with a chosen date & time, while the order is saved with ₹25. The owner accepted that gap.
+- **Order numbers:** a real order, #1, was placed and delivered on 2026-12-06. The customer test's runs used #2 to #5, so the next real order is #6. (Setting the counter back needs changing SQL on live: only with the owner's OK.)
 - **Farm tab overlap fix (2026-12-06), not yet pushed:** the owner reported, with screenshots, that the section buttons (Orders, Products, Categories, Settings) were cut off and covered by the section below, on phone and web.
   - The heading and buttons no longer shrink when the section below is tall. On a laptop they sit in the same centred column as the cards; a desktop scrollbar no longer shifts the cards off it.
   - Farm → Products rows now use two lines: photo and name on top, then price and stock switch across the card. On a 360 px phone the name was squeezed and "Vegetables" broke mid-word.
@@ -137,7 +144,7 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 `supabase/tests/schema-test.mjs` runs `supabase/schema.sql` on an in-memory Postgres (PGlite), with small stand-ins for Supabase's `auth` and `storage` schemas. It never touches the live database; how to run it is at the top of the file.
 
-- It runs the schema twice, then checks: sign-in kinds, the password rules, admin add/remove, the RLS column grants, category rename/delete, order fees (free areas stay free with a chosen date & time; Bangalore ₹200 / ₹300) and validation, including whole quantity steps (no half bunch, no 300 g) and the step update, and that only an admin can set the YouTube channel.
+- It runs the schema twice, then checks: sign-in kinds, the password rules, admin add/remove, the RLS column grants, category rename/delete, order fees (each area's own date-and-time fee: Channapatna and Ramanagara ₹25, Bangalore ₹300; filled in once and kept on re-runs) and validation, including whole quantity steps (no half bunch, no 300 g) and the step update, and that only an admin can set the YouTube channel.
 - Last run, 2026-12-06: all passed.
 - Add a check there for every schema change.
 
@@ -145,22 +152,23 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 `npm run app:e2e` (Node 22+) builds the web app and runs `apps/mobile/e2e/customer.mjs` in headless Edge. It runs against the **live** database.
 
-- **What it covers:** sign-up with a throwaway number (9000000301), the shop home (tiles, every product listed; on a laptop width, tiles in one row and products in two columns), prices and ⓘ, the cart (250 g steps), checkout (area tiles one size, nothing preselected, ₹0 before an area, Place order refused without an area or a "When"), two orders (Bangalore ₹200 usual delivery; Bangalore with a chosen time shows ₹300, then Channapatna with a chosen day and slot shows ₹0), the Account tab's "Your ID", saving account details, sign out and back in, the reload sign-out on the web, the privacy page and deleting the account.
+- **What it covers:** sign-up with a throwaway number (9000000301), the shop home (tiles, every product listed; on a laptop width, tiles in one row and products in two columns), prices and ⓘ, the cart (250 g steps), checkout (area tiles one size, nothing preselected, ₹0 before an area, Place order refused without an area or a "When"), two orders (Bangalore ₹200 usual delivery; Bangalore with a chosen time shows ₹300, the area tiles then read ₹25 / ₹25 / ₹300, and Channapatna with a chosen day and slot shows ₹25), the Account tab's "Your ID", saving account details, sign out and back in, the reload sign-out on the web, the privacy page and deleting the account.
 - **What it checks besides that:** that every wait shows its loading label, how long each wait took, and that the page logs no errors.
 - **Cleanup:** it deletes the account at the end, which deletes its orders. The orders still use up order numbers, so if no real orders exist yet, reset the counter afterwards (changing SQL on live: only with the owner's OK):
   ```sql
   select setval('public.orders_id_seq', 1, false) where not exists (select 1 from public.orders);
   ```
 - **Testing the deployed website instead:** set `E2E_URL=https://ahalyaorganics-app.vercel.app`, then run `node e2e/customer.mjs` from `apps/mobile` (no local build needed).
-- **Last run, 2026-12-06, locally against Mumbai:** all 19 steps passed. Typical waits from India: 0.1–1 s (0.5–3.5 s on Sydney). The counter wasn't reset: a real order exists (see Status).
-- The test's second order is placed with a free area and a chosen time. It ran before the new fee rule reached the live database, so that order was saved with ₹300 (since deleted with the test account). The test checks only what checkout shows.
+- **Last run, 2026-12-06, locally against Mumbai, after the ₹25 rule reached the live database:** all 19 steps passed. Typical waits from India: 0.1–1 s (0.5–3.5 s on Sydney). The counter wasn't reset: a real order exists (see Status).
+- The test checks only what checkout shows; what the database charges is checked by the schema test.
 - **Farm tab layout:** `node e2e/farm-layout.mjs` from `apps/mobile`, after a web build (or with `E2E_URL`).
   - It checks at 360 px, 412 px and 1366 px:
     - every section button can be clicked and is never covered;
     - each product's price and stock switch sit on one line, on screen;
+    - in Settings → Delivery, each area's two fee boxes (usual delivery, chosen date & time) sit side by side, on screen;
     - on a laptop, heading and cards line up.
   - It signs up a throwaway customer (9000000302) and, **in the test browser only**, rewrites the profile reply to "admin with a password". The server still treats it as a customer, so security rules hide other people's data and refuse saves. No admin is created on live. The account is deleted at the end; it places no orders.
-  - Last run, 2026-12-06: passed locally.
+  - Last run, 2026-12-06: passed locally (Delivery read ₹0 / ₹25, ₹0 / ₹25, ₹200 / ₹300).
 - Shared setup for both tests (which app, the local `dist/` server, the live project, PASS / FAIL steps) is in `e2e/common.mjs`; the browser driver is `e2e/cdp.mjs`.
 - **Not covered yet:** the Farm (admin) side's actions (accepting orders, saving products, settings, admins). Those need a real admin account with a password, and creating a test admin on live needs the owner's explicit OK.
 

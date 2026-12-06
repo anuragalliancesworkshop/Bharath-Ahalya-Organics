@@ -26,7 +26,6 @@ import {
 
 import { OrderCard } from '@/components/order-card';
 import { Button, Card, Chip, Empty, Field, Header, Loading, Notice, ProductThumb, Screen } from '@/components/ui';
-import { feeLabel } from '@/lib/delivery';
 import { actionLabel, displayPhone, friendlyError, nextStatus, perUnit } from '@/lib/format';
 import { tenDigitPhone } from '@/lib/phoneAuth';
 import { liveTopic, supabase } from '@/lib/supabase';
@@ -687,7 +686,7 @@ function SettingsAdmin() {
   return (
     <ScrollView style={scrollArea} contentContainerStyle={st.list} keyboardShouldPersistTaps="handled">
       {loaded ? <ContactCard settings={settings} onSaved={reload} /> : <Loading label="Loading settings…" />}
-      {loaded ? <DeliveryCard scheduledFee={settings.scheduled_delivery_fee} onSaved={reload} /> : null}
+      {loaded ? <DeliveryCard /> : null}
       <AdminsCard />
       <Card style={{ gap: 14 }}>
         <Text style={st.cardTitle}>My password</Text>
@@ -793,7 +792,7 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
   );
 }
 
-function DeliveryCard({ scheduledFee, onSaved }: { scheduledFee: number; onSaved: () => Promise<void> }) {
+function DeliveryCard() {
   const { zones, loading, reload } = useZones();
   const [saved, setSaved] = useState(false);
 
@@ -807,33 +806,24 @@ function DeliveryCard({ scheduledFee, onSaved }: { scheduledFee: number; onSaved
   return (
     <DeliveryForm
       // Re-created after each save, so new areas pick up their ids.
-      key={JSON.stringify([zones, scheduledFee])}
+      key={JSON.stringify(zones)}
       zones={zones}
-      scheduledFee={scheduledFee}
       saved={saved}
       onSaved={async () => {
-        await Promise.all([reload(), onSaved()]);
+        await reload();
         setSaved(true);
       }}
     />
   );
 }
 
-type ZoneRow = { key: string; id: number | null; name: string; fee: string };
+/** One area being edited: its fee for the usual delivery and for a date & time the customer picks. */
+type ZoneRow = { key: string; id: number | null; name: string; fee: string; scheduled: string };
 
-function DeliveryForm({
-  zones,
-  scheduledFee,
-  saved,
-  onSaved,
-}: {
-  zones: DeliveryZone[];
-  scheduledFee: number;
-  saved: boolean;
-  onSaved: () => Promise<void>;
-}) {
-  const [rows, setRows] = useState<ZoneRow[]>(() => zones.map((z) => ({ key: `z${z.id}`, id: z.id, name: z.name, fee: String(z.fee) })));
-  const [scheduled, setScheduled] = useState(String(scheduledFee));
+function DeliveryForm({ zones, saved, onSaved }: { zones: DeliveryZone[]; saved: boolean; onSaved: () => Promise<void> }) {
+  const [rows, setRows] = useState<ZoneRow[]>(() =>
+    zones.map((z) => ({ key: `z${z.id}`, id: z.id, name: z.name, fee: String(z.fee), scheduled: String(z.scheduled_fee) })),
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
@@ -845,14 +835,12 @@ function DeliveryForm({
 
   async function save() {
     setError(null);
-    const clean = rows.map((r) => ({ ...r, name: r.name.trim(), feeN: amount(r.fee) }));
+    const clean = rows.map((r) => ({ ...r, name: r.name.trim(), feeN: amount(r.fee), schedN: amount(r.scheduled) }));
     if (!clean.length) return setError('Keep at least one delivery area.');
     if (clean.some((r) => !r.name)) return setError('Every area needs a name.');
-    if (clean.some((r) => r.feeN === null)) return setError('Each fee must be 0 (free) or more.');
+    if (clean.some((r) => r.feeN === null || r.schedN === null)) return setError('Each fee must be 0 (free) or more.');
     const names = clean.map((r) => r.name.toLowerCase());
     if (new Set(names).size !== names.length) return setError('Two areas have the same name.');
-    const schedN = amount(scheduled);
-    if (schedN === null) return setError('Enter the fee for a chosen date & time (0 or more).');
 
     setSaving(true);
     try {
@@ -867,12 +855,14 @@ function DeliveryForm({
       if (removed.length) {
         check([await supabase.from('delivery_zones').delete().in('id', removed.map((z) => z.id))]);
       }
-      const rows = clean.map((r, i) => ({ id: r.id, row: { name: r.name, fee: r.feeN, sort_order: (i + 1) * 10 } }));
+      const rows = clean.map((r, i) => ({
+        id: r.id,
+        row: { name: r.name, fee: r.feeN, scheduled_fee: r.schedN, sort_order: (i + 1) * 10 },
+      }));
       check(
-        await Promise.all([
-          ...rows.filter((r) => r.id !== null).map((r) => supabase.from('delivery_zones').update(r.row).eq('id', r.id as number)),
-          supabase.from('app_settings').update({ scheduled_delivery_fee: schedN }).eq('id', 1),
-        ]),
+        await Promise.all(
+          rows.filter((r) => r.id !== null).map((r) => supabase.from('delivery_zones').update(r.row).eq('id', r.id as number)),
+        ),
       );
       const added = rows.filter((r) => r.id === null).map((r) => r.row);
       if (added.length) check([await supabase.from('delivery_zones').insert(added)]);
@@ -889,59 +879,65 @@ function DeliveryForm({
     <Card style={{ gap: 14 }}>
       <Text style={st.cardTitle}>Delivery</Text>
       <Text style={st.muted}>
-        Customers pick their area at checkout. Its fee applies to the usual delivery; 0 means free. Areas you remove disappear
-        from checkout; past orders keep theirs.
+        Customers pick their area at checkout, then the usual delivery or a date & time of their own. Each area has a fee for
+        both; 0 means free. Areas you remove disappear from checkout; past orders keep theirs.
       </Text>
       {rows.map((r) => (
-        <View key={r.key} style={[st.inline, { alignItems: 'center' }]}>
-          <TextInput
-            value={r.name}
-            onChangeText={(v) => edit(r.key, { name: v })}
-            placeholder="Area name"
-            placeholderTextColor="#8f9a8f"
-            style={[st.input, { flex: 1 }]}
-            accessibilityLabel="Area name"
-          />
-          <Text style={st.rupee}>₹</Text>
-          <TextInput
-            value={r.fee}
-            onChangeText={(v) => edit(r.key, { fee: v })}
-            keyboardType="decimal-pad"
-            style={[st.input, { width: 76 }]}
-            accessibilityLabel={`Fee for ${r.name || 'this area'}`}
-          />
-          <Pressable
-            onPress={() => {
-              setTouched(true);
-              setRows((rs) => rs.filter((x) => x.key !== r.key));
-            }}
-            hitSlop={8}
-            style={st.iconBtn}
-            accessibilityLabel={`Remove ${r.name || 'this area'}`}>
-            <Ionicons name="trash-outline" size={18} color={colors.tomato500} />
-          </Pressable>
+        <View key={r.key} style={st.catRow}>
+          <View style={st.catHead}>
+            <TextInput
+              value={r.name}
+              onChangeText={(v) => edit(r.key, { name: v })}
+              placeholder="Area name"
+              placeholderTextColor="#8f9a8f"
+              style={[st.input, { flex: 1 }]}
+              accessibilityLabel="Area name"
+            />
+            <Pressable
+              onPress={() => {
+                setTouched(true);
+                setRows((rs) => rs.filter((x) => x.key !== r.key));
+              }}
+              hitSlop={8}
+              style={st.iconBtn}
+              accessibilityLabel={`Remove ${r.name || 'this area'}`}>
+              <Ionicons name="trash-outline" size={18} color={colors.tomato500} />
+            </Pressable>
+          </View>
+          <View style={st.zoneFees}>
+            {(
+              [
+                ['fee', 'Usual delivery'],
+                ['scheduled', 'Chosen date & time'],
+              ] as const
+            ).map(([field, label]) => (
+              <View key={field} style={st.zoneFee}>
+                <Text style={st.zoneFeeLabel}>{label}</Text>
+                <View style={st.priceRow}>
+                  <Text style={st.rupee}>₹</Text>
+                  <TextInput
+                    value={r[field]}
+                    onChangeText={(v) => edit(r.key, field === 'fee' ? { fee: v } : { scheduled: v })}
+                    keyboardType="decimal-pad"
+                    style={st.priceInput}
+                    accessibilityLabel={`${label} fee for ${r.name || 'this area'}`}
+                  />
+                </View>
+              </View>
+            ))}
+          </View>
         </View>
       ))}
       <Pressable
         onPress={() => {
           setTouched(true);
-          setRows((rs) => [...rs, { key: `new${rs.length}-${Date.now()}`, id: null, name: '', fee: '0' }]);
+          setRows((rs) => [...rs, { key: `new${rs.length}-${Date.now()}`, id: null, name: '', fee: '0', scheduled: '0' }]);
         }}
         style={st.addLink}
         accessibilityRole="button">
         <Ionicons name="add-circle-outline" size={18} color={colors.forest700} />
         <Text style={st.link}>Add an area</Text>
       </Pressable>
-      <Field
-        label="Fee when the customer picks the date & time (₹)"
-        value={scheduled}
-        onChangeText={(v) => {
-          setTouched(true);
-          setScheduled(v);
-        }}
-        keyboardType="decimal-pad"
-        hint={`Charged instead of the area’s fee, only in areas that charge for delivery: areas at 0 stay free. Now: ${feeLabel(scheduledFee)}.`}
-      />
       {error ? <Notice text={error} /> : null}
       {saved && !touched && !error ? <Notice tone="success" text="Saved. Checkout uses the new fees straight away." /> : null}
       <Button title={saving ? 'Saving…' : 'Save delivery fees'} onPress={save} loading={saving} />
@@ -1109,6 +1105,9 @@ const st = StyleSheet.create({
   catHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   catEmoji: { fontSize: 26, width: 36, textAlign: 'center' },
   iconBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sage100 },
+  zoneFees: { flexDirection: 'row', flexWrap: 'wrap', gap: 18 },
+  zoneFee: { gap: 4 },
+  zoneFeeLabel: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.inkSoft },
   inline: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   input: { fontFamily: fonts.body, fontSize: 15, color: colors.ink, backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.cream300, borderRadius: radius.sm, paddingHorizontal: 12, paddingVertical: 10 },
   addLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },

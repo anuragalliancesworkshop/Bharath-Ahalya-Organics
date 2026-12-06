@@ -179,7 +179,7 @@ try {
   });
 
   // A second order brings My orders back on screen: this caught a crash (blank page) once.
-  await step('Second order with a chosen day and time: ₹300 in Bangalore, ₹0 in a free area', async () => {
+  await step('Second order with a chosen day and time: ₹300 in Bangalore, ₹25 in Channapatna', async () => {
     await page.click({ text: 'Shop' });
     await page.click({ label: 'All,', prefix: true });
     // Wait for the All produce page to settle: the shop home has Add buttons too, and a click during
@@ -194,10 +194,13 @@ try {
     await page.click({ text: 'Bangalore' });
     await page.click({ text: 'Choose a date & time' });
     await page.waitFor(async () => (await page.text()).includes('Delivery fee\n₹300'), 5000, 'Bangalore + date & time to show ₹300');
+    // With a date & time picked, the area tiles show each area's date-and-time fee.
+    const tiles = (await areaTiles()).map((t) => t.text).join(', ');
+    expect(tiles === 'Channapatna · ₹25, Ramanagara · ₹25, Bangalore · ₹300', `area tiles with a chosen date & time: ${tiles}`);
     await page.click({ text: 'Channapatna' });
     await page.click({ text: 'Tomorrow' });
     await page.click({ text: '9 – 11 am' });
-    await page.waitFor(async () => (await page.text()).includes('Delivery fee\n₹0'), 5000, 'Channapatna + date & time to show ₹0');
+    await page.waitFor(async () => (await page.text()).includes('Delivery fee\n₹25'), 5000, 'Channapatna + date & time to show ₹25');
     await page.shot('12-scheduled');
     await page.click({ text: 'Place order' });
     await page.waitText(', 9 – 11 am', 20000);

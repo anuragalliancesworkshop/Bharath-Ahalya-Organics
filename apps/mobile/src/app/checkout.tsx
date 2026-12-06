@@ -1,9 +1,9 @@
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
-// Quantities only (no produce prices here). The customer must pick a delivery area (each has its
-// own fee, set by the farm) and when: the usual delivery or their own date and time (which costs
-// more only in areas that charge for delivery; see lib/delivery.ts). Nothing is preselected.
+// Quantities only (no produce prices here). The customer must pick a delivery area and when: the
+// usual delivery or their own date and time. Each area has a fee for each, set by the farm (see
+// lib/delivery.ts); the area tiles show the fee for the "When" picked. Nothing is preselected.
 // The database rebuilds the order and the fee itself; nothing money-related is trusted from here.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -18,7 +18,6 @@ import { tenDigitPhone } from '@/lib/phoneAuth';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_FIELDS, type DeliveryZone, type Product } from '@/lib/types';
 import { toProduct, useZones } from '@/lib/useProducts';
-import { useSettings } from '@/lib/useSettings';
 import { useAuth } from '@/providers/auth';
 import { useCart } from '@/providers/cart';
 import { colors, fonts, radius } from '@/theme';
@@ -29,8 +28,7 @@ export default function Checkout() {
   const { session, profile, refreshProfile } = useAuth();
   const cart = useCart();
   const { zones, loading: zonesLoading, error: zonesError } = useZones();
-  const { settings, loaded: settingsLoaded } = useSettings();
-  const ready = !zonesLoading && settingsLoaded;
+  const ready = !zonesLoading;
 
   const [name, setName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');
@@ -46,10 +44,10 @@ export default function Checkout() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const zoneFee = zones.find((z) => z.name === zone)?.fee;
-  const chosenTimeFee = (areaFee: number) => deliveryFee(areaFee, true, settings.scheduled_delivery_fee);
+  const picked = zones.find((z) => z.name === zone);
+  const chosenTime = when === 'scheduled';
   // ₹0 until an area is picked; it updates as soon as one is.
-  const fee = zoneFee === undefined ? 0 : deliveryFee(zoneFee, when === 'scheduled', settings.scheduled_delivery_fee);
+  const fee = picked ? deliveryFee(picked, chosenTime) : 0;
   const daySlots = slotsFor(day);
   // Area tiles all the same size: up to three to a row (two rows of two for four areas).
   const perRow = zones.length === 4 ? 2 : Math.min(3, Math.max(1, zones.length));
@@ -133,7 +131,7 @@ export default function Checkout() {
                 <View key={i} style={st.zoneRow}>
                   {row.map((z, j) =>
                     z ? (
-                      <ZoneTile key={z.id} zone={z} active={z.name === zone} onPress={() => setZone(z.name)} />
+                      <ZoneTile key={z.id} zone={z} fee={deliveryFee(z, chosenTime)} active={z.name === zone} onPress={() => setZone(z.name)} />
                     ) : (
                       <View key={`blank${j}`} style={st.zoneBlank} />
                     ),
@@ -149,14 +147,14 @@ export default function Checkout() {
             onPress={() => setWhen('usual')}
             title="Usual delivery"
             text="Bharath delivers on his regular round and lets you know when."
-            fee={zoneFee === undefined ? '' : feeLabel(zoneFee)}
+            fee={picked ? feeLabel(picked.fee) : ''}
           />
           <Option
             active={when === 'scheduled'}
             onPress={() => setWhen('scheduled')}
             title="Choose a date & time"
             text="Pick the day and a two-hour slot."
-            fee={zoneFee === undefined ? '' : settingsLoaded ? feeLabel(chosenTimeFee(zoneFee)) : '…'}
+            fee={picked ? feeLabel(picked.scheduled_fee) : ''}
           />
           {when === 'scheduled' ? (
             <View style={{ gap: 10 }}>
@@ -225,8 +223,8 @@ function rowsOf<T>(items: T[], size: number): (T | null)[][] {
   return rows;
 }
 
-/** A delivery area: name over fee, every tile the same size. */
-function ZoneTile({ zone, active, onPress }: { zone: DeliveryZone; active: boolean; onPress: () => void }) {
+/** A delivery area: name over its fee (for the "When" picked), every tile the same size. */
+function ZoneTile({ zone, fee, active, onPress }: { zone: DeliveryZone; fee: number; active: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="radio"
@@ -236,7 +234,7 @@ function ZoneTile({ zone, active, onPress }: { zone: DeliveryZone; active: boole
       <Text style={st.zoneName} numberOfLines={2}>
         {zone.name}
       </Text>
-      <Text style={st.zoneFee}>{feeLabel(zone.fee)}</Text>
+      <Text style={st.zoneFee}>{feeLabel(fee)}</Text>
     </Pressable>
   );
 }

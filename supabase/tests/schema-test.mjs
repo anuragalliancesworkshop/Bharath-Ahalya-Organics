@@ -49,9 +49,11 @@ await db.exec(schema); ok(true, 'schema.sql runs a second time (safe to re-run)'
 const cats = await q('select name from public.categories order by sort_order');
 ok(cats.map((c) => c.name).join(',') === 'Vegetables,Fruits,Greens,Dry Goods', `categories seeded: ${cats.map((c) => c.name)}`);
 ok((await q('select count(*)::int n from public.products'))[0].n === 10, '10 products seeded once');
-const zones = await q('select name, fee::int fee from public.delivery_zones order by sort_order');
-ok(JSON.stringify(zones) === JSON.stringify([{ name: 'Channapatna', fee: 0 }, { name: 'Ramanagara', fee: 0 }, { name: 'Bangalore', fee: 200 }]), `zones: ${JSON.stringify(zones)}`);
-ok((await q('select scheduled_delivery_fee::int f from public.app_settings'))[0].f === 300, 'scheduled delivery fee defaults to 300');
+const zones = await q('select name, fee::int fee, scheduled_fee::int sched from public.delivery_zones order by sort_order');
+ok(JSON.stringify(zones) === JSON.stringify([{ name: 'Channapatna', fee: 0, sched: 25 }, { name: 'Ramanagara', fee: 0, sched: 25 }, { name: 'Bangalore', fee: 200, sched: 300 }]),
+  `zones and their date-and-time fees (₹25, ₹25, ₹300): ${JSON.stringify(zones)}`);
+ok((await q(`insert into public.delivery_zones (name, fee) values ('New area', 50) returning scheduled_fee::int f`))[0].f === 0, "a new area's date-and-time fee starts at 0");
+await db.exec(`delete from public.delivery_zones where name = 'New area'`);
 ok((await q(`select count(*)::int n from information_schema.columns where table_name = 'app_settings' and column_name = 'youtube'`))[0].n === 1, 'app_settings has a youtube column');
 
 // ── Sign-up via a phone account ──
@@ -95,9 +97,8 @@ await db.exec(`${as(customer)} update public.profiles set full_name = 'C2', addr
 ok((await q(`select full_name from public.profiles where id = '${customer}'`))[0].full_name === 'C2', 'customer can edit name/address/area');
 await throws(`${as(customer)} select public.set_admin('9000000001', true)`, 'customer cannot call set_admin', 'Only farm admins');
 await throws(`${as(customer)} insert into public.categories (name) values ('Hack')`, 'customer cannot add categories');
-await db.exec(`${as(customer)} update public.app_settings set scheduled_delivery_fee = 0; update public.delivery_zones set fee = 0; update public.products set price = 1`); await db.exec('reset role');
-ok((await q('select scheduled_delivery_fee::int f from public.app_settings'))[0].f === 300
-  && (await q(`select fee::int f from public.delivery_zones where name = 'Bangalore'`))[0].f === 200
+await db.exec(`${as(customer)} update public.delivery_zones set fee = 0, scheduled_fee = 0; update public.products set price = 1`); await db.exec('reset role');
+ok((await q(`select fee::int f, scheduled_fee::int s from public.delivery_zones where name = 'Bangalore'`)).every((z) => z.f === 200 && z.s === 300)
   && (await q(`select count(*)::int n from public.products where price = 1`))[0].n === 0, 'customer updates to fees, zones and prices change nothing');
 await db.exec(`set role anon; select set_config('request.jwt.claim.sub', '', false);`);
 ok((await q('select count(*)::int n from public.products'))[0].n === 10 && (await q('select count(*)::int n from public.delivery_zones'))[0].n === 3, 'signed-out visitors can read products and zones');
@@ -147,11 +148,17 @@ const o2 = await order(customer, { zone: 'Channapatna', slot: '9 – 11 am' });
 ok(o2.fee === 0 && o2.delivery_slot === null, 'Channapatna, no date: free, slot cleared');
 const today = (await q(`select (now() at time zone 'Asia/Kolkata')::date::text d`))[0].d;
 const o3 = await order(customer, { zone: 'Channapatna', date: today, slot: '9 – 11 am' });
-ok(o3.fee === 0 && o3.delivery_slot === '9 – 11 am', `Channapatna, chosen date & time: still free (₹${o3.fee})`);
+ok(o3.fee === 25 && o3.delivery_slot === '9 – 11 am', `Channapatna, chosen date & time: ₹25 (₹${o3.fee})`);
 const o4 = await order(customer, { zone: 'Ramanagara', date: today, slot: '5 – 7 pm' });
-ok(o4.fee === 0, `Ramanagara, chosen date & time: still free (₹${o4.fee})`);
+ok(o4.fee === 25, `Ramanagara, chosen date & time: ₹25 (₹${o4.fee})`);
 const o5 = await order(customer, { zone: 'Bangalore', date: today, slot: '9 – 11 am' });
 ok(o5.fee === 300, `Bangalore, chosen date & time: ₹300 instead of ₹200 (₹${o5.fee})`);
+await db.exec(`update public.delivery_zones set scheduled_fee = 350 where name = 'Bangalore'`); // as an admin would
+await db.exec(schema);
+ok((await q(`select scheduled_fee::int f from public.delivery_zones where name = 'Bangalore'`))[0].f === 350, 're-running schema.sql keeps the date-and-time fees admins set');
+const o5b = await order(customer, { zone: 'Bangalore', date: today, slot: '1 – 3 pm' });
+ok(o5b.fee === 350, `the order uses the area's current date-and-time fee (₹${o5b.fee})`);
+await db.exec(`update public.delivery_zones set scheduled_fee = 300 where name = 'Bangalore'`);
 
 // ── Quantity steps: 250 g at a time, whole bunches ──
 const steps = await q(`select unit, array_agg(distinct step::text) s from public.products group by unit order by unit`);

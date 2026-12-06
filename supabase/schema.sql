@@ -10,8 +10,8 @@
 --   products        – what the farm sells; admins add/edit them in the app; anyone can read
 --   profiles        – one row per account, created automatically on sign-up
 --   orders          – every order placed in the app
---   delivery_zones  – delivery areas and their fee; admins edit them in the app
---   app_settings    – one row: contact details, harvest place, and the fee for a chosen delivery date/time
+--   delivery_zones  – delivery areas and their fees (usual delivery, and a chosen date & time); admins edit them in the app
+--   app_settings    – one row: contact details and harvest place
 --
 -- Sign-in: by mobile number only (no SMS, which would cost money). Each number is an internal
 -- Supabase email account, <10 digits>@phone.ahalyaorganics.app, never shown to anyone.
@@ -113,6 +113,10 @@ select * from (values
 ) as v(name, fee, sort_order)
 where not exists (select 1 from public.delivery_zones);
 
+-- Each area's fee when the customer picks their own date & time (owner's rule, 2026-12-06):
+-- Channapatna and Ramanagara ₹25, Bangalore ₹300. Filled in below, once app_settings exists.
+alter table public.delivery_zones add column if not exists scheduled_fee numeric(10,2) check (scheduled_fee >= 0);
+
 -- ─────────────────────────────────────────────────────────────
 -- 5. Orders (snapshot of the cart at the moment "Place order" is tapped)
 -- ─────────────────────────────────────────────────────────────
@@ -155,11 +159,23 @@ alter table public.app_settings add column if not exists instagram     text;  --
 alter table public.app_settings add column if not exists youtube       text;  -- channel handle without @, or a full youtube.com link
 -- Where the produce is grown, shown in each product's ⓘ info, e.g. "Sogalapalya, Channapatna".
 alter table public.app_settings add column if not exists harvest_place text;
--- Delivery fee when the customer picks their own date and time, in place of the area's fee.
--- Only in areas that charge for delivery: free areas stay free (see orders_before_insert).
+-- No longer used (2026-12-06): it was one date-and-time fee for every area that charged for
+-- delivery; now each area has its own (delivery_zones.scheduled_fee). Kept so app versions from
+-- before that still load; it can be dropped once they're gone.
 alter table public.app_settings add column if not exists scheduled_delivery_fee numeric(10,2) not null default 300;
 
 insert into public.app_settings (id) values (1) on conflict (id) do nothing;
+
+-- Fill in each area's date-and-time fee the first time (rows where it's still empty): the owner's
+-- ₹25 for Channapatna and Ramanagara; elsewhere what the old single setting charged (free areas
+-- stay free). From then on admins set them in Farm → Settings → Delivery.
+update public.delivery_zones z
+   set scheduled_fee = case when z.name in ('Channapatna', 'Ramanagara') then 25
+                            when z.fee > 0 then coalesce((select s.scheduled_delivery_fee from public.app_settings s where s.id = 1), z.fee)
+                            else 0 end
+ where z.scheduled_fee is null;
+alter table public.delivery_zones alter column scheduled_fee set default 0;
+alter table public.delivery_zones alter column scheduled_fee set not null;
 
 -- ─────────────────────────────────────────────────────────────
 -- Helpers
@@ -371,6 +387,7 @@ declare
   prod  public.products%rowtype;
   qty   numeric;
   zone_fee numeric;
+  zone_scheduled_fee numeric;
 begin
   if jsonb_typeof(new.items) is distinct from 'array' or jsonb_array_length(new.items) = 0 then
     raise exception 'Your cart is empty.';
@@ -396,7 +413,7 @@ begin
                            from jsonb_array_elements(clean) x);
   new.created_at := now();
 
-  select fee into zone_fee from public.delivery_zones where name = new.delivery_zone;
+  select fee, scheduled_fee into zone_fee, zone_scheduled_fee from public.delivery_zones where name = new.delivery_zone;
   if not found then
     raise exception 'Please choose a delivery area.';
   end if;
@@ -405,11 +422,9 @@ begin
     if new.delivery_date < (now() at time zone 'Asia/Kolkata')::date then
       raise exception 'Please choose a delivery date from today onwards.';
     end if;
-    -- A chosen date & time costs the date-and-time fee instead of the area's, but only where
-    -- delivery is charged: free areas stay free (owner's rule, 2026-12-06).
-    new.delivery_fee := case when zone_fee > 0
-                             then coalesce((select scheduled_delivery_fee from public.app_settings where id = 1), zone_fee)
-                             else 0 end;
+    -- A chosen date & time costs the area's own date-and-time fee (owner's rule, 2026-12-06:
+    -- Channapatna and Ramanagara ₹25, Bangalore ₹300).
+    new.delivery_fee := zone_scheduled_fee;
   else
     new.delivery_slot := null;
     new.delivery_fee := zone_fee;

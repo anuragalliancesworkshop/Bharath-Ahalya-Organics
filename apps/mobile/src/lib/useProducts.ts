@@ -23,9 +23,11 @@ const categories: Source<Category> = {
   fetch: () => supabase.from('categories').select('id, name, emoji, sort_order').order('sort_order').order('name'),
   map: (c) => c,
 };
+// Every column ("*"), so checkout still loads if the app is live before the database has
+// scheduled_fee (added 2026-12-06); until then a chosen date & time costs the usual fee.
 const zones: Source<DeliveryZone> = {
-  fetch: () => supabase.from('delivery_zones').select('id, name, fee, sort_order').order('sort_order').order('name'),
-  map: (z) => ({ ...z, fee: Number(z.fee) }),
+  fetch: () => supabase.from('delivery_zones').select('*').order('sort_order').order('name'),
+  map: (z) => ({ ...z, fee: Number(z.fee), scheduled_fee: Number(z.scheduled_fee ?? z.fee) }),
 };
 
 /** Loads a table from Supabase, with pull-to-refresh support. */

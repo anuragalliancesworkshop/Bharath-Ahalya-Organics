@@ -1,13 +1,13 @@
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
-// Delivery choices at checkout: the usual delivery to an area (fee per area), or a date and
-// time slot the customer picks. A chosen date & time costs its own fee (Farm → Settings), but
-// only in areas that charge for delivery: free areas stay free (owner's rule, 2026-12-06).
+// Delivery choices at checkout: the usual delivery to an area, or a date and time slot the
+// customer picks. Each area has a fee for each (Farm → Settings → Delivery; owner's values,
+// 2026-12-06: Channapatna and Ramanagara free / ₹25, Bangalore ₹200 / ₹300).
 // The database applies the same rule when the order is saved (orders_before_insert).
 
 import { money } from './format';
-import type { Order } from './types';
+import type { DeliveryZone, Order } from './types';
 
 export const SLOTS = [
   { label: '7 – 9 am', start: 7 },
@@ -58,12 +58,9 @@ export function feeLabel(fee: number): string {
   return Number(fee) > 0 ? money(Number(fee)) : 'Free';
 }
 
-/**
- * The fee for an area: its own fee for the usual delivery; with a chosen date & time, the
- * date-and-time fee instead, unless the area is free (then it stays free).
- */
-export function deliveryFee(areaFee: number, chosenTime: boolean, chosenTimeFee: number): number {
-  return chosenTime && Number(areaFee) > 0 ? Number(chosenTimeFee) : Number(areaFee);
+/** An area's fee: for the usual delivery, or for a date & time the customer chose. */
+export function deliveryFee(zone: Pick<DeliveryZone, 'fee' | 'scheduled_fee'>, chosenTime: boolean): number {
+  return chosenTime ? zone.scheduled_fee : zone.fee;
 }
 
 /** One line about how an order is delivered, e.g. "Bangalore · Tue 8 Dec, 9 – 11 am". */
