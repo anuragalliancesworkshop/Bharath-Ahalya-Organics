@@ -10,7 +10,8 @@
     "android": "expo start --android",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "e2e": "expo export --platform web --output-dir dist && node e2e/customer.mjs"
   },
   "dependencies": {
     "@ahalya/brand": "*",

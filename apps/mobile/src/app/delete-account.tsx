@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { Linking, Text } from 'react-native';
 
 import { B, Bullet, DocPage, P, Section } from '@/components/doc-page';
-import { Button } from '@/components/ui';
+import { Button, Loading } from '@/components/ui';
 import { useSettings } from '@/lib/useSettings';
 import { useAuth } from '@/providers/auth';
 import { colors, fonts } from '@/theme';
@@ -19,7 +19,7 @@ const link = { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorati
 export default function DeleteAccount() {
   const { session } = useAuth();
   // Contact details come from the database (Farm → Settings), not the code.
-  const { settings } = useSettings();
+  const { settings, loaded } = useSettings();
   const { contact_email: email, contact_phone: phone } = settings;
 
   return (
@@ -47,7 +47,9 @@ export default function DeleteAccount() {
       </Section>
 
       <Section title="Can’t sign in?">
-        {email ? (
+        {!loaded ? (
+          <Loading inline label="Loading contact details…" />
+        ) : email ? (
           <P>
             Email{' '}
             <Text style={link} onPress={() => Linking.openURL(`mailto:${email}?subject=Delete my account`)}>

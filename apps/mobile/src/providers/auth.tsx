@@ -55,8 +55,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshProfile();
   }, [refreshProfile]);
 
+  // This device only. The default ('global') would also sign the person out on their other
+  // devices, e.g. signing out on the website would log their phone app out.
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     setProfile(null);
   }, []);
 

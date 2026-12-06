@@ -55,12 +55,16 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - Schema applied. Clean start done: all old test accounts and orders deleted, products kept, order numbers reset to start at #1. Contact details filled in.
   - Tested live through the app's own API calls: sign-up, sign-in by number, the fees (₹200 / free / ₹300), prices rebuilt by the database, and that customers can't change prices, their number or admin rights, or set a password. The test accounts were deleted afterwards.
   - Claude runs changing SQL on the live database only when the owner explicitly asks.
+- **Loading states and a crash fix (2026-12-06, in the code, not yet pushed or deployed):**
+  - Because the database is in Sydney, every wait in the app now shows a loading label, and some saves send their requests together instead of one by one.
+  - Fixed a crash: placing a second order, or opening Farm → Orders a second time, could blank the whole app. Realtime channel names are now unique per screen visit (`liveTopic` in `lib/supabase.ts`).
+  - The customer journey passed in a browser against the live database (see "Testing the app"). The test accounts and orders were deleted, and the order counter was reset to start at #1 again.
 - **Admin:** one account so far, the owner's (name "Anurag"). Its own password is **not set yet**, so admin powers stay off until it is set in the Farm tab. The other two farmers still need to sign up and be added in Farm → Settings → Admins.
 - **Landing site:** live on Vercel. Its **Order Now** buttons (top nav and phone menu) go to the web app. The hero's "Order on WhatsApp" button and the per-product links still open WhatsApp. It needs a redeploy to pick up the contact details: its build fails on purpose without them, and they were only filled in on 2026-12-06.
 - **Web app:** live at https://ahalyaorganics-app.vercel.app (new version), including the public `/privacy` and `/delete-account` pages that Google Play links to.
 - **Android app:** **not published yet**.
   - EAS build settings are in `apps/mobile/eas.json`. Expo account: `bharathsogalapalya`.
-  - Build versionCode 3 (id `4c86e9f1-1279-4484-a7e9-4135a156db2f`) was started on 2026-12-06 from the new code. versionCode 2 is the old version: don't upload it.
+  - Build versionCode 3 (id `4c86e9f1-1279-4484-a7e9-4135a156db2f`) finished on 2026-12-06, but it predates the loading states and the crash fix above: **don't upload it** (nor versionCode 2, the old version). Build again once those changes are pushed; EAS numbers it 4 by itself (`autoIncrement`).
   - It will be published from the owner's existing Google account. Steps: `apps/mobile/README.md` → "Publish to Google Play".
 - **Harvest place:** the owner said produce is harvested at **Sogalapalya**. It's stored in `app_settings.harvest_place` and shown in each product's ⓘ.
 - **Landing copy:** the AppTeaser and Journey sections still say online ordering is "coming soon".
@@ -73,6 +77,19 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 - It runs the schema twice, then checks: sign-in kinds, the password rules, admin add/remove, the RLS column grants, category rename/delete, and order fees and validation.
 - Last run, 2026-12-06: all passed.
 - Add a check there for every schema change.
+
+## Testing the app
+
+`npm run app:e2e` (Node 22+) builds the web app and runs `apps/mobile/e2e/customer.mjs` in headless Edge. It runs against the **live** database.
+
+- **What it covers:** sign-up with a throwaway number (9000000301), the category tiles, prices and ⓘ, the cart, two orders (Bangalore ₹200 usual delivery; Channapatna with a chosen day and slot, ₹300), saving account details, sign out and back in, the reload sign-out on the web, the privacy page and deleting the account.
+- **What it checks besides that:** that every wait shows its loading label, how long each wait took, and that the page logs no errors.
+- **Cleanup:** it deletes the account at the end, which deletes its orders. The orders still use up order numbers, so if no real orders exist yet, reset the counter afterwards (changing SQL on live: only with the owner's OK):
+  ```sql
+  select setval('public.orders_id_seq', 1, false) where not exists (select 1 from public.orders);
+  ```
+- **Last run, 2026-12-06:** all 15 steps passed. Typical waits from India: 0.5–3.5 s.
+- **Not covered yet:** the Farm (admin) side. It needs an admin account with a password, and creating a test admin on live needs the owner's explicit OK.
 
 ## Setting up on a new machine
 
@@ -90,7 +107,7 @@ Checks: `npm run app:typecheck`. Run the app with `npm run app` (Expo Go on an A
 
 ## Next up (rough priority order)
 
-1. **Finish going live** (see Status): the owner sets their admin password; then test the admin side in the app, which so far is tested only locally:
+1. **Finish going live** (see Status): push the loading-state and crash-fix changes (that also redeploys the web app and the landing site), then build the Android app again. The owner sets their admin password; then test the admin side in the app, which so far is tested only locally:
    - accept an order;
    - add a product and a category;
    - change a fee;

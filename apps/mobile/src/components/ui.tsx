@@ -121,14 +121,9 @@ export function Button({
         pressed && !off && { transform: [{ scale: 0.97 }] },
         style,
       ]}>
-      {loading ? (
-        <ActivityIndicator color={v.fg} />
-      ) : (
-        <>
-          {icon ? <Ionicons name={icon} size={18} color={v.fg} /> : null}
-          <Text style={[s.btnText, { color: v.fg }]}>{title}</Text>
-        </>
-      )}
+      {/* While waiting: a spinner in place of the icon, and the label stays, so it's clear what's happening. */}
+      {loading ? <ActivityIndicator color={v.fg} /> : icon ? <Ionicons name={icon} size={18} color={v.fg} /> : null}
+      <Text style={[s.btnText, { color: v.fg }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -253,6 +248,22 @@ export function Empty({ icon, title, text, action }: { icon: ComponentProps<type
   );
 }
 
+/**
+ * A spinner, with optional text, for anything waiting on the server. The database is in Sydney,
+ * so each request takes a second or two from India: never leave a screen blank or a tap silent.
+ */
+export function Loading({ label, inline, style }: { label?: string; inline?: boolean; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View
+      style={[inline ? s.loadingInline : s.loading, style]}
+      accessibilityRole="progressbar"
+      accessibilityLabel={label ?? 'Loading'}>
+      <ActivityIndicator color={colors.forest700} size={inline ? 'small' : 'large'} />
+      {label ? <Text style={s.loadingText}>{label}</Text> : null}
+    </View>
+  );
+}
+
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[s.card, style]}>{children}</View>;
 }
@@ -287,5 +298,8 @@ export const s = StyleSheet.create({
   pillText: { fontFamily: fonts.bodyBold, fontSize: 12 },
   empty: { alignItems: 'center', gap: 10, paddingHorizontal: 32, paddingVertical: 56 },
   emptyIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.sage100, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  loading: { alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 48 },
+  loadingInline: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
+  loadingText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkSoft },
   card: { backgroundColor: colors.cream50, borderRadius: radius.md, padding: 16, borderWidth: 1, borderColor: colors.cream200 },
 });

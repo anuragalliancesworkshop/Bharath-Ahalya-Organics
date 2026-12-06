@@ -5,10 +5,10 @@
 
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
-import { Empty, Notice, Screen } from '@/components/ui';
+import { Empty, Loading, Notice, Screen } from '@/components/ui';
 import { ALL_CATEGORY as ALL } from '@/lib/types';
 import { useCart } from '@/providers/cart';
 import { useShop } from '@/providers/shop';
@@ -45,7 +45,8 @@ export default function ShopHome() {
     <Screen>
       <FlatList
         key={cols}
-        data={tiles}
+        // Wait for products and categories both, so tiles don't pop in one by one.
+        data={shop.loading ? [] : tiles}
         numColumns={cols}
         keyExtractor={(t, i) => t.name ?? `blank-${i}`}
         contentContainerStyle={[st.list, { paddingBottom: cart.count ? CART_BAR_SPACE : 32 }]}
@@ -63,7 +64,7 @@ export default function ShopHome() {
         }
         ListEmptyComponent={
           shop.loading ? (
-            <ActivityIndicator style={{ marginTop: 48 }} color={colors.forest700} />
+            <Loading label="Fetching today’s harvest…" />
           ) : (
             <Empty icon="leaf-outline" title="Nothing here yet" text="Bharath hasn’t listed anything yet. Pull down to refresh." />
           )

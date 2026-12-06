@@ -3,12 +3,12 @@
 
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 
 import { OrderCard } from '@/components/order-card';
-import { Button, Empty, Header, Notice, Screen } from '@/components/ui';
+import { Button, Empty, Header, Loading, Notice, Screen } from '@/components/ui';
 import { friendlyError } from '@/lib/format';
-import { supabase } from '@/lib/supabase';
+import { liveTopic, supabase } from '@/lib/supabase';
 import type { Order } from '@/lib/types';
 import { useSettings } from '@/lib/useSettings';
 import { normaliseWhatsApp, openOrderChat } from '@/lib/whatsapp';
@@ -53,7 +53,7 @@ export default function Orders() {
   useEffect(() => {
     if (!userId) return;
     const channel = supabase
-      .channel(`my-orders-${userId}`)
+      .channel(liveTopic(`my-orders-${userId}`))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `user_id=eq.${userId}` }, () => {
         load();
       })
@@ -70,6 +70,8 @@ export default function Orders() {
   }
 
   const whatsapp = normaliseWhatsApp(settings.whatsapp_number);
+  // Just came from checkout and the new order hasn't arrived from the server yet.
+  const waitingForNew = !!placed && !orders.some((o) => String(o.id) === placed);
 
   return (
     <Screen>
@@ -87,12 +89,13 @@ export default function Orders() {
                 text={`Order #${placed} sent to Bharath! It’s awaiting his confirmation. This page updates by itself when he accepts it.`}
               />
             ) : null}
+            {waitingForNew && orders.length > 0 ? <Loading inline label="Loading your new order…" /> : null}
             {error ? <Notice text={error} /> : null}
           </View>
         }
         ListEmptyComponent={
-          loading ? (
-            <ActivityIndicator style={{ marginTop: 48 }} color={colors.forest700} />
+          loading || (waitingForNew && !error) ? (
+            <Loading label="Loading your orders…" />
           ) : (
             <Empty
               icon="receipt-outline"

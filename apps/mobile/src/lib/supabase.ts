@@ -26,6 +26,14 @@ export const supabase = createClient(url, key, {
   },
 });
 
+let topicSeq = 0;
+/**
+ * A fresh Realtime channel name for each subscription. supabase-js hands back an existing channel
+ * with the same name, and removeChannel() finishes later; so a screen that unmounts and mounts again
+ * would get its old, already-subscribed channel, and adding a listener to that throws (blank screen).
+ */
+export const liveTopic = (name: string) => `${name}-${++topicSeq}`;
+
 // Only refresh the session while the app is in the foreground.
 if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (state) => {

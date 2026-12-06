@@ -10,7 +10,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 
 import { Button, Field, Logo, Notice, Screen } from '@/components/ui';
 import { displayPhone, friendlyError } from '@/lib/format';
-import { loginKind, signInWithPhone, signUpWithPhone, tenDigitPhone } from '@/lib/phoneAuth';
+import { loginKind, signInWithPhone, signUpWithPhone, tenDigitPhone, trySignInWithPhone } from '@/lib/phoneAuth';
 import { colors, fonts } from '@/theme';
 
 type Step = 'phone' | 'new' | 'password';
@@ -24,15 +24,16 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // On success the navigator switches to the shop by itself.
-  async function run(task: () => Promise<void>) {
+  // A task resolves true once signed in: the navigator then switches to the shop by itself, so the
+  // spinner stays until it does (no flash of the idle button in between).
+  async function run(task: () => Promise<boolean>) {
+    if (busy) return;
     setError(null);
     setBusy(true);
     try {
-      await task();
+      if (!(await task())) setBusy(false);
     } catch (e) {
       setError(friendlyError((e as Error)?.message));
-    } finally {
       setBusy(false);
     }
   }
@@ -41,23 +42,30 @@ export default function SignIn() {
     run(async () => {
       const ten = tenDigitPhone(phoneInput);
       if (!ten) throw new Error('Please enter your 10-digit mobile number.');
-      const kind = await loginKind(ten);
       setPhone(ten);
+      if (await trySignInWithPhone(ten)) return true; // returning customer: signed in
+      const kind = await loginKind(ten);
       if (kind === 'invalid') throw new Error('Please enter your 10-digit mobile number.');
-      if (kind === 'phone') await signInWithPhone(ten);
-      else setStep(kind);
+      if (kind === 'phone') {
+        await signInWithPhone(ten);
+        return true;
+      }
+      setStep(kind);
+      return false;
     });
 
   const create = () =>
     run(async () => {
       if (!name.trim()) throw new Error('Please tell us your name.');
       await signUpWithPhone(phone, name.trim());
+      return true;
     });
 
   const signInAdmin = () =>
     run(async () => {
       if (!password) throw new Error('Please enter your password.');
       await signInWithPhone(phone, password);
+      return true;
     });
 
   function changeNumber() {
@@ -110,7 +118,7 @@ export default function SignIn() {
                   hint="New here? We’ll create your account."
                 />
                 {error ? <Notice text={error} /> : null}
-                <Button title="Continue" onPress={next} loading={busy} />
+                <Button title={busy ? 'Checking your number…' : 'Continue'} onPress={next} loading={busy} />
               </>
             ) : step === 'new' ? (
               <>
@@ -125,7 +133,7 @@ export default function SignIn() {
                   onSubmitEditing={create}
                 />
                 {error ? <Notice text={error} /> : null}
-                <Button title="Create account" variant="sun" onPress={create} loading={busy} />
+                <Button title={busy ? 'Creating your account…' : 'Create account'} variant="sun" onPress={create} loading={busy} />
               </>
             ) : (
               <>
@@ -141,7 +149,7 @@ export default function SignIn() {
                   hint="Forgot it? Ask another farm admin to remove you and add you again in Farm → Settings. That clears it."
                 />
                 {error ? <Notice text={error} /> : null}
-                <Button title="Sign in" onPress={signInAdmin} loading={busy} />
+                <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={signInAdmin} loading={busy} />
               </>
             )}
 

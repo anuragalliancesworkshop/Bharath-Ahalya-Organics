@@ -27,6 +27,17 @@ export async function loginKind(phone: string): Promise<LoginKind> {
   return data as LoginKind;
 }
 
+/**
+ * Tries the number-only sign-in. Most people are returning customers, so this signs them in with
+ * one request instead of two. false = no such customer: new number, or an admin with a password.
+ */
+export async function trySignInWithPhone(phone: string): Promise<boolean> {
+  const { error } = await supabase.auth.signInWithPassword({ email: email(phone), password: phonePassword(phone) });
+  if (!error) return true;
+  if (/invalid login/i.test(error.message)) return false;
+  throw error;
+}
+
 /** Signs in a customer (number only) or an admin (number + their own password). */
 export async function signInWithPhone(phone: string, password?: string) {
   const { error } = await supabase.auth.signInWithPassword({ email: email(phone), password: password ?? phonePassword(phone) });

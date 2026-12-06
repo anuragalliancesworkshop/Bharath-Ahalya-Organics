@@ -6,10 +6,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
-import { BackBar, Empty, Notice, ProductThumb, Screen, Stepper } from '@/components/ui';
+import { BackBar, Empty, Loading, Notice, ProductThumb, Screen, Stepper } from '@/components/ui';
 import { money, perUnit } from '@/lib/format';
 import { ALL_CATEGORY, type Product } from '@/lib/types';
 import { useSettings } from '@/lib/useSettings';
@@ -49,7 +49,7 @@ export default function CategoryScreen() {
         }
         ListEmptyComponent={
           shop.loading ? (
-            <ActivityIndicator style={{ marginTop: 48 }} color={colors.forest700} />
+            <Loading label="Fetching today’s harvest…" />
           ) : (
             <Empty icon="leaf-outline" title="Nothing here yet" text="Bharath hasn’t listed anything in this category. Pull down to refresh." />
           )

@@ -5,10 +5,10 @@
 // /edit-product adds a new one; /edit-product?id=3 edits product 3.
 
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { BackBar, Button, Chip, Empty, Field, Notice, Screen } from '@/components/ui';
+import { BackBar, Button, Chip, Empty, Field, Loading, Notice, Screen } from '@/components/ui';
 import { friendlyError, perUnit, qtyLabel } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_FIELDS, UNITS, type Product, type Unit } from '@/lib/types';
@@ -47,8 +47,8 @@ const toForm = (p: Product): Form => ({
 
 export default function EditProduct() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { isAdmin } = useAuth();
-  const { categories } = useCategories();
+  const { profile, isAdmin } = useAuth();
+  const { categories, loading: categoriesLoading } = useCategories();
   const editing = !!id;
 
   const [form, setForm] = useState<Form>(blank);
@@ -57,9 +57,21 @@ export default function EditProduct() {
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // For a new product: where it goes in the list (the end). Looked up while the form is being
+  // filled in, so saving takes one trip to the server instead of two.
+  const nextSort = useRef<PromiseLike<number> | null>(null);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) {
+      nextSort.current = supabase
+        .from('products')
+        .select('sort_order')
+        .order('sort_order', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+        .then(({ data }) => (data?.sort_order ?? 0) + 10);
+      return;
+    }
     supabase
       .from('products')
       .select(PRODUCT_FIELDS)
@@ -101,29 +113,36 @@ export default function EditProduct() {
     };
 
     setSaving(true);
-    let result;
-    if (editing) {
-      result = await supabase.from('products').update(row).eq('id', Number(id));
-    } else {
-      // New products go at the end of the list.
-      const { data: last } = await supabase.from('products').select('sort_order').order('sort_order', { ascending: false }).limit(1).maybeSingle();
-      result = await supabase.from('products').insert({ ...row, sort_order: (last?.sort_order ?? 0) + 10 });
+    setConfirmDelete(false);
+    const result = editing
+      ? await supabase.from('products').update(row).eq('id', Number(id))
+      : // New products go at the end of the list.
+        await supabase.from('products').insert({ ...row, sort_order: await (nextSort.current ?? Promise.resolve(10)) });
+    if (result.error) {
+      setSaving(false);
+      return setError(friendlyError(result.error.message));
     }
-    setSaving(false);
-    if (result.error) return setError(friendlyError(result.error.message));
-    close();
+    close(); // the spinner stays until the screen closes
   }
 
   async function remove() {
     if (!confirmDelete) return setConfirmDelete(true);
     setSaving(true);
     const { error } = await supabase.from('products').delete().eq('id', Number(id));
-    setSaving(false);
     if (error) {
+      setSaving(false);
       setConfirmDelete(false);
       return setError(friendlyError(error.message));
     }
     close();
+  }
+
+  if (!profile) {
+    return (
+      <Screen>
+        <Loading label="Loading…" />
+      </Screen>
+    );
   }
 
   if (!isAdmin) {
@@ -141,7 +160,7 @@ export default function EditProduct() {
       <BackBar title={editing ? 'Edit product' : 'Add a product'} fallback="/admin" />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         {loading ? (
-          <ActivityIndicator style={{ marginTop: 48 }} color={colors.forest700} />
+          <Loading label="Loading product…" />
         ) : notFound ? (
           <Empty icon="leaf-outline" title="Not found" text="This product may have been deleted." />
         ) : (
@@ -157,11 +176,15 @@ export default function EditProduct() {
 
             <View style={{ gap: 8 }}>
               <Text style={st.label}>Category</Text>
-              <View style={st.chips}>
-                {categories.map((c) => (
-                  <Chip key={c.id} label={`${c.emoji ?? ''} ${c.name}`.trim()} active={c.name === category} onPress={() => set('category', c.name)} />
-                ))}
-              </View>
+              {categoriesLoading ? (
+                <Loading inline label="Loading categories…" />
+              ) : (
+                <View style={st.chips}>
+                  {categories.map((c) => (
+                    <Chip key={c.id} label={`${c.emoji ?? ''} ${c.name}`.trim()} active={c.name === category} onPress={() => set('category', c.name)} />
+                  ))}
+                </View>
+              )}
             </View>
 
             <View style={{ gap: 8 }}>
@@ -217,8 +240,24 @@ export default function EditProduct() {
 
             {error ? <Notice text={error} /> : null}
             {confirmDelete ? <Notice text={`Tap Delete again to remove ${form.name || 'this product'} for good. Past orders keep it.`} /> : null}
-            <Button title={editing ? 'Save changes' : 'Add product'} variant="sun" icon="checkmark-circle" onPress={save} loading={saving && !confirmDelete} />
-            {editing ? <Button title="Delete product" variant="danger" icon="trash-outline" onPress={remove} disabled={saving} /> : null}
+            <Button
+              title={saving && !confirmDelete ? (editing ? 'Saving…' : 'Adding…') : editing ? 'Save changes' : 'Add product'}
+              variant="sun"
+              icon="checkmark-circle"
+              onPress={save}
+              loading={saving && !confirmDelete}
+              disabled={saving || categoriesLoading}
+            />
+            {editing ? (
+              <Button
+                title={saving && confirmDelete ? 'Deleting…' : 'Delete product'}
+                variant="danger"
+                icon="trash-outline"
+                onPress={remove}
+                loading={saving && confirmDelete}
+                disabled={saving}
+              />
+            ) : null}
           </ScrollView>
         )}
       </KeyboardAvoidingView>

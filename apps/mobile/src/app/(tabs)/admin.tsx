@@ -22,12 +22,21 @@ import {
 } from 'react-native';
 
 import { OrderCard } from '@/components/order-card';
-import { Button, Card, Chip, Empty, Field, Header, Notice, ProductThumb, Screen } from '@/components/ui';
+import { Button, Card, Chip, Empty, Field, Header, Loading, Notice, ProductThumb, Screen } from '@/components/ui';
 import { feeLabel } from '@/lib/delivery';
 import { actionLabel, displayPhone, friendlyError, nextStatus, perUnit } from '@/lib/format';
 import { tenDigitPhone } from '@/lib/phoneAuth';
-import { supabase } from '@/lib/supabase';
-import { ALL_CATEGORY, type AppSettings, type Category, type DeliveryZone, type Order, type OrderStatus, type Product } from '@/lib/types';
+import { liveTopic, supabase } from '@/lib/supabase';
+import {
+  ALL_CATEGORY,
+  PRODUCT_FIELDS,
+  type AppSettings,
+  type Category,
+  type DeliveryZone,
+  type Order,
+  type OrderStatus,
+  type Product,
+} from '@/lib/types';
 import { useCategories, useProducts, useZones } from '@/lib/useProducts';
 import { useSettings } from '@/lib/useSettings';
 import { normaliseWhatsApp } from '@/lib/whatsapp';
@@ -51,8 +60,16 @@ function amount(input: string): number | null {
 }
 
 export default function Admin() {
-  const { isAdminAccount, isAdmin } = useAuth();
+  const { profile, isAdminAccount, isAdmin } = useAuth();
   const [tab, setTab] = useState<Tab>('orders');
+
+  if (!profile) {
+    return (
+      <Screen>
+        <Loading label="Loading…" />
+      </Screen>
+    );
+  }
 
   if (!isAdminAccount) {
     return (
@@ -109,6 +126,7 @@ function PasswordForm({ intro, button }: { intro: string; button: string }) {
   const [msg, setMsg] = useState<Msg>(null);
 
   async function save() {
+    if (busy) return;
     setMsg(null);
     if (pw.length < 8) return setMsg({ tone: 'error', text: 'Use at least 8 characters.' });
     if (pw !== pw2) return setMsg({ tone: 'error', text: 'The two passwords don’t match.' });
@@ -131,7 +149,7 @@ function PasswordForm({ intro, button }: { intro: string; button: string }) {
       <Field label="New password" value={pw} onChangeText={setPw} secureTextEntry autoComplete="new-password" textContentType="newPassword" placeholder="At least 8 characters" />
       <Field label="Type it again" value={pw2} onChangeText={setPw2} secureTextEntry autoComplete="new-password" textContentType="newPassword" onSubmitEditing={save} />
       {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
-      <Button title={button} onPress={save} loading={busy} />
+      <Button title={busy ? 'Saving password…' : button} onPress={save} loading={busy} />
     </>
   );
 }
@@ -145,11 +163,14 @@ function OrdersAdmin() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [fetching, setFetching] = useState(false);
 
   const load = useCallback(async () => {
+    setFetching(true);
     let q = supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(100);
     if (!showAll) q = q.not('status', 'in', '(delivered,cancelled)');
     const { data, error } = await q;
+    setFetching(false);
     if (error) setError(friendlyError(error.message));
     else {
       setError(null);
@@ -166,7 +187,7 @@ function OrdersAdmin() {
   // Live updates: new orders appear without refreshing.
   useEffect(() => {
     const channel = supabase
-      .channel('farm-orders')
+      .channel(liveTopic('farm-orders'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
         load();
       })
@@ -176,12 +197,15 @@ function OrdersAdmin() {
     };
   }, [load]);
 
+  // One request: the saved order comes back and replaces the old one in the list.
   async function setStatus(order: Order, status: OrderStatus) {
     setBusyId(order.id);
-    const { error } = await supabase.from('orders').update({ status }).eq('id', order.id);
+    const { data, error } = await supabase.from('orders').update({ status }).eq('id', order.id).select('*').single();
     setBusyId(null);
     if (error) return setError(friendlyError(error.message));
-    await load();
+    const saved = data as Order;
+    const closed = saved.status === 'delivered' || saved.status === 'cancelled';
+    setOrders((os) => (closed && !showAll ? os.filter((o) => o.id !== saved.id) : os.map((o) => (o.id === saved.id ? saved : o))));
   }
 
   return (
@@ -203,8 +227,9 @@ function OrdersAdmin() {
       ListHeaderComponent={
         <View style={{ gap: 10 }}>
           <View style={st.filterRow}>
-            <Text style={st.muted}>{showAll ? 'All orders' : 'Open orders (not delivered or cancelled)'}</Text>
-            <Pressable onPress={() => setShowAll((v) => !v)} hitSlop={8}>
+            <Text style={[st.muted, { flex: 1 }]}>{showAll ? 'All orders' : 'Open orders (not delivered or cancelled)'}</Text>
+            {fetching && !loading && !refreshing ? <ActivityIndicator size="small" color={colors.forest700} /> : null}
+            <Pressable onPress={() => setShowAll((v) => !v)} hitSlop={8} disabled={fetching}>
               <Text style={st.link}>{showAll ? 'Show open' : 'Show all'}</Text>
             </Pressable>
           </View>
@@ -212,8 +237,8 @@ function OrdersAdmin() {
         </View>
       }
       ListEmptyComponent={
-        loading ? (
-          <ActivityIndicator style={{ marginTop: 48 }} color={colors.forest700} />
+        loading || fetching ? (
+          <Loading label="Loading orders…" />
         ) : (
           <Empty icon="sunny-outline" title="All caught up" text="No open orders right now. Pull down to refresh." />
         )
@@ -265,28 +290,40 @@ function OrdersAdmin() {
 /* ── Products ─────────────────────────────────────────── */
 
 function ProductsAdmin() {
-  const { products, loading, refreshing, error, refresh, reload } = useProducts();
+  const { products, loading, refreshing, error, refresh, reload, replace } = useProducts();
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const firstFocus = useRef(true);
 
-  // Back from the product editor: show its changes.
+  // Back from the product editor: show its changes (the first load is already under way).
   useFocusEffect(
     useCallback(() => {
-      reload();
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      setSyncing(true);
+      reload().finally(() => setSyncing(false));
     }, [reload]),
   );
 
+  /** Saves a change in one request (the saved row comes back). Resolves false if it failed. */
   async function update(p: Product, patch: Partial<Product>) {
     setSaveError(null);
-    const { error } = await supabase.from('products').update(patch).eq('id', p.id);
-    if (error) setSaveError(friendlyError(error.message));
-    await reload();
+    const { data, error } = await supabase.from('products').update(patch).eq('id', p.id).select(PRODUCT_FIELDS).single();
+    if (error) {
+      setSaveError(friendlyError(error.message));
+      return false;
+    }
+    replace(data as Product);
+    return true;
   }
 
   return (
     <FlatList
       data={products}
-      // The price is in the key so a row starts fresh after its price is saved.
-      keyExtractor={(p) => `${p.id}:${p.price}`}
+      // Price and stock are in the key, so a row starts fresh once a change is saved.
+      keyExtractor={(p) => `${p.id}:${p.price}:${p.available}`}
       contentContainerStyle={st.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.forest700} />}
       ListHeaderComponent={
@@ -296,26 +333,51 @@ function ProductsAdmin() {
             Change a price or switch stock here; customers see it straight away. Tap a product to edit its name, category,
             description and more.
           </Text>
+          {syncing && !refreshing ? <Loading inline label="Updating the list…" /> : null}
           {error || saveError ? <Notice text={(error ?? saveError)!} /> : null}
         </View>
       }
-      ListEmptyComponent={loading ? <ActivityIndicator style={{ marginTop: 48 }} color={colors.forest700} /> : undefined}
+      ListEmptyComponent={loading ? <Loading label="Loading products…" /> : undefined}
       renderItem={({ item }) => <ProductAdminRow product={item} onUpdate={update} />}
     />
   );
 }
 
-function ProductAdminRow({ product, onUpdate }: { product: Product; onUpdate: (p: Product, patch: Partial<Product>) => void }) {
+function ProductAdminRow({
+  product,
+  onUpdate,
+}: {
+  product: Product;
+  onUpdate: (p: Product, patch: Partial<Product>) => Promise<boolean>;
+}) {
   const [price, setPrice] = useState(String(product.price));
+  // The switch moves at once; the server catches up (it's slow from India).
+  const [available, setAvailable] = useState(product.available);
+  const [busy, setBusy] = useState(false);
   // Submit and blur both fire when you press Enter; save once.
   const saved = useRef(product.price);
+
+  async function save(patch: Partial<Product>, undo: () => void) {
+    setBusy(true);
+    const ok = await onUpdate(product, patch);
+    setBusy(false); // on success the row is re-created with the saved values
+    if (!ok) undo();
+  }
 
   function commitPrice() {
     const n = amount(price);
     if (n === null) return setPrice(String(product.price));
     if (n === saved.current) return;
     saved.current = n;
-    onUpdate(product, { price: n });
+    save({ price: n }, () => {
+      saved.current = product.price;
+      setPrice(String(product.price));
+    });
+  }
+
+  function toggle(v: boolean) {
+    setAvailable(v);
+    save({ available: v }, () => setAvailable(product.available));
   }
 
   const edit = () => router.push({ pathname: '/edit-product', params: { id: String(product.id) } });
@@ -341,22 +403,29 @@ function ProductAdminRow({ product, onUpdate }: { product: Product; onUpdate: (p
             onSubmitEditing={commitPrice}
             keyboardType="decimal-pad"
             style={st.priceInput}
+            editable={!busy}
             accessibilityLabel={`Price of ${product.name}`}
           />
         </View>
         <Text style={st.muted}>{perUnit(product.unit)}</Text>
       </View>
-      <View style={{ alignItems: 'center' }}>
+      <View style={{ alignItems: 'center', minWidth: 56 }}>
         <Switch
-          value={product.available}
-          onValueChange={(v) => onUpdate(product, { available: v })}
+          value={available}
+          onValueChange={toggle}
+          disabled={busy}
           trackColor={{ true: colors.sage500, false: colors.cream300 }}
-          thumbColor={product.available ? colors.forest800 : colors.cream50}
+          thumbColor={available ? colors.forest800 : colors.cream50}
           accessibilityLabel={`${product.name} in stock`}
         />
-        <Text style={[st.stock, { color: product.available ? colors.forest700 : colors.soil500 }]}>
-          {product.available ? 'In stock' : 'Out'}
-        </Text>
+        {busy ? (
+          <View style={st.savingRow}>
+            <ActivityIndicator size="small" color={colors.forest700} />
+            <Text style={st.stock}>Saving…</Text>
+          </View>
+        ) : (
+          <Text style={[st.stock, { color: available ? colors.forest700 : colors.soil500 }]}>{available ? 'In stock' : 'Out'}</Text>
+        )}
       </View>
     </View>
   );
@@ -366,10 +435,11 @@ function ProductAdminRow({ product, onUpdate }: { product: Product; onUpdate: (p
 
 function CategoriesAdmin() {
   const { categories, loading, refreshing, error, refresh, reload } = useCategories();
-  const { products, reload: reloadProducts } = useProducts();
+  const { products, loading: productsLoading, reload: reloadProducts } = useProducts();
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('');
   const [adding, setAdding] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
 
   useFocusEffect(
@@ -395,11 +465,14 @@ function CategoriesAdmin() {
     setAdding(true);
     const last = categories.reduce((max, c) => Math.max(max, c.sort_order), 0);
     const { error } = await supabase.from('categories').insert({ name: value, emoji: emoji.trim() || null, sort_order: last + 10 });
+    if (error) {
+      setAdding(false);
+      return setMsg({ tone: 'error', text: friendlyError(error.message) });
+    }
+    await reload(); // keep the button spinning until the new category is in the list
     setAdding(false);
-    if (error) return setMsg({ tone: 'error', text: friendlyError(error.message) });
     setName('');
     setEmoji('');
-    await reload();
     setMsg({ tone: 'success', text: `Added ${value}. Its tile shows in the shop once it has a product.` });
   }
 
@@ -409,16 +482,18 @@ function CategoriesAdmin() {
     if (j < 0 || j >= order.length) return;
     [order[index], order[j]] = [order[j], order[index]];
     setMsg(null);
-    for (const [i, c] of order.entries()) {
-      const sort = (i + 1) * 10;
-      if (c.sort_order === sort) continue;
-      const { error } = await supabase.from('categories').update({ sort_order: sort }).eq('id', c.id);
-      if (error) {
-        setMsg({ tone: 'error', text: friendlyError(error.message) });
-        break;
-      }
-    }
+    setMoving(true);
+    // All changed positions at once (one wait, not one per category).
+    const results = await Promise.all(
+      order
+        .map((c, i) => ({ c, sort: (i + 1) * 10 }))
+        .filter(({ c, sort }) => c.sort_order !== sort)
+        .map(({ c, sort }) => supabase.from('categories').update({ sort_order: sort }).eq('id', c.id)),
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) setMsg({ tone: 'error', text: friendlyError(failed.error.message) });
     await reload();
+    setMoving(false);
   }
 
   async function save(c: Category, patch: { name: string; emoji: string | null }) {
@@ -445,15 +520,16 @@ function CategoriesAdmin() {
         customers.
       </Text>
       {error ? <Notice text={error} /> : null}
-      {loading ? <ActivityIndicator style={{ marginTop: 24 }} color={colors.forest700} /> : null}
+      {loading ? <Loading label="Loading categories…" /> : null}
+      {moving ? <Loading inline label="Saving the new order…" /> : null}
 
       {categories.map((c, i) => (
         <CategoryRow
           key={`${c.id}:${c.name}:${c.emoji}`}
           category={c}
-          count={products.filter((p) => p.category === c.name).length}
-          first={i === 0}
-          last={i === categories.length - 1}
+          count={productsLoading ? null : products.filter((p) => p.category === c.name).length}
+          first={i === 0 || moving}
+          last={i === categories.length - 1 || moving}
           onMove={(dir) => move(i, dir)}
           nameProblem={(value) => nameProblem(value, c.id)}
           onSave={(patch) => save(c, patch)}
@@ -472,7 +548,7 @@ function CategoriesAdmin() {
           </View>
         </View>
         {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
-        <Button title="Add category" icon="add" onPress={add} loading={adding} />
+        <Button title={adding ? 'Adding…' : 'Add category'} icon="add" onPress={add} loading={adding} />
       </Card>
     </ScrollView>
   );
@@ -489,7 +565,8 @@ function CategoryRow({
   onDelete,
 }: {
   category: Category;
-  count: number;
+  /** null while the products are still loading */
+  count: number | null;
   first: boolean;
   last: boolean;
   onMove: (dir: -1 | 1) => void;
@@ -532,7 +609,7 @@ function CategoryRow({
         <Text style={st.catEmoji}>{category.emoji ?? '🌱'}</Text>
         <View style={{ flex: 1 }}>
           <Text style={st.prodName}>{category.name}</Text>
-          <Text style={st.muted}>{count === 1 ? '1 product' : `${count} products`}</Text>
+          <Text style={st.muted}>{count === null ? 'Counting products…' : count === 1 ? '1 product' : `${count} products`}</Text>
         </View>
         <Pressable onPress={() => onMove(-1)} disabled={first} hitSlop={6} style={[st.iconBtn, first && { opacity: 0.3 }]} accessibilityLabel={`Move ${category.name} up`}>
           <Ionicons name="arrow-up" size={18} color={colors.forest800} />
@@ -557,12 +634,27 @@ function CategoryRow({
           {error ? <Notice text={error} /> : null}
           {confirmDelete ? <Notice text={`Tap Delete again to remove ${category.name}.`} /> : null}
           <View style={st.actions}>
-            <Button title="Save" onPress={save} loading={busy && !confirmDelete} style={{ flex: 1, minHeight: 44 }} />
+            <Button
+              title={busy && !confirmDelete ? 'Saving…' : 'Save'}
+              onPress={save}
+              loading={busy && !confirmDelete}
+              disabled={busy}
+              style={{ flex: 1, minHeight: 44 }}
+            />
             {count === 0 ? (
-              <Button title="Delete" variant="danger" onPress={remove} disabled={busy} style={{ minHeight: 44 }} />
+              <Button
+                title={busy && confirmDelete ? 'Deleting…' : 'Delete'}
+                variant="danger"
+                onPress={remove}
+                loading={busy && confirmDelete}
+                disabled={busy}
+                style={{ minHeight: 44 }}
+              />
             ) : null}
           </View>
-          {count > 0 ? <Text style={st.muted}>To delete this category, first move its products to another one or delete them.</Text> : null}
+          {count !== null && count > 0 ? (
+            <Text style={st.muted}>To delete this category, first move its products to another one or delete them.</Text>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -576,7 +668,7 @@ function SettingsAdmin() {
 
   return (
     <ScrollView contentContainerStyle={st.list} keyboardShouldPersistTaps="handled">
-      {loaded ? <ContactCard settings={settings} onSaved={reload} /> : <ActivityIndicator style={{ marginTop: 24 }} color={colors.forest700} />}
+      {loaded ? <ContactCard settings={settings} onSaved={reload} /> : <Loading label="Loading settings…" />}
       {loaded ? <DeliveryCard scheduledFee={settings.scheduled_delivery_fee} onSaved={reload} /> : null}
       <AdminsCard />
       <Card style={{ gap: 14 }}>
@@ -655,7 +747,7 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
         hint="Shown in each product’s ⓘ info: “Grown and harvested at …”"
       />
       {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
-      <Button title="Save" onPress={save} loading={saving} />
+      <Button title={saving ? 'Saving…' : 'Save'} onPress={save} loading={saving} />
     </Card>
   );
 }
@@ -664,7 +756,13 @@ function DeliveryCard({ scheduledFee, onSaved }: { scheduledFee: number; onSaved
   const { zones, loading, reload } = useZones();
   const [saved, setSaved] = useState(false);
 
-  if (loading) return <ActivityIndicator color={colors.forest700} />;
+  if (loading) {
+    return (
+      <Card>
+        <Loading inline label="Loading delivery areas…" />
+      </Card>
+    );
+  }
   return (
     <DeliveryForm
       // Re-created after each save, so new areas pick up their ids.
@@ -717,27 +815,33 @@ function DeliveryForm({
 
     setSaving(true);
     try {
-      // One step at a time: removals first, so a re-added name doesn't clash.
+      // Three rounds, each sent all at once (every request to Sydney takes a moment):
+      // removals first, so a re-added name doesn't clash; then changes; then new areas.
+      const check = (results: { error: unknown }[]) => {
+        const failed = results.find((r) => r.error);
+        if (failed) throw failed.error;
+      };
       const keep = new Set(clean.map((r) => r.id));
-      for (const z of zones) {
-        if (keep.has(z.id)) continue;
-        const { error } = await supabase.from('delivery_zones').delete().eq('id', z.id);
-        if (error) throw error;
+      const removed = zones.filter((z) => !keep.has(z.id));
+      if (removed.length) {
+        check([await supabase.from('delivery_zones').delete().in('id', removed.map((z) => z.id))]);
       }
-      for (const [i, r] of clean.entries()) {
-        const row = { name: r.name, fee: r.feeN, sort_order: (i + 1) * 10 };
-        const { error } =
-          r.id !== null ? await supabase.from('delivery_zones').update(row).eq('id', r.id) : await supabase.from('delivery_zones').insert(row);
-        if (error) throw error;
-      }
-      const { error } = await supabase.from('app_settings').update({ scheduled_delivery_fee: schedN }).eq('id', 1);
-      if (error) throw error;
+      const rows = clean.map((r, i) => ({ id: r.id, row: { name: r.name, fee: r.feeN, sort_order: (i + 1) * 10 } }));
+      check(
+        await Promise.all([
+          ...rows.filter((r) => r.id !== null).map((r) => supabase.from('delivery_zones').update(r.row).eq('id', r.id as number)),
+          supabase.from('app_settings').update({ scheduled_delivery_fee: schedN }).eq('id', 1),
+        ]),
+      );
+      const added = rows.filter((r) => r.id === null).map((r) => r.row);
+      if (added.length) check([await supabase.from('delivery_zones').insert(added)]);
     } catch (e) {
       setSaving(false);
       return setError(friendlyError((e as { message?: string })?.message));
     }
-    setSaving(false);
+    // Keep the spinner until the fresh list is back (the form is then re-created from it).
     await onSaved();
+    setSaving(false);
   }
 
   return (
@@ -799,7 +903,7 @@ function DeliveryForm({
       />
       {error ? <Notice text={error} /> : null}
       {saved && !touched && !error ? <Notice tone="success" text="Saved. Checkout uses the new fees straight away." /> : null}
-      <Button title="Save delivery fees" onPress={save} loading={saving} />
+      <Button title={saving ? 'Saving…' : 'Save delivery fees'} onPress={save} loading={saving} />
     </Card>
   );
 }
@@ -809,10 +913,13 @@ type AdminRow = { id: string; full_name: string; phone: string | null; password_
 function AdminsCard() {
   const { profile } = useAuth();
   const [admins, setAdmins] = useState<AdminRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [phone, setPhone] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
+  const busy = adding || removing !== null;
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
@@ -826,7 +933,7 @@ function AdminsCard() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      load().finally(() => setLoaded(true));
     }, [load]),
   );
 
@@ -834,12 +941,15 @@ function AdminsCard() {
     setMsg(null);
     const ten = tenDigitPhone(phone);
     if (!ten) return setMsg({ tone: 'error', text: 'Enter their 10-digit mobile number.' });
-    setBusy(true);
+    setAdding(true);
     const { error } = await supabase.rpc('set_admin', { p_phone: ten, p_make: true });
-    setBusy(false);
-    if (error) return setMsg({ tone: 'error', text: friendlyError(error.message) });
+    if (error) {
+      setAdding(false);
+      return setMsg({ tone: 'error', text: friendlyError(error.message) });
+    }
     setPhone('');
-    await load();
+    await load(); // keep the spinner until the new admin shows in the list
+    setAdding(false);
     setMsg({ tone: 'success', text: `${displayPhone(ten)} is now an admin. Next time they open the app, the Farm tab asks them to set a password.` });
   }
 
@@ -847,11 +957,14 @@ function AdminsCard() {
     if (confirm !== a.id) return setConfirm(a.id);
     setConfirm(null);
     setMsg(null);
-    setBusy(true);
+    setRemoving(a.id);
     const { error } = await supabase.rpc('set_admin', { p_phone: a.phone, p_make: false });
-    setBusy(false);
-    if (error) return setMsg({ tone: 'error', text: friendlyError(error.message) });
+    if (error) {
+      setRemoving(null);
+      return setMsg({ tone: 'error', text: friendlyError(error.message) });
+    }
     await load();
+    setRemoving(null);
     setMsg({ tone: 'success', text: `Removed. ${a.full_name || displayPhone(a.phone ?? '')} now signs in with their number alone, as a customer.` });
   }
 
@@ -862,6 +975,7 @@ function AdminsCard() {
         Admins see every order and can change products, prices, categories and these settings. They sign in with their mobile
         number and their own password.
       </Text>
+      {!loaded ? <Loading inline label="Loading admins…" /> : null}
       {admins.map((a) => {
         const me = a.id === profile?.id;
         return (
@@ -875,11 +989,16 @@ function AdminsCard() {
                 {a.phone ? displayPhone(a.phone) : ''} · {a.password_set ? 'Active' : 'Hasn’t set a password yet'}
               </Text>
             </View>
-            {!me ? (
+            {me ? null : removing === a.id ? (
+              <View style={st.savingRow}>
+                <ActivityIndicator size="small" color={colors.tomato500} />
+                <Text style={st.removeText}>Removing…</Text>
+              </View>
+            ) : (
               <Pressable onPress={() => remove(a)} disabled={busy} hitSlop={8} accessibilityRole="button">
-                <Text style={st.removeText}>{confirm === a.id ? 'Tap again to remove' : 'Remove'}</Text>
+                <Text style={[st.removeText, busy && { opacity: 0.5 }]}>{confirm === a.id ? 'Tap again to remove' : 'Remove'}</Text>
               </Pressable>
-            ) : null}
+            )}
           </View>
         );
       })}
@@ -893,7 +1012,14 @@ function AdminsCard() {
         hint="They must have signed up in the app with this number first."
       />
       {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
-      <Button title="Make admin" variant="ghost" icon="person-add-outline" onPress={add} loading={busy} />
+      <Button
+        title={adding ? 'Adding…' : 'Make admin'}
+        variant="ghost"
+        icon="person-add-outline"
+        onPress={add}
+        loading={adding}
+        disabled={busy}
+      />
       <Text style={st.muted}>
         Someone forgot their password? Remove them and add them again. They then sign in with their number alone and set a new
         one.
@@ -932,4 +1058,5 @@ const st = StyleSheet.create({
   addLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   adminRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.cream200 },
   removeText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.tomato500 },
+  savingRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
 });

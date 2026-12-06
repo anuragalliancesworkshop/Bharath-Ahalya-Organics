@@ -10,7 +10,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { BackBar, Button, Card, Chip, Field, Notice, Screen } from '@/components/ui';
+import { BackBar, Button, Card, Chip, Field, Loading, Notice, Screen } from '@/components/ui';
 import { deliveryDays, feeLabel, slotsFor } from '@/lib/delivery';
 import { friendlyError, qtyLabel } from '@/lib/format';
 import { tenDigitPhone } from '@/lib/phoneAuth';
@@ -27,8 +27,9 @@ type When = 'usual' | 'scheduled';
 export default function Checkout() {
   const { session, profile, refreshProfile } = useAuth();
   const cart = useCart();
-  const { zones, error: zonesError } = useZones();
-  const { settings } = useSettings();
+  const { zones, loading: zonesLoading, error: zonesError } = useZones();
+  const { settings, loaded: settingsLoaded } = useSettings();
+  const ready = !zonesLoading && settingsLoaded;
 
   const [name, setName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');
@@ -87,11 +88,12 @@ export default function Checkout() {
     }
 
     // Remember delivery details for next time (the mobile number is the login, so it isn't changed).
-    await supabase
+    // In the background: the order is saved, so don't keep the customer waiting on this.
+    supabase
       .from('profiles')
       .update({ full_name: name.trim(), address: address.trim(), area: area.trim() || null })
-      .eq('id', session.user.id);
-    await refreshProfile();
+      .eq('id', session.user.id)
+      .then(() => refreshProfile());
 
     cart.clear();
     setBusy(false);
@@ -118,11 +120,15 @@ export default function Checkout() {
 
           <Text style={st.section}>Delivery area</Text>
           {zonesError ? <Notice text={zonesError} /> : null}
-          <View style={st.chips}>
-            {zones.map((z) => (
-              <Chip key={z.id} label={`${z.name} · ${feeLabel(z.fee)}`} active={z.name === zone} onPress={() => setZonePick(z.name)} />
-            ))}
-          </View>
+          {zonesLoading ? (
+            <Loading inline label="Loading delivery areas…" />
+          ) : (
+            <View style={st.chips}>
+              {zones.map((z) => (
+                <Chip key={z.id} label={`${z.name} · ${feeLabel(z.fee)}`} active={z.name === zone} onPress={() => setZonePick(z.name)} />
+              ))}
+            </View>
+          )}
 
           <Text style={st.section}>When</Text>
           <Option
@@ -137,7 +143,7 @@ export default function Checkout() {
             onPress={() => setWhen('scheduled')}
             title="Choose a date & time"
             text="Pick the day and a two-hour slot. Same fee in every area."
-            fee={feeLabel(settings.scheduled_delivery_fee)}
+            fee={settingsLoaded ? feeLabel(settings.scheduled_delivery_fee) : '…'}
           />
           {when === 'scheduled' ? (
             <View style={{ gap: 10 }}>
@@ -172,7 +178,7 @@ export default function Checkout() {
           <Card style={st.feeCard}>
             <View style={st.feeRow}>
               <Text style={st.feeLabel}>Delivery fee</Text>
-              <Text style={st.feeValue}>{fee === undefined ? '–' : feeLabel(fee)}</Text>
+              <Text style={st.feeValue}>{!ready ? '…' : fee === undefined ? '–' : feeLabel(fee)}</Text>
             </View>
             <Text style={st.muted}>
               Pay on delivery. Bharath weighs your order at harvest and tells you the final amount
@@ -181,7 +187,14 @@ export default function Checkout() {
           </Card>
           {error ? <Notice text={error} /> : null}
 
-          <Button title="Place order" variant="sun" icon="checkmark-circle" onPress={placeOrder} loading={busy} disabled={cart.count === 0} />
+          <Button
+            title={busy ? 'Placing order…' : 'Place order'}
+            variant="sun"
+            icon="checkmark-circle"
+            onPress={placeOrder}
+            loading={busy}
+            disabled={cart.count === 0 || !ready}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>

@@ -106,7 +106,12 @@ npx eas-cli build -p android --profile preview          # optional: an .apk to i
 npm run app:typecheck
 npx expo-doctor          # from apps/mobile
 npx expo lint            # from apps/mobile; 5 known errors in older code (see CLAUDE.md → Next up)
+npm run app:e2e         # whole customer journey in headless Edge, against the LIVE database (Node 22+)
 ```
+
+`npm run app:e2e` builds the web app into `dist/` and runs `e2e/customer.mjs`. It signs up a throwaway number (9000000301), places two orders, then deletes the account; screenshots go to a temp folder it prints. Details and the order-number caveat: CLAUDE.md → "Testing the app".
+
+**Slow server:** the database is in Sydney, so every request takes about 0.5–2 s from India. Every wait shows a loading label (`Loading` in `components/ui.tsx`, or a `Button` with `loading` and a "…ing" title). Keep it that way in new screens, and send independent requests together (`Promise.all`) rather than one after another.
 
 ## Code map
 
@@ -127,6 +132,7 @@ src/
 │                             # formatting, useProducts (+ categories, zones), useSettings, whatsapp
 ├── providers/                # auth (session + profile + admin flags), cart (persisted), shop (Shop tab data)
 └── theme.ts                  # brand colours + fonts (same palette as the landing site)
+e2e/                          # end-to-end test: cdp.mjs (tiny browser driver), customer.mjs (the journey)
 ```
 
 ---

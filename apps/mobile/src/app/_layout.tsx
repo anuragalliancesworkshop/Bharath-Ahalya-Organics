@@ -8,7 +8,9 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
+import { Loading } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/providers/auth';
 import { CartProvider } from '@/providers/cart';
 import { colors } from '@/theme';
@@ -32,7 +34,8 @@ function RootNavigator() {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
 
-  if (!ready) return null;
+  // The phone app shows its splash screen meanwhile; the website would just be blank.
+  if (!ready) return Platform.OS === 'web' ? <Loading style={{ flex: 1, backgroundColor: colors.cream100 }} /> : null;
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream100 } }}>

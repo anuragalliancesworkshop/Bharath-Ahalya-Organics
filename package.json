@@ -17,7 +17,8 @@
     "preview": "npm run preview -w @ahalya/landing",
     "app": "npm run start -w @ahalya/mobile",
     "app:web": "npm run web -w @ahalya/mobile",
-    "app:typecheck": "npm run typecheck -w @ahalya/mobile"
+    "app:typecheck": "npm run typecheck -w @ahalya/mobile",
+    "app:e2e": "npm run e2e -w @ahalya/mobile"
   },
   "engines": {
     "node": ">=20"

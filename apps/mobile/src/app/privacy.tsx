@@ -8,6 +8,7 @@ import { Link } from 'expo-router';
 import { Linking, Text } from 'react-native';
 
 import { B, Bullet, DocPage, P, Section } from '@/components/doc-page';
+import { Loading } from '@/components/ui';
 import { useSettings } from '@/lib/useSettings';
 import { colors, fonts } from '@/theme';
 
@@ -15,7 +16,7 @@ const link = { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorati
 
 export default function Privacy() {
   // Contact details come from the database (Farm → Settings), not the code.
-  const { settings } = useSettings();
+  const { settings, loaded } = useSettings();
   const { contact_email: email, contact_phone: phone, location } = settings;
 
   return (
@@ -93,7 +94,9 @@ export default function Privacy() {
       </Section>
 
       <Section title="Contact">
-        {email ? (
+        {!loaded ? (
+          <Loading inline label="Loading contact details…" />
+        ) : email ? (
           <P>
             Questions about your data? Email{' '}
             <Text style={link} onPress={() => Linking.openURL(`mailto:${email}`)}>

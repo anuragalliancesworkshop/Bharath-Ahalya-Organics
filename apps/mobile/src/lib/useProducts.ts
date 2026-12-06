@@ -57,7 +57,13 @@ function useTable<T>(source: Source<T>) {
     setRefreshing(false);
   }, [reload]);
 
-  return { rows, loading, refreshing, error, refresh, reload };
+  /** Put a saved row straight into the list, without fetching the whole table again. */
+  const replace = useCallback(
+    (row: T & { id: unknown }) => setRows((rs) => rs.map((r) => ((r as T & { id: unknown }).id === row.id ? source.map(row) : r))),
+    [source],
+  );
+
+  return { rows, loading, refreshing, error, refresh, reload, replace };
 }
 
 export function useProducts() {

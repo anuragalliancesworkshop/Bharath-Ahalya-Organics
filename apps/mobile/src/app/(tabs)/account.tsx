@@ -6,7 +6,7 @@ import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, Field, Header, Notice, Screen } from '@/components/ui';
+import { Button, Card, Field, Header, Loading, Notice, Screen } from '@/components/ui';
 import { displayPhone, friendlyError } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
@@ -24,6 +24,7 @@ export default function Account() {
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     setName(profile?.full_name ?? '');
@@ -42,9 +43,15 @@ export default function Account() {
     setSaving(false);
     if (error) setMsg({ tone: 'error', text: friendlyError(error.message) });
     else {
-      await refreshProfile();
       setMsg({ tone: 'success', text: 'Saved. We’ll use these details for your next delivery.' });
+      refreshProfile(); // in the background; the form already shows what was saved
     }
+  }
+
+  async function doSignOut() {
+    setSigningOut(true);
+    cart.clear();
+    await signOut(); // the app then switches to the sign-in screen
   }
 
   async function deleteAccount() {
@@ -69,28 +76,30 @@ export default function Account() {
           <Header subtitle={profile?.phone ? displayPhone(profile.phone) : ''} title="Account" />
 
           <View style={st.body}>
-            <Card style={{ gap: 14 }}>
-              <Text style={st.section}>Delivery details</Text>
-              <Field label="Name" value={name} onChangeText={setName} autoComplete="name" />
-              <View style={{ gap: 6 }}>
-                <Text style={st.label}>Mobile number</Text>
-                <Text style={st.phone}>{profile?.phone ? displayPhone(profile.phone) : '–'}</Text>
-                <Text style={st.muted}>You sign in with this number, so it can’t be changed here.</Text>
-              </View>
-              <Field label="Address" value={address} onChangeText={setAddress} multiline placeholder="House no., street, landmark" />
-              <Field label="Area / locality" value={area} onChangeText={setArea} placeholder="e.g. Jayanagar" />
-              {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
-              <Button title="Save details" onPress={save} loading={saving} />
-            </Card>
+            {!profile ? (
+              <Loading label="Loading your details…" />
+            ) : (
+              <Card style={{ gap: 14 }}>
+                <Text style={st.section}>Delivery details</Text>
+                <Field label="Name" value={name} onChangeText={setName} autoComplete="name" />
+                <View style={{ gap: 6 }}>
+                  <Text style={st.label}>Mobile number</Text>
+                  <Text style={st.phone}>{profile.phone ? displayPhone(profile.phone) : '–'}</Text>
+                  <Text style={st.muted}>You sign in with this number, so it can’t be changed here.</Text>
+                </View>
+                <Field label="Address" value={address} onChangeText={setAddress} multiline placeholder="House no., street, landmark" />
+                <Field label="Area / locality" value={area} onChangeText={setArea} placeholder="e.g. Jayanagar" />
+                {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
+                <Button title={saving ? 'Saving…' : 'Save details'} onPress={save} loading={saving} />
+              </Card>
+            )}
 
             <Button
-              title="Sign out"
+              title={signingOut ? 'Signing out…' : 'Sign out'}
               variant="ghost"
               icon="log-out-outline"
-              onPress={() => {
-                cart.clear();
-                signOut();
-              }}
+              onPress={doSignOut}
+              loading={signingOut}
             />
 
             <Card style={{ gap: 10 }}>
