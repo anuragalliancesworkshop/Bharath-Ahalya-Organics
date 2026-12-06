@@ -6,6 +6,13 @@
 export const UNITS = ['kg', 'g', 'bunch', 'dozen', 'piece', 'litre', 'pack'] as const;
 export type Unit = (typeof UNITS)[number];
 
+/**
+ * How much one "+" adds, the same for every product sold the same way (owner's rule, 2026-12-06):
+ * 250 g at a time by weight (250 g, 500 g, 750 g, 1 kg, 1.25 kg…), whole bunches, dozens, pieces
+ * and packs (never half a bunch). The database checks orders against the same steps.
+ */
+export const UNIT_STEP: Record<Unit, number> = { kg: 0.25, g: 250, bunch: 1, dozen: 1, piece: 1, litre: 0.5, pack: 1 };
+
 export interface Product {
   id: number;
   name: string;
@@ -13,7 +20,6 @@ export interface Product {
   category: string;
   unit: Unit;
   price: number;
-  step: number;
   available: boolean;
   emoji: string | null;
   photo_url: string | null;
@@ -24,7 +30,7 @@ export interface Product {
   sort_order: number;
 }
 
-export const PRODUCT_FIELDS = 'id, name, category, unit, price, step, available, emoji, photo_url, note, description, sort_order';
+export const PRODUCT_FIELDS = 'id, name, category, unit, price, available, emoji, photo_url, note, description, sort_order';
 
 /** The shop's "All" tile (and its route name), so no category may be called this. */
 export const ALL_CATEGORY = 'All';
@@ -89,7 +95,7 @@ export interface AppSettings {
   instagram: string | null;
   /** where the produce is grown, shown in each product's ⓘ info */
   harvest_place: string | null;
-  /** ₹ when the customer picks their own delivery date and time (any area) */
+  /** ₹ when the customer picks their own delivery date and time, in areas that charge for delivery (free areas stay free) */
   scheduled_delivery_fee: number;
 }
 

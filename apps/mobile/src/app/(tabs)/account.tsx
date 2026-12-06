@@ -73,25 +73,29 @@ export default function Account() {
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled">
-          <Header subtitle={profile?.phone ? displayPhone(profile.phone) : ''} title="Account" />
+          <Header title="Account" />
 
           <View style={st.body}>
             {!profile ? (
               <Loading label="Loading your details…" />
             ) : (
-              <Card style={{ gap: 14 }}>
-                <Text style={st.section}>Delivery details</Text>
-                <Field label="Name" value={name} onChangeText={setName} autoComplete="name" />
-                <View style={{ gap: 6 }}>
-                  <Text style={st.label}>Mobile number</Text>
+              <>
+                {/* The mobile number is the account's ID (owner's request): shown here, not above the title. */}
+                <Card style={{ gap: 6 }}>
+                  <Text style={st.label}>Your ID</Text>
                   <Text style={st.phone}>{profile.phone ? displayPhone(profile.phone) : '–'}</Text>
-                  <Text style={st.muted}>You sign in with this number, so it can’t be changed here.</Text>
-                </View>
-                <Field label="Address" value={address} onChangeText={setAddress} multiline placeholder="House no., street, landmark" />
-                <Field label="Area / locality" value={area} onChangeText={setArea} placeholder="e.g. Jayanagar" />
-                {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
-                <Button title={saving ? 'Saving…' : 'Save details'} onPress={save} loading={saving} />
-              </Card>
+                  <Text style={st.muted}>Your mobile number is your ID. You sign in with it, so it can’t be changed here.</Text>
+                </Card>
+
+                <Card style={{ gap: 14 }}>
+                  <Text style={st.section}>Delivery details</Text>
+                  <Field label="Name" value={name} onChangeText={setName} autoComplete="name" />
+                  <Field label="Address" value={address} onChangeText={setAddress} multiline placeholder="House no., street, landmark" />
+                  <Field label="Area / locality" value={area} onChangeText={setArea} placeholder="e.g. Jayanagar" />
+                  {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
+                  <Button title={saving ? 'Saving…' : 'Save details'} onPress={save} loading={saving} />
+                </Card>
+              </>
             )}
 
             <Button
@@ -135,7 +139,7 @@ const st = StyleSheet.create({
   body: { paddingHorizontal: 20, gap: 16 },
   section: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.forest900 },
   label: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
-  phone: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  phone: { fontFamily: fonts.displayBold, fontSize: 22, color: colors.forest900, letterSpacing: 0.5 },
   muted: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },
   link: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest700, textDecorationLine: 'underline' },
 });

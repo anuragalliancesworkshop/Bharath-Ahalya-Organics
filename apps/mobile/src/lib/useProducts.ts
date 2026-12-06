@@ -8,7 +8,7 @@ import { supabase } from './supabase';
 import { PRODUCT_FIELDS, type Category, type DeliveryZone, type Product } from './types';
 
 /** Numeric columns can arrive as strings; make them numbers. */
-export const toProduct = (p: Product): Product => ({ ...p, price: Number(p.price), step: Number(p.step) });
+export const toProduct = (p: Product): Product => ({ ...p, price: Number(p.price) });
 
 interface Source<T> {
   fetch: () => PromiseLike<{ data: unknown; error: { message: string } | null }>;

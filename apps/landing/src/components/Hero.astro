@@ -3,6 +3,12 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 import { farm } from "@ahalya/brand/farm";
 import { whatsappLink } from "../lib/contact";
+import { categories } from "../lib/products";
+
+// "Vegetables, fruits, greens and dry goods": the app's own categories, so the sentence never
+// promises something the farm doesn't sell.
+const kinds = categories.map((c, i) => (i === 0 ? c : c.toLowerCase()));
+const whatWeGrow = kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} and ${kinds.at(-1)}` : (kinds[0] ?? "Food");
 
 // Crop rows fan out from a vanishing point, like the furrows in the logo.
 const ROWS = 17;
@@ -49,8 +55,8 @@ const farTrees = [
       </span>
     </h1>
     <p class="hero__lede" data-reveal style="--delay:.2s">
-      Vegetables, greens, fruits and grains grown without chemicals on Bharath's farm, harvested and
-      sent straight to your family. No middlemen. No mystery.
+      {whatWeGrow} grown without chemicals on Bharath's farm, harvested and sent straight to your
+      family. No middlemen. No mystery.
     </p>
     <div class="hero__ctas" data-reveal style="--delay:.3s">
       <a class="btn btn--sun" href={whatsappLink()} target="_blank" rel="noopener">

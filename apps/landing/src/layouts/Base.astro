@@ -22,6 +22,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site).toString();
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Always light, even on a phone set to dark mode (owner's request): browsers must not darken it. -->
+    <meta name="color-scheme" content="only light" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="author" content="Anurag Gurumurthy — https://anuraggurumurthy.in" />

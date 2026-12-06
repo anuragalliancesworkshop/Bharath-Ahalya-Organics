@@ -122,28 +122,54 @@ try {
     await page.waitFor(async () => !(await page.has('Grown and harvested at')), 5000, 'the ⓘ sheet to close');
   });
 
-  await step('Add two products: the cart bar counts them', async () => {
+  await step('Add two products (250 g steps): the cart bar counts them', async () => {
     await page.click({ label: 'Add to cart' });
+    await page.waitText('250 g');
     await page.click({ label: 'More' });
+    await page.waitText('500 g');
     await page.click({ label: 'Add to cart' });
     await page.waitText('2 items in your cart');
     await page.shot('07-cartbar');
   });
 
-  await step('Cart → Checkout: "Loading delivery areas…", then pick Bangalore (₹200)', async () => {
+  // The delivery area tiles, measured in the page: the radios whose first line is an area name.
+  const areaTiles = () =>
+    page.eval(`(() => [...document.querySelectorAll('[role="radio"]')]
+      .filter((e) => /^(Channapatna|Ramanagara|Bangalore)\\n/.test(e.innerText))
+      .map((e) => { const r = e.getBoundingClientRect(); return { text: e.innerText.replace(/\\n/g, ' · '), w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) }; }))()`);
+
+  await step('Cart → Checkout: "Loading delivery areas…", area tiles all one size, nothing preselected', async () => {
     await page.click({ text: 'View cart' });
     await page.waitText('Bharath weighs your order');
     await sleep(300);
     await page.shot('08-cart');
     const w = await page.clickAndWatch({ text: 'Checkout' }, 'Loading delivery areas…', '09-areas-loading');
-    await page.waitText('Bangalore · ₹200');
-    await page.click({ text: 'Bangalore · ₹200' });
+    await page.waitText('Bangalore');
+    await sleep(300);
+    const tiles = await areaTiles();
+    expect(tiles.length === 3, `expected 3 area tiles, found ${JSON.stringify(tiles)}`);
+    expect(new Set(tiles.map((t) => t.w)).size === 1 && new Set(tiles.map((t) => t.h)).size === 1, `area tiles differ in size: ${JSON.stringify(tiles)}`);
+    expect(new Set(tiles.map((t) => t.top)).size === 1, `area tiles are not in one row: ${JSON.stringify(tiles)}`);
+    const checked = await page.eval(`document.querySelectorAll('[role="radio"][aria-checked="true"]').length`);
+    expect(checked === 0, `${checked} choices were preselected`);
+    expect((await page.text()).includes('Delivery fee\n₹0'), 'the fee does not read ₹0 before an area is picked');
+    await page.shot('09b-checkout');
+    return `${tiles.map((t) => t.text).join(', ')}: each ${tiles[0].w}×${tiles[0].h}px; ` + spin('Checkout: delivery areas', w);
+  });
+
+  await step('Place order needs an area and a "When"', async () => {
+    await page.type('House no., street, landmark', '12 Test Street (automated test)');
+    await page.click({ text: 'Place order' });
+    await page.waitText('Please choose your delivery area.');
+    await page.click({ text: 'Bangalore' });
     await page.waitFor(async () => (await page.text()).includes('Delivery fee\n₹200'), 5000, 'the fee to show ₹200');
-    return spin('Checkout: delivery areas', w);
+    await page.click({ text: 'Place order' });
+    await page.waitText('Please choose when you’d like it');
+    await page.shot('09c-needs-when');
+    await page.click({ text: 'Usual delivery' });
   });
 
   await step('Place order: "Placing order…", then My orders', async () => {
-    await page.type('House no., street, landmark', '12 Test Street (automated test)');
     const w = await page.clickAndWatch({ text: 'Place order' }, 'Placing order…', '10-placing');
     await page.waitText('sent to Bharath!', 20000);
     await page.waitText('Bangalore · Usual delivery', 20000);
@@ -153,7 +179,7 @@ try {
   });
 
   // A second order brings My orders back on screen: this caught a crash (blank page) once.
-  await step('Second order with a chosen day and time: ₹300 even in a free area', async () => {
+  await step('Second order with a chosen day and time: ₹300 in Bangalore, ₹0 in a free area', async () => {
     await page.click({ text: 'Shop' });
     await page.click({ label: 'All,', prefix: true });
     // Wait for the All produce page to settle: the shop home has Add buttons too, and a click during
@@ -164,12 +190,14 @@ try {
     await page.waitText('1 item in your cart');
     await page.click({ text: 'View cart' });
     await page.click({ text: 'Checkout' });
-    await page.waitText('Channapatna · Free');
-    await page.click({ text: 'Channapatna · Free' });
+    await page.waitText('Channapatna');
+    await page.click({ text: 'Bangalore' });
     await page.click({ text: 'Choose a date & time' });
+    await page.waitFor(async () => (await page.text()).includes('Delivery fee\n₹300'), 5000, 'Bangalore + date & time to show ₹300');
+    await page.click({ text: 'Channapatna' });
     await page.click({ text: 'Tomorrow' });
     await page.click({ text: '9 – 11 am' });
-    await page.waitFor(async () => (await page.text()).includes('Delivery fee\n₹300'), 5000, 'the fee to show ₹300');
+    await page.waitFor(async () => (await page.text()).includes('Delivery fee\n₹0'), 5000, 'Channapatna + date & time to show ₹0');
     await page.shot('12-scheduled');
     await page.click({ text: 'Place order' });
     await page.waitText(', 9 – 11 am', 20000);
@@ -177,9 +205,14 @@ try {
     await page.shot('13-two-orders');
   });
 
-  await step('Account: Save details shows "Saving…"', async () => {
+  await step('Account: the number is shown as the ID (not above the title); Save details shows "Saving…"', async () => {
     await page.click({ text: 'Account' });
     await page.waitText('Delivery details');
+    const lines = (await page.text()).split('\n').map((s) => s.trim()).filter(Boolean);
+    const title = lines.indexOf('Account');
+    expect(title >= 0 && !/\d{5} \d{5}/.test(lines[title - 1] ?? ''), `a number sits above the title: "${lines[title - 1]}"`);
+    expect(lines[lines.indexOf('Your ID') + 1] === `+91 ${PHONE.slice(0, 5)} ${PHONE.slice(5)}`, 'the ID does not show the mobile number');
+    await page.shot('13b-account');
     await page.type('e.g. Jayanagar', 'Kengeri');
     const w = await page.clickAndWatch({ text: 'Save details' }, 'Saving…', '14-saving');
     await page.waitText('Saved.');

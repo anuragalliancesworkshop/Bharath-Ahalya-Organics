@@ -1,8 +1,9 @@
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
-// Quantities only (no produce prices here). The customer picks a delivery area (each has its own
-// fee, set by the farm) and either the usual delivery or their own date and time (one flat fee).
+// Quantities only (no produce prices here). The customer must pick a delivery area (each has its
+// own fee, set by the farm) and when: the usual delivery or their own date and time (which costs
+// more only in areas that charge for delivery; see lib/delivery.ts). Nothing is preselected.
 // The database rebuilds the order and the fee itself; nothing money-related is trusted from here.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -11,11 +12,11 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackBar, Button, Card, Chip, Field, Loading, Notice, Screen } from '@/components/ui';
-import { deliveryDays, feeLabel, slotsFor } from '@/lib/delivery';
-import { friendlyError, qtyLabel } from '@/lib/format';
+import { deliveryDays, deliveryFee, feeLabel, slotsFor } from '@/lib/delivery';
+import { friendlyError, money, qtyLabel } from '@/lib/format';
 import { tenDigitPhone } from '@/lib/phoneAuth';
 import { supabase } from '@/lib/supabase';
-import { PRODUCT_FIELDS, type Product } from '@/lib/types';
+import { PRODUCT_FIELDS, type DeliveryZone, type Product } from '@/lib/types';
 import { toProduct, useZones } from '@/lib/useProducts';
 import { useSettings } from '@/lib/useSettings';
 import { useAuth } from '@/providers/auth';
@@ -36,28 +37,32 @@ export default function Checkout() {
   const [address, setAddress] = useState(profile?.address ?? '');
   const [area, setArea] = useState(profile?.area ?? '');
   const [note, setNote] = useState('');
-  const [zonePick, setZonePick] = useState<string | null>(null);
-  const [when, setWhen] = useState<When>('usual');
+  // Both must be picked by the customer every time (owner's request): no defaults.
+  const [zone, setZone] = useState<string | null>(null);
+  const [when, setWhen] = useState<When | null>(null);
   const [days] = useState(() => deliveryDays(7));
   const [day, setDay] = useState(days[0]?.iso ?? '');
   const [slot, setSlot] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Until they choose, preselect the area that matches their saved locality (e.g. "Channapatna").
-  const zone = zonePick ?? zones.find((z) => z.name.toLowerCase() === (profile?.area ?? '').trim().toLowerCase())?.name ?? null;
   const zoneFee = zones.find((z) => z.name === zone)?.fee;
-  const fee = when === 'scheduled' ? settings.scheduled_delivery_fee : zoneFee;
+  const chosenTimeFee = (areaFee: number) => deliveryFee(areaFee, true, settings.scheduled_delivery_fee);
+  // ₹0 until an area is picked; it updates as soon as one is.
+  const fee = zoneFee === undefined ? 0 : deliveryFee(zoneFee, when === 'scheduled', settings.scheduled_delivery_fee);
   const daySlots = slotsFor(day);
+  // Area tiles all the same size: up to three to a row (two rows of two for four areas).
+  const perRow = zones.length === 4 ? 2 : Math.min(3, Math.max(1, zones.length));
 
   async function placeOrder() {
     setError(null);
     const digits = tenDigitPhone(phone);
+    if (!zone) return setError('Please choose your delivery area.');
+    if (!when) return setError('Please choose when you’d like it: the usual delivery, or a date & time.');
+    if (when === 'scheduled' && (!day || !slot)) return setError('Please choose a delivery day and time.');
     if (!name.trim()) return setError('Please enter the name for delivery.');
     if (!digits) return setError('Please enter a 10-digit mobile number.');
     if (address.trim().length < 6) return setError('Please enter your full delivery address.');
-    if (!zone) return setError('Please choose your delivery area.');
-    if (when === 'scheduled' && (!day || !slot)) return setError('Please choose a delivery day and time.');
     if (!session) return setError('Please sign in again.');
 
     setBusy(true);
@@ -123,9 +128,17 @@ export default function Checkout() {
           {zonesLoading ? (
             <Loading inline label="Loading delivery areas…" />
           ) : (
-            <View style={st.chips}>
-              {zones.map((z) => (
-                <Chip key={z.id} label={`${z.name} · ${feeLabel(z.fee)}`} active={z.name === zone} onPress={() => setZonePick(z.name)} />
+            <View style={st.zoneGrid} accessibilityRole="radiogroup">
+              {rowsOf(zones, perRow).map((row, i) => (
+                <View key={i} style={st.zoneRow}>
+                  {row.map((z, j) =>
+                    z ? (
+                      <ZoneTile key={z.id} zone={z} active={z.name === zone} onPress={() => setZone(z.name)} />
+                    ) : (
+                      <View key={`blank${j}`} style={st.zoneBlank} />
+                    ),
+                  )}
+                </View>
               ))}
             </View>
           )}
@@ -136,14 +149,14 @@ export default function Checkout() {
             onPress={() => setWhen('usual')}
             title="Usual delivery"
             text="Bharath delivers on his regular round and lets you know when."
-            fee={zoneFee === undefined ? 'Choose area' : feeLabel(zoneFee)}
+            fee={zoneFee === undefined ? '' : feeLabel(zoneFee)}
           />
           <Option
             active={when === 'scheduled'}
             onPress={() => setWhen('scheduled')}
             title="Choose a date & time"
-            text="Pick the day and a two-hour slot. Same fee in every area."
-            fee={settingsLoaded ? feeLabel(settings.scheduled_delivery_fee) : '…'}
+            text="Pick the day and a two-hour slot."
+            fee={zoneFee === undefined ? '' : settingsLoaded ? feeLabel(chosenTimeFee(zoneFee)) : '…'}
           />
           {when === 'scheduled' ? (
             <View style={{ gap: 10 }}>
@@ -178,7 +191,7 @@ export default function Checkout() {
           <Card style={st.feeCard}>
             <View style={st.feeRow}>
               <Text style={st.feeLabel}>Delivery fee</Text>
-              <Text style={st.feeValue}>{!ready ? '…' : fee === undefined ? '–' : feeLabel(fee)}</Text>
+              <Text style={st.feeValue}>{ready ? money(fee) : '…'}</Text>
             </View>
             <Text style={st.muted}>
               Pay on delivery. Bharath weighs your order at harvest and tells you the final amount
@@ -201,13 +214,40 @@ export default function Checkout() {
   );
 }
 
+/** Rows of `size`, the last one padded with blanks so every tile keeps the same width. */
+function rowsOf<T>(items: T[], size: number): (T | null)[][] {
+  const rows: (T | null)[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    const row: (T | null)[] = items.slice(i, i + size);
+    while (row.length < size) row.push(null);
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** A delivery area: name over fee, every tile the same size. */
+function ZoneTile({ zone, active, onPress }: { zone: DeliveryZone; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: active }}
+      onPress={onPress}
+      style={[st.zone, active && st.picked]}>
+      <Text style={st.zoneName} numberOfLines={2}>
+        {zone.name}
+      </Text>
+      <Text style={st.zoneFee}>{feeLabel(zone.fee)}</Text>
+    </Pressable>
+  );
+}
+
 function Option({ active, onPress, title, text, fee }: { active: boolean; onPress: () => void; title: string; text: string; fee: string }) {
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: active }}
       onPress={onPress}
-      style={[st.option, active && { borderColor: colors.forest700, backgroundColor: colors.sage100 }]}>
+      style={[st.option, active && st.picked]}>
       <Ionicons name={active ? 'radio-button-on' : 'radio-button-off'} size={22} color={colors.forest700} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={st.optionTitle}>{title}</Text>
@@ -225,7 +265,26 @@ const st = StyleSheet.create({
   itemName: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink },
   itemQty: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest800 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.cream300, backgroundColor: colors.cream50 },
+  zoneGrid: { gap: 8 },
+  zoneRow: { flexDirection: 'row', gap: 8 },
+  zone: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.cream300,
+    backgroundColor: colors.cream50,
+  },
+  zoneBlank: { flex: 1, minWidth: 0 },
+  zoneName: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.forest900, textAlign: 'center' },
+  zoneFee: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest700 },
+  picked: { borderColor: colors.forest700, backgroundColor: colors.sage100 },
+  option:{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.cream300, backgroundColor: colors.cream50 },
   optionTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest900 },
   optionFee: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest800 },
   muted: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },

@@ -2,7 +2,9 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 // Delivery choices at checkout: the usual delivery to an area (fee per area), or a date and
-// time slot the customer picks (one flat fee in any area, set in Farm → Settings).
+// time slot the customer picks. A chosen date & time costs its own fee (Farm → Settings), but
+// only in areas that charge for delivery: free areas stay free (owner's rule, 2026-12-06).
+// The database applies the same rule when the order is saved (orders_before_insert).
 
 import { money } from './format';
 import type { Order } from './types';
@@ -54,6 +56,14 @@ export function deliveryDays(count = 7, now = new Date()) {
 /** "Free" or "₹200". */
 export function feeLabel(fee: number): string {
   return Number(fee) > 0 ? money(Number(fee)) : 'Free';
+}
+
+/**
+ * The fee for an area: its own fee for the usual delivery; with a chosen date & time, the
+ * date-and-time fee instead, unless the area is free (then it stays free).
+ */
+export function deliveryFee(areaFee: number, chosenTime: boolean, chosenTimeFee: number): number {
+  return chosenTime && Number(areaFee) > 0 ? Number(chosenTimeFee) : Number(areaFee);
 }
 
 /** One line about how an order is delivered, e.g. "Bangalore · Tue 8 Dec, 9 – 11 am". */

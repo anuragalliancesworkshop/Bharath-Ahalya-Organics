@@ -50,7 +50,7 @@ create table if not exists public.products (
   unit        text          not null default 'kg'
               check (unit in ('kg', 'g', 'bunch', 'dozen', 'piece', 'litre', 'pack')),
   price       numeric(10,2) not null check (price >= 0),          -- ₹ per unit
-  step        numeric(10,2) not null default 1 check (step > 0),  -- how much one "+" tap adds
+  step        numeric(10,2) not null default 1 check (step > 0),  -- one "+" tap: always unit_step(unit), see below
   available   boolean       not null default true,                -- false = "Out of stock"
   emoji       text,                                               -- shown when there is no photo
   photo_url   text,                                               -- from the product-photos bucket
@@ -154,7 +154,8 @@ alter table public.app_settings add column if not exists location      text;  --
 alter table public.app_settings add column if not exists instagram     text;  -- handle without @
 -- Where the produce is grown, shown in each product's ⓘ info, e.g. "Sogalapalya, Channapatna".
 alter table public.app_settings add column if not exists harvest_place text;
--- Delivery fee when the customer picks their own date and time (any area).
+-- Delivery fee when the customer picks their own date and time, in place of the area's fee.
+-- Only in areas that charge for delivery: free areas stay free (see orders_before_insert).
 alter table public.app_settings add column if not exists scheduled_delivery_fee numeric(10,2) not null default 300;
 
 insert into public.app_settings (id) values (1) on conflict (id) do nothing;
@@ -170,6 +171,16 @@ returns boolean
 language sql stable security definer set search_path = public
 as $$
   select coalesce((select is_admin and password_set from public.profiles where id = auth.uid()), false);
+$$;
+
+-- How much one "+" adds, by unit, the same for every product (owner's rule, 2026-12-06):
+-- 250 g at a time by weight; whole bunches, dozens, pieces and packs. The app has the same
+-- table (UNIT_STEP in apps/mobile/src/lib/types.ts); orders must come in these steps.
+create or replace function public.unit_step(p_unit text)
+returns numeric
+language sql immutable
+as $$
+  select (case p_unit when 'kg' then 0.25 when 'g' then 250 when 'litre' then 0.5 else 1 end)::numeric;
 $$;
 
 -- Keep updated_at fresh
@@ -347,8 +358,8 @@ revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
 
 -- Every new order is checked and completed here, never trusted from the app:
--- items rebuilt from the products table (name, unit, price), quantities checked,
--- delivery fee taken from the farm's own areas and settings.
+-- items rebuilt from the products table (name, unit, price), quantities checked (whole
+-- steps of unit_step), delivery fee taken from the farm's own areas and settings.
 create or replace function public.orders_before_insert()
 returns trigger
 language plpgsql security definer set search_path = public
@@ -370,7 +381,8 @@ begin
       raise exception 'Sorry, % is no longer available. Please check your cart.', coalesce(prod.name, item ->> 'name', 'an item');
     end if;
     qty := (item ->> 'qty')::numeric;
-    if qty is null or qty <= 0 then
+    -- At least one step, in whole steps: 250 g, 500 g…; 1, 2 bunches… (never half a bunch).
+    if qty is null or qty <= 0 or qty % public.unit_step(prod.unit) <> 0 then
       raise exception 'Please check the quantity of %.', prod.name;
     end if;
     clean := clean || jsonb_build_object(
@@ -392,7 +404,11 @@ begin
     if new.delivery_date < (now() at time zone 'Asia/Kolkata')::date then
       raise exception 'Please choose a delivery date from today onwards.';
     end if;
-    new.delivery_fee := coalesce((select scheduled_delivery_fee from public.app_settings where id = 1), 0);
+    -- A chosen date & time costs the date-and-time fee instead of the area's, but only where
+    -- delivery is charged: free areas stay free (owner's rule, 2026-12-06).
+    new.delivery_fee := case when zone_fee > 0
+                             then coalesce((select scheduled_delivery_fee from public.app_settings where id = 1), zone_fee)
+                             else 0 end;
   else
     new.delivery_slot := null;
     new.delivery_fee := zone_fee;
@@ -529,18 +545,22 @@ end $$;
 -- ─────────────────────────────────────────────────────────────
 insert into public.products (name, category, unit, price, step, available, emoji, note, sort_order)
 select * from (values
-  ('Wood Apple',     'Fruits',     'kg',    42::numeric,  0.5::numeric, true, '🌰', 'Bael / belada hannu',          10),
-  ('Banana',         'Fruits',     'kg',    27,           0.5,          true, '🍌', 'Naturally ripened',            20),
-  ('Papaya',         'Fruits',     'kg',    34,           0.5,          true, '🍈', 'Farm-ripened',                 30),
-  ('Coconut',        'Fruits',     'kg',    57,           0.5,          true, '🥥', 'Fresh coconut',                40),
-  ('Naati Onions',   'Vegetables', 'kg',    120,          0.5,          true, '🧅', 'Country onions',               50),
-  ('Banana Stem',    'Vegetables', 'kg',    50,           0.5,          true, '🎋', 'Tender inner stem',            60),
-  ('Banana Flower',  'Vegetables', 'kg',    18,           0.5,          true, '🌺', 'Fresh banana blossom',         70),
-  ('Mushroom',       'Vegetables', 'kg',    200,          0.25,         true, '🍄', 'Fresh mushrooms',              80),
-  ('Curry Leaves',   'Greens',     'bunch', 16,           1,            true, '🌿', 'Sold per bunch (kattu)',       90),
-  ('Kopra',          'Dry Goods',  'kg',    350,          0.25,         true, '🥥', 'Dried coconut',               100)
+  ('Wood Apple',     'Fruits',     'kg',    42::numeric,  0.25::numeric, true, '🌰', 'Bael / belada hannu',          10),
+  ('Banana',         'Fruits',     'kg',    27,           0.25,          true, '🍌', 'Naturally ripened',            20),
+  ('Papaya',         'Fruits',     'kg',    34,           0.25,          true, '🍈', 'Farm-ripened',                 30),
+  ('Coconut',        'Fruits',     'kg',    57,           0.25,          true, '🥥', 'Fresh coconut',                40),
+  ('Naati Onions',   'Vegetables', 'kg',    120,          0.25,          true, '🧅', 'Country onions',               50),
+  ('Banana Stem',    'Vegetables', 'kg',    50,           0.25,          true, '🎋', 'Tender inner stem',            60),
+  ('Banana Flower',  'Vegetables', 'kg',    18,           0.25,          true, '🌺', 'Fresh banana blossom',         70),
+  ('Mushroom',       'Vegetables', 'kg',    200,          0.25,          true, '🍄', 'Fresh mushrooms',              80),
+  ('Curry Leaves',   'Greens',     'bunch', 16,           1,             true, '🌿', 'Sold per bunch (kattu)',       90),
+  ('Kopra',          'Dry Goods',  'kg',    350,          0.25,          true, '🥥', 'Dried coconut',               100)
 ) as v(name, category, unit, price, step, available, emoji, note, sort_order)
 where not exists (select 1 from public.products);
+
+-- Every product's step is its unit's (the app no longer lets admins set it). Brings older rows
+-- (0.5 kg) into line; changes nothing on a re-run.
+update public.products set step = public.unit_step(unit) where step is distinct from public.unit_step(unit);
 
 -- ─────────────────────────────────────────────────────────────
 -- The first admin (after they've signed up in the app with their mobile number;

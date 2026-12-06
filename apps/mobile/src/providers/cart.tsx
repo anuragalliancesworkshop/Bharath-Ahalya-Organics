@@ -4,7 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { storage } from '@/lib/storage';
-import type { Product } from '@/lib/types';
+import { UNIT_STEP, type Product } from '@/lib/types';
 
 export interface CartLine {
   product: Product;
@@ -31,6 +31,15 @@ const CartContext = createContext<CartState | null>(null);
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
+/** One "+" for this product: 250 g, one bunch… (see UNIT_STEP). */
+const stepOf = (product: Product) => UNIT_STEP[product.unit] ?? 1;
+
+/** A quantity moved onto the product's steps, at least one step (e.g. a saved 0.5 bunch becomes 1). */
+const onSteps = (qty: number, product: Product) => {
+  const step = stepOf(product);
+  return round(Math.max(step, Math.round(qty / step) * step));
+};
+
 function load(): Record<number, CartLine> {
   try {
     const raw = storage?.getItem(KEY);
@@ -56,7 +65,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const add = useCallback((product: Product) => {
     setDropped([]); // the "removed from your cart" notice has been seen
     setItems((prev) => {
-      const qty = round((prev[product.id]?.qty ?? 0) + Number(product.step));
+      const qty = round((prev[product.id]?.qty ?? 0) + stepOf(product));
       return { ...prev, [product.id]: { product, qty } };
     });
   }, []);
@@ -64,7 +73,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const remove = useCallback((product: Product) => {
     setItems((prev) => {
       const current = prev[product.id]?.qty ?? 0;
-      const qty = round(current - Number(product.step));
+      const qty = round(current - stepOf(product));
       const next = { ...prev };
       if (qty <= 0) delete next[product.id];
       else next[product.id] = { product, qty };
@@ -93,11 +102,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
       for (const line of Object.values(items)) {
         const fresh = byId.get(line.product.id);
         if (!fresh || !fresh.available) dropped.push(line.product.name);
-        else next[fresh.id] = { product: fresh, qty: line.qty };
+        // On the product's steps: a cart saved before a rule change (0.5 bunch) or a unit change.
+        else next[fresh.id] = { product: fresh, qty: onSteps(line.qty, fresh) };
       }
       const changed =
         dropped.length > 0 ||
-        Object.values(next).some((l) => l.product.price !== items[l.product.id]?.product.price);
+        Object.values(next).some((l) => {
+          const old = items[l.product.id];
+          return l.product.price !== old?.product.price || l.product.unit !== old?.product.unit || l.qty !== old?.qty;
+        });
       if (changed) setItems(next);
       if (dropped.length) setDropped(dropped);
       return dropped;

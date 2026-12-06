@@ -20,8 +20,10 @@ export function num(n: number): string {
 
 const plural: Partial<Record<Unit, string>> = { bunch: 'bunches', piece: 'pieces', pack: 'packs', litre: 'litres' };
 
-/** "1.5 kg", "3 bunches", "1 dozen". */
+/** "250 g", "750 g", "1.25 kg", "3 bunches", "1 dozen": under a kilo reads as grams. */
 export function qtyLabel(qty: number, unit: Unit): string {
+  if (unit === 'kg' && qty < 1) return `${num(qty * 1000)} g`;
+  if (unit === 'g' && qty >= 1000) return `${num(qty / 1000)} kg`;
   const word = qty !== 1 && plural[unit] ? plural[unit] : unit;
   return `${num(qty)} ${word}`;
 }

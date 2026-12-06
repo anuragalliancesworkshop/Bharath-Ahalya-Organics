@@ -2,18 +2,201 @@
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 import { farm } from "@ahalya/brand/farm";
+import { bharath, neighbours, showPhone, telLink } from "../data/farmers";
 const { name, yearsFarming } = farm.farmer;
 const first = name.split(" ")[0];
+
+// The animated picture: a field whose furrows fan out from the horizon (like the hero and the logo),
+// with sprouts along them. Nearer sprouts are bigger; every other one is skipped to keep it airy.
+const FURROWS = 13;
+const fieldTop = 342;
+const furrows = Array.from({ length: FURROWS }, (_, i) => {
+  const k = i - (FURROWS - 1) / 2;
+  return { x1: 200 + k * 16, x2: 200 + k * 86 };
+});
+const sprouts = furrows.flatMap((f, i) =>
+  [0.28, 0.6, 0.9]
+    .map((t, j) => ({
+      x: f.x1 + (f.x2 - f.x1) * t,
+      y: fieldTop + (500 - fieldTop) * t,
+      s: 0.45 + t * 0.85,
+      d: (j * 0.7 + i * 0.23).toFixed(2),
+    }))
+    .filter((p, j) => p.x > -10 && p.x < 410 && (i + j) % 2 === 0),
+);
 ---
 
 <section class="farmer" id="farmer">
   <div class="wrap farmer__grid">
     <div class="farmer__portrait" data-reveal>
-      <!-- TODO: replace .photo placeholder with a real photo of Bharath on the farm -->
       <figure class="photo" data-tilt>
         <div class="photo__img">
-          <span class="photo__mono">{first[0]}</span>
-          <span class="photo__hint">Bharath's photo goes here</span>
+          <svg class="scene" viewBox="0 0 400 500" role="img" aria-label={`Illustration: ${first} waving from his fields, a basket of produce in hand`}>
+            <defs>
+              <linearGradient id="fm-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fcf8ef" />
+                <stop offset="0.42" stop-color="#f8ead0" />
+                <stop offset="0.68" stop-color="#f3d9a6" />
+              </linearGradient>
+              <radialGradient id="fm-glow">
+                <stop offset="0" stop-color="#f0c46a" stop-opacity="0.9" />
+                <stop offset="1" stop-color="#f0c46a" stop-opacity="0" />
+              </radialGradient>
+              <clipPath id="fm-mid"><path d="M0 300 C 90 272, 180 278, 250 290 S 350 276, 400 286 V500 H0Z" /></clipPath>
+              <clipPath id="fm-front"><path d={`M0 ${fieldTop + 18} C 100 ${fieldTop - 4}, 220 ${fieldTop - 2}, 300 ${fieldTop + 8} S 380 ${fieldTop + 4}, 400 ${fieldTop} V500 H0Z`} /></clipPath>
+            </defs>
+
+            <rect width="400" height="500" fill="url(#fm-sky)" />
+
+            <!-- sun -->
+            <circle class="glow" cx="292" cy="118" r="96" fill="url(#fm-glow)" />
+            <g class="rays">
+              {Array.from({ length: 12 }, (_, i) => (
+                <rect x="290" y="48" width="4" height="20" rx="2" fill="#e8b04c" opacity="0.6" transform={`rotate(${i * 30} 292 118)`} />
+              ))}
+            </g>
+            <circle cx="292" cy="118" r="38" fill="#eeb94f" />
+            <circle cx="292" cy="118" r="38" fill="none" stroke="#d99a2b" stroke-width="2.5" stroke-dasharray="3 7" />
+
+            <!-- clouds and birds -->
+            <g class="cloud" style="--t:46s;--o:-12s">
+              <ellipse cx="80" cy="92" rx="46" ry="11" fill="#fff8ea" />
+              <ellipse cx="100" cy="82" rx="26" ry="14" fill="#fff8ea" />
+            </g>
+            <g class="cloud" style="--t:62s;--o:-40s">
+              <ellipse cx="200" cy="58" rx="34" ry="8" fill="#fff8ea" />
+              <ellipse cx="214" cy="50" rx="18" ry="10" fill="#fff8ea" />
+            </g>
+            <g class="birds" fill="none" stroke="#275a34" stroke-width="2.4" stroke-linecap="round">
+              <path class="bird" d="M84 160 q7 -6 14 0 q7 -6 14 0" />
+              <path class="bird" style="animation-delay:-.45s" d="M120 142 q5 -5 10 0 q5 -5 10 0" />
+            </g>
+
+            <!-- far hills -->
+            <path d="M0 262 C 70 236, 140 244, 200 252 S 320 232, 400 246 V500 H0Z" fill="#bcd2a8" />
+            {[
+              { x: 40, y: 246, r: 9 },
+              { x: 57, y: 250, r: 6 },
+              { x: 352, y: 238, r: 10 },
+              { x: 371, y: 242, r: 7 },
+            ].map((t) => (
+              <g>
+                <rect x={t.x - 1.5} y={t.y} width="3" height={t.r} fill="#356b40" />
+                <circle cx={t.x} cy={t.y} r={t.r} fill="#7fa66a" />
+              </g>
+            ))}
+
+            <!-- middle field with the farmhouse -->
+            <path d="M0 300 C 90 272, 180 278, 250 290 S 350 276, 400 286 V500 H0Z" fill="#7fa66a" />
+            <g clip-path="url(#fm-mid)" stroke="#9dbb88" stroke-width="4" fill="none">
+              {[0, 13, 26, 39].map((o) => (
+                <path d={`M0 ${316 + o} C 90 ${288 + o}, 180 ${294 + o}, 250 ${306 + o} S 350 ${292 + o}, 400 ${302 + o}`} />
+              ))}
+            </g>
+            <g>
+              <rect x="281" y="262" width="4" height="26" fill="#1c4427" />
+              <circle cx="283" cy="262" r="12" fill="#356b40" />
+              <rect x="296" y="272" width="32" height="20" fill="#1c4427" />
+              <polygon points="291,274 312,257 333,274" fill="#15321e" />
+              <rect x="309" y="281" width="6" height="11" fill="#bcd2a8" />
+              <rect x="300" y="277" width="5" height="5" fill="#f6eedd" />
+              <rect x="319" y="277" width="5" height="5" fill="#f6eedd" />
+              <rect x="334" y="281" width="22" height="1.8" fill="#15321e" />
+              <rect x="334" y="286" width="22" height="1.8" fill="#15321e" />
+              {[336, 345, 354].map((x) => <rect x={x} y="278" width="1.8" height="12" fill="#15321e" />)}
+            </g>
+
+            <!-- front field: furrows and sprouts -->
+            <path d={`M0 ${fieldTop + 18} C 100 ${fieldTop - 4}, 220 ${fieldTop - 2}, 300 ${fieldTop + 8} S 380 ${fieldTop + 4}, 400 ${fieldTop} V500 H0Z`} fill="#275a34" />
+            <g clip-path="url(#fm-front)" stroke="#1c4427" stroke-width="3.5">
+              {furrows.map((f) => <line x1={f.x1} y1={fieldTop - 10} x2={f.x2} y2="500" />)}
+            </g>
+            <g clip-path="url(#fm-front)">
+              {sprouts.map((p) => (
+                <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${p.s.toFixed(2)})`}>
+                  <g class="sway" style={`animation-delay:-${p.d}s`}>
+                    <path d="M0 0 V-18" stroke="#bcd2a8" stroke-width="2.4" stroke-linecap="round" />
+                    <path d="M0 -10 C -3 -20, -13 -21, -16 -17 C -12 -10, -5 -8, 0 -10Z" fill="#9dbb88" />
+                    <path d="M0 -15 C 3 -26, 14 -27, 17 -22 C 13 -15, 5 -13, 0 -15Z" fill="#bcd2a8" />
+                  </g>
+                </g>
+              ))}
+            </g>
+
+            <!-- the farmer: veshti, shirt, shoulder towel, turban; waves with one hand, basket in the other -->
+            <ellipse cx="158" cy="451" rx="40" ry="6" fill="#0f2416" opacity="0.35" />
+            <g transform="translate(156 450)">
+              <g class="farmer">
+                <ellipse cx="-11" cy="-3" rx="8" ry="3.5" fill="#5e3d1f" />
+                <ellipse cx="11" cy="-3" rx="8" ry="3.5" fill="#5e3d1f" />
+                <rect x="-14" y="-17" width="7" height="14" fill="#9a5f35" />
+                <rect x="7" y="-17" width="7" height="14" fill="#9a5f35" />
+
+                <path d="M-23 -64 L23 -64 L28 -14 Q0 -10 -28 -14 Z" fill="#f6eedd" />
+                <path d="M-27.4 -20 Q0 -16 27.4 -20" stroke="#356b40" stroke-width="3" fill="none" />
+                <path d="M2 -62 L5 -16" stroke="#dfcda6" stroke-width="1.5" />
+
+                <path d="M-26 -118 Q-30 -90 -24 -62 L24 -62 Q30 -90 26 -118 Q14 -126 0 -126 Q-14 -126 -26 -118 Z" fill="#fcf8ef" />
+                <path d="M13 -123 Q27 -113 26 -92 Q27 -76 24 -62 L13 -62 Z" fill="#ede0c4" />
+                <path d="M-24 -64 H24" stroke="#dfcda6" stroke-width="2" />
+                <path d="M0 -114 V-68" stroke="#dfcda6" stroke-width="1.4" />
+                {[-104, -92, -80].map((y) => <circle cx="0" cy={y} r="1.6" fill="#dfcda6" />)}
+                <path d="M7 -126 Q19 -126 26 -118 L23 -82 L13 -82 L14 -115 Z" fill="#356b40" />
+                <path d="M14 -100 H24 M13.6 -92 H23.6 M13.4 -86 H23.4" stroke="#7fa66a" stroke-width="1.4" />
+
+                <rect x="-6" y="-136" width="12" height="12" fill="#9a5f35" />
+                <path d="M-9 -126 L0 -113 L9 -126 Z" fill="#9a5f35" />
+                <circle cx="-17" cy="-149" r="4" fill="#9a5f35" />
+                <circle cx="17" cy="-149" r="4" fill="#9a5f35" />
+                <circle cx="0" cy="-150" r="17" fill="#a8683a" />
+                <circle cx="-6" cy="-151" r="1.9" fill="#15321e" />
+                <circle cx="6" cy="-151" r="1.9" fill="#15321e" />
+                <path d="M-10 -156 Q-6 -158 -2 -156 M2 -156 Q6 -158 10 -156" stroke="#15321e" stroke-width="1.4" fill="none" stroke-linecap="round" />
+                <path d="M-9 -142 Q-4 -146 0 -143 Q4 -146 9 -142 Q4 -139 0 -141 Q-4 -139 -9 -142 Z" fill="#15321e" />
+                <path d="M-5 -137 Q0 -133.5 5 -137" stroke="#5e3d1f" stroke-width="1.5" fill="none" stroke-linecap="round" />
+                <path d="M-19 -154 Q-21 -175 0 -177 Q21 -175 19 -154 Q10 -160 0 -160 Q-10 -160 -19 -154 Z" fill="#d99a2b" />
+                <path d="M-17 -162 Q0 -170 17 -162 M-13 -170 Q2 -176 13 -169" stroke="#b97f1c" stroke-width="2" fill="none" />
+                <path d="M17 -161 Q28 -158 25 -144 Q21 -151 16 -154 Z" fill="#b97f1c" />
+
+                <!-- basket of produce, held at the hip -->
+                <path d="M32 -74 C 30 -84, 40 -86, 42 -76 Z" fill="#7fa66a" />
+                <path d="M28 -72 C 22 -80, 30 -86, 35 -76 Z" fill="#9dbb88" />
+                <circle cx="39" cy="-72" r="6" fill="#c8553d" />
+                <path d="M39 -78 L40 -83" stroke="#7fa66a" stroke-width="1.6" stroke-linecap="round" />
+                <path d="M46 -70 Q52 -88 66 -86 Q58 -82 52 -70 Z" fill="#f0c46a" />
+                <circle cx="59" cy="-71" r="7" fill="#5e3d1f" />
+                <path d="M24 -66 H66 L60 -38 Q45 -34 30 -38 Z" fill="#8a5a2b" />
+                <path d="M26 -57 H64 M28 -47 H62" stroke="#5e3d1f" stroke-width="1.5" />
+                <path d="M34 -66 L36 -37 M45 -66 V-35 M56 -66 L54 -37" stroke="#5e3d1f" stroke-width="1.2" opacity="0.6" />
+                <rect x="22" y="-70" width="46" height="6" rx="3" fill="#5e3d1f" />
+
+                <path d="M24 -116 L32 -92" stroke="#fcf8ef" stroke-width="11" stroke-linecap="round" />
+                <path d="M32 -92 L30 -70" stroke="#a8683a" stroke-width="8" stroke-linecap="round" />
+                <circle cx="30" cy="-67" r="5.5" fill="#a8683a" />
+
+                <!-- the waving arm: drawn from the shoulder (0,0) so it can swing about it -->
+                <g transform="translate(-24 -116)">
+                  <g class="wave">
+                    <path d="M0 0 L-20 -20" stroke="#fcf8ef" stroke-width="11" stroke-linecap="round" />
+                    <path d="M-20 -20 L-26 -46" stroke="#a8683a" stroke-width="8" stroke-linecap="round" />
+                    <circle cx="-27" cy="-50" r="6.5" fill="#a8683a" />
+                    <path d="M-31 -54 L-33 -61 M-28 -56 L-28.5 -63 M-24.5 -55 L-23.5 -62" stroke="#a8683a" stroke-width="3" stroke-linecap="round" />
+                  </g>
+                </g>
+              </g>
+            </g>
+
+            <!-- a butterfly visiting the sprouts -->
+            <g class="flutter">
+              <g transform="translate(300 400)">
+                <g class="wings">
+                  <path d="M0 0 C -9 -12, -16 -4, -10 2 C -14 8, -5 10, 0 2 Z" fill="#d99a2b" />
+                  <path d="M0 0 C 9 -12, 16 -4, 10 2 C 14 8, 5 10, 0 2 Z" fill="#f0c46a" />
+                </g>
+                <path d="M0 -4 V6" stroke="#15321e" stroke-width="1.6" stroke-linecap="round" />
+              </g>
+            </g>
+          </svg>
         </div>
         <figcaption class="hand">{first}, out in the fields</figcaption>
       </figure>
@@ -29,7 +212,7 @@ const first = name.split(" ")[0];
     <div class="farmer__story">
       <p class="eyebrow" data-reveal>Meet the farmer</p>
       <h2 class="section-title" data-reveal style="--delay:.08s">
-        Hi, I'm {first}. <em>I grow your food.</em>
+        Hi, I'm {first}.<br /><em>I grow your food.</em>
       </h2>
       <div class="farmer__body" data-reveal style="--delay:.16s">
         <p>
@@ -46,6 +229,60 @@ const first = name.split(" ")[0];
         <p>"If I wouldn't feed it to my own family, it doesn't leave my farm."</p>
         <cite class="hand">— {name}</cite>
       </blockquote>
+
+      <!-- Bharath's own number and what he grows (data/farmers.ts) -->
+      <div class="farmer__reach" data-reveal style="--delay:.3s">
+        <a class="call" href={telLink(bharath.phone)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>
+          Call {bharath.name} <span>{showPhone(bharath.phone)}</span>
+        </a>
+        <p class="farmer__grows">
+          {bharath.name} grows
+          {bharath.grows.map((c) => <span class="crop">{c.emoji} {c.name}</span>)}
+        </p>
+      </div>
+
+      <!-- Two neighbouring farmers (website only; not part of Ahalya Organics). Tap a name to open
+           a short card about them; opening one closes the other. -->
+      <div class="neighbours" data-reveal style="--delay:.1s">
+        <p class="eyebrow">{bharath.name}'s neighbours</p>
+        <h3 class="neighbours__title">Two more farmers, the same way of farming</h3>
+        <p class="neighbours__intro">
+          Three neighbouring farmers grow chemical-free food and deliver it straight to families, with no middleman. {bharath.name} is
+          one; meet the other two. They run their own farms and take their own orders, so call them directly. They aren't part of
+          Ahalya Organics: we're just helping good neighbours reach you.
+        </p>
+        <div class="neighbours__list">
+          {
+            neighbours.map((n) => (
+              <details class="neighbour" name="neighbour">
+                <summary>
+                  <span class="neighbour__badge" aria-hidden="true">{n.name[0]}</span>
+                  <span class="neighbour__who">
+                    <strong>{n.name}</strong>
+                    <small>{n.short}</small>
+                  </span>
+                  <span class="neighbour__chev" aria-hidden="true" />
+                </summary>
+                <div class="neighbour__body">
+                  <p>{n.about}</p>
+                  <ul class="neighbour__crops" aria-label={`What ${n.name} grows`}>
+                    {n.grows.map((c) => (
+                      <li class="crop">
+                        {c.emoji} {c.name}
+                      </li>
+                    ))}
+                  </ul>
+                  <a class="call" href={telLink(n.phone)}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>
+                    Call {n.name} <span>{showPhone(n.phone)}</span>
+                  </a>
+                </div>
+              </details>
+            ))
+          }
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -84,33 +321,151 @@ const first = name.split(" ")[0];
     border-radius: 3px;
     position: relative;
     overflow: hidden;
-    display: grid;
-    place-items: center;
-    background:
-      radial-gradient(circle at 70% 25%, var(--turmeric-300) 0 12%, transparent 12.5%),
-      repeating-linear-gradient(-12deg, var(--forest-700) 0 18px, var(--forest-600) 18px 36px) bottom / 100% 42% no-repeat,
-      linear-gradient(var(--cream-100), var(--cream-200));
+    background: var(--cream-50);
   }
 
-  .photo__mono {
-    font-family: var(--font-display);
-    font-size: 9rem;
-    font-weight: 900;
-    font-style: italic;
-    color: var(--forest-900);
-    line-height: 1;
-    margin-top: -3rem;
+  /* The animated picture (all motion stops for people who ask for reduced motion: global.css) */
+  .scene {
+    width: 100%;
+    height: 100%;
   }
 
-  .photo__hint {
-    position: absolute;
-    bottom: 0.8rem;
-    font-family: var(--font-label);
-    font-size: 0.75rem;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    color: var(--cream-100);
-    opacity: 0.8;
+  .scene .rays {
+    transform-origin: 292px 118px;
+    animation: spin 40s linear infinite;
+  }
+
+  .scene .glow {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: fm-glow 5s ease-in-out infinite alternate;
+  }
+
+  @keyframes fm-glow {
+    to {
+      transform: scale(1.12);
+      opacity: 0.75;
+    }
+  }
+
+  .scene .cloud {
+    animation: fm-drift var(--t) linear infinite;
+    animation-delay: var(--o, 0s);
+  }
+
+  @keyframes fm-drift {
+    from {
+      transform: translateX(-160px);
+    }
+    to {
+      transform: translateX(460px);
+    }
+  }
+
+  .scene .bird {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation:
+      fm-flap 0.8s ease-in-out infinite alternate,
+      fm-soar 9s ease-in-out infinite alternate;
+  }
+
+  @keyframes fm-flap {
+    to {
+      transform: scaleY(0.4);
+    }
+  }
+
+  @keyframes fm-soar {
+    to {
+      translate: 70px -18px;
+    }
+  }
+
+  .scene .sway {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: fm-sway 3.2s ease-in-out infinite alternate;
+  }
+
+  @keyframes fm-sway {
+    from {
+      transform: rotate(-6deg);
+    }
+    to {
+      transform: rotate(6deg);
+    }
+  }
+
+  /* Bharath breathes gently, and every few seconds waves hello */
+  .scene .farmer {
+    animation: fm-breathe 3.4s ease-in-out infinite;
+  }
+
+  @keyframes fm-breathe {
+    50% {
+      transform: translateY(-1.5px);
+    }
+  }
+
+  .scene .wave {
+    transform-box: fill-box;
+    transform-origin: 100% 100%; /* the shoulder */
+    animation: fm-wave 4.2s ease-in-out infinite;
+  }
+
+  @keyframes fm-wave {
+    0%,
+    48%,
+    100% {
+      transform: rotate(0deg);
+    }
+    8%,
+    24% {
+      transform: rotate(16deg);
+    }
+    16%,
+    32% {
+      transform: rotate(-8deg);
+    }
+    40% {
+      transform: rotate(6deg);
+    }
+  }
+
+  .scene .flutter {
+    animation: fm-flit 14s ease-in-out infinite;
+  }
+
+  @keyframes fm-flit {
+    0%,
+    100% {
+      transform: translate(0, 0);
+    }
+    20% {
+      transform: translate(-40px, -30px);
+    }
+    40% {
+      transform: translate(-20px, -70px);
+    }
+    60% {
+      transform: translate(40px, -50px);
+    }
+    80% {
+      transform: translate(30px, -10px);
+    }
+  }
+
+  .scene .wings {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: fm-wings 0.22s ease-in-out infinite alternate;
+  }
+
+  @keyframes fm-wings {
+    to {
+      transform: scaleX(0.25);
+    }
   }
 
   .photo figcaption {
@@ -202,6 +557,209 @@ const first = name.split(" ")[0];
     font-size: 1.5rem;
     font-style: normal;
     color: var(--forest-600);
+  }
+
+  /* Bharath's number, and the neighbouring farmers */
+  .farmer__reach {
+    display: grid;
+    justify-items: start;
+    gap: 0.9rem;
+    margin-top: 1.6rem;
+    max-width: 36rem;
+  }
+
+  .call {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.55rem;
+    padding: 0.75rem 1.2rem;
+    border-radius: 999px;
+    background: var(--forest-800);
+    color: var(--cream-50);
+    font-family: var(--font-label);
+    font-size: 0.95rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    box-shadow: 0 4px 0 var(--forest-950);
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1.4), box-shadow 0.25s, background 0.25s;
+  }
+
+  .call:hover {
+    background: var(--forest-700);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 var(--forest-950);
+  }
+
+  .call:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--forest-950);
+  }
+
+  .call svg {
+    width: 1.1em;
+    height: 1.1em;
+    fill: currentColor;
+  }
+
+  .call span {
+    font-family: var(--font-body);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: var(--turmeric-300);
+  }
+
+  .farmer__grows {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--ink-soft);
+    font-size: 0.98rem;
+  }
+
+  .crop {
+    padding: 0.28rem 0.75rem;
+    border-radius: 999px;
+    background: var(--sage-100);
+    color: var(--forest-900);
+    font-size: 0.92rem;
+    white-space: nowrap;
+  }
+
+  .neighbours {
+    margin-top: clamp(2.6rem, 5vw, 3.4rem);
+    padding-top: clamp(2rem, 4vw, 2.6rem);
+    border-top: 2px dashed var(--cream-300);
+    max-width: 36rem;
+  }
+
+  .neighbours__title {
+    margin-top: 0.7rem;
+    font-size: clamp(1.55rem, 3vw, 2.1rem);
+    color: var(--forest-900);
+  }
+
+  .neighbours__intro {
+    margin-top: 0.9rem;
+    color: var(--ink-soft);
+  }
+
+  .neighbours__list {
+    display: grid;
+    gap: 0.8rem;
+    margin-top: 1.4rem;
+  }
+
+  .neighbour {
+    background: var(--cream-50);
+    border: 1.5px solid var(--cream-300);
+    border-radius: var(--radius-md);
+    transition: border-color 0.25s, box-shadow 0.25s;
+  }
+
+  .neighbour:hover {
+    border-color: var(--sage-400);
+  }
+
+  .neighbour[open] {
+    border-color: var(--forest-700);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .neighbour summary {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.95rem 1.1rem;
+    cursor: pointer;
+    list-style: none;
+    border-radius: var(--radius-md);
+  }
+
+  .neighbour summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .neighbour__badge {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.7rem;
+    height: 2.7rem;
+    border-radius: 50%;
+    background: var(--sage-100);
+    color: var(--forest-800);
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    transition: background 0.25s, color 0.25s;
+  }
+
+  .neighbour[open] .neighbour__badge {
+    background: var(--forest-800);
+    color: var(--cream-50);
+  }
+
+  .neighbour__who {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    line-height: 1.3;
+  }
+
+  .neighbour__who strong {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    color: var(--forest-900);
+  }
+
+  .neighbour__who small {
+    color: var(--ink-soft);
+    font-size: 0.92rem;
+  }
+
+  /* A chevron that turns to point up when the card is open */
+  .neighbour__chev {
+    flex: none;
+    width: 0.65rem;
+    height: 0.65rem;
+    margin: 0 0.35rem 0.3rem;
+    border-right: 2.5px solid var(--forest-700);
+    border-bottom: 2.5px solid var(--forest-700);
+    transform: rotate(45deg);
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .neighbour[open] .neighbour__chev {
+    transform: translateY(0.3rem) rotate(-135deg);
+  }
+
+  .neighbour__body {
+    display: grid;
+    justify-items: start;
+    gap: 0.95rem;
+    padding: 0.1rem 1.1rem 1.25rem;
+    color: var(--ink-soft);
+    animation: fm-open 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .neighbour__crops {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @keyframes fm-open {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
   }
 
   @media (max-width: 860px) {

@@ -12,7 +12,7 @@ export const farm = {
   promise: ["Natural Farming", "Honest Marketing"],
 
   farmer: {
-    name: "Bharath Puttaswamy",
+    name: "Bharath",
     yearsFarming: 8,
   },
 

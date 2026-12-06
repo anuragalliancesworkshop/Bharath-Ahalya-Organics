@@ -26,6 +26,7 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
+      "./plugins/with-light-only",
       [
         "expo-splash-screen",
         {

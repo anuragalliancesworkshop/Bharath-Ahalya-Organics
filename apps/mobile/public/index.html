@@ -1,0 +1,48 @@
+<!doctype html>
+<!--
+  Ahalya Organics · Farm to Family
+  Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+
+  The web app's page. Expo uses this file instead of its built-in one (same content, plus the
+  light-only lines). The app is always light, even on a phone set to dark mode (owner's request,
+  2026-12-06): "color-scheme: only light" tells browsers not to darken it (Chrome's automatic
+  dark mode for websites, for one).
+-->
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="color-scheme" content="only light" />
+    <title>%WEB_TITLE%</title>
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      /* Always light (see above) */
+      :root {
+        color-scheme: only light;
+      }
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+        background-color: #f6eedd;
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript> You need to enable JavaScript to run this app. </noscript>
+    <!-- The root element for your Expo app. -->
+    <div id="root"></div>
+  </body>
+</html>

@@ -11,7 +11,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, V
 import { BackBar, Button, Chip, Empty, Field, Loading, Notice, Screen } from '@/components/ui';
 import { friendlyError, perUnit, qtyLabel } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
-import { PRODUCT_FIELDS, UNITS, type Product, type Unit } from '@/lib/types';
+import { PRODUCT_FIELDS, UNIT_STEP, UNITS, type Product, type Unit } from '@/lib/types';
 import { toProduct, useCategories } from '@/lib/useProducts';
 import { useAuth } from '@/providers/auth';
 import { colors, fonts } from '@/theme';
@@ -21,24 +21,19 @@ type Form = {
   category: string;
   unit: Unit;
   price: string;
-  step: string;
   emoji: string;
   note: string;
   description: string;
   available: boolean;
 };
 
-const blank: Form = { name: '', category: '', unit: 'kg', price: '', step: '0.5', emoji: '', note: '', description: '', available: true };
-
-/** A sensible "+" step for each unit (half a kilo, 250 g, one bunch…). */
-const defaultStep: Record<Unit, string> = { kg: '0.5', g: '250', bunch: '1', dozen: '1', piece: '1', litre: '0.5', pack: '1' };
+const blank: Form = { name: '', category: '', unit: 'kg', price: '', emoji: '', note: '', description: '', available: true };
 
 const toForm = (p: Product): Form => ({
   name: p.name,
   category: p.category,
   unit: p.unit,
   price: String(p.price),
-  step: String(p.step),
   emoji: p.emoji ?? '',
   note: p.note ?? '',
   description: p.description ?? '',
@@ -94,18 +89,17 @@ export default function EditProduct() {
     setError(null);
     const name = form.name.trim();
     const price = Number(form.price);
-    const step = Number(form.step);
     if (!name) return setError('Enter the product’s name.');
     if (!category) return setError('Choose a category. Add one in Farm → Categories first if there are none.');
     if (!form.price.trim() || !Number.isFinite(price) || price < 0) return setError('Enter the price in ₹, e.g. 40 or 42.50.');
-    if (!Number.isFinite(step) || step <= 0) return setError('Enter how much one “+” adds, e.g. 0.5.');
 
     const row = {
       name,
       category,
       unit: form.unit,
       price,
-      step,
+      // Fixed by the unit (UNIT_STEP); stored so the table says what the app does.
+      step: UNIT_STEP[form.unit],
       emoji: form.emoji.trim() || null,
       note: form.note.trim() || null,
       description: form.description.trim() || null,
@@ -153,8 +147,6 @@ export default function EditProduct() {
     );
   }
 
-  const step = Number(form.step);
-
   return (
     <Screen edges={['top', 'bottom']}>
       <BackBar title={editing ? 'Edit product' : 'Add a product'} fallback="/admin" />
@@ -191,30 +183,13 @@ export default function EditProduct() {
               <Text style={st.label}>Sold by</Text>
               <View style={st.chips}>
                 {UNITS.map((u) => (
-                  <Chip
-                    key={u}
-                    label={u}
-                    active={u === form.unit}
-                    onPress={() => setForm((f) => ({ ...f, unit: u, step: editing ? f.step : defaultStep[u] }))}
-                  />
+                  <Chip key={u} label={u} active={u === form.unit} onPress={() => set('unit', u)} />
                 ))}
               </View>
+              <Text style={st.muted}>Customers add {qtyLabel(UNIT_STEP[form.unit], form.unit)} at a time.</Text>
             </View>
 
-            <View style={st.inline}>
-              <View style={{ flex: 1 }}>
-                <Field label={`Price (₹ ${perUnit(form.unit)})`} value={form.price} onChangeText={(v) => set('price', v)} keyboardType="decimal-pad" placeholder="e.g. 40" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Field
-                  label="Each “+” adds"
-                  value={form.step}
-                  onChangeText={(v) => set('step', v)}
-                  keyboardType="decimal-pad"
-                  hint={Number.isFinite(step) && step > 0 ? qtyLabel(step, form.unit) : undefined}
-                />
-              </View>
-            </View>
+            <Field label={`Price (₹ ${perUnit(form.unit)})`} value={form.price} onChangeText={(v) => set('price', v)} keyboardType="decimal-pad" placeholder="e.g. 40" />
 
             <Field label="Short note (under the name)" value={form.note} onChangeText={(v) => set('note', v)} placeholder="e.g. Naturally ripened" maxLength={60} />
             <Field

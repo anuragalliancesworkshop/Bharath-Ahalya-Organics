@@ -24,18 +24,21 @@ Everything runs on free plans. There is one app and one database: the app talks 
                                    └──────────────────────────────┘
 ```
 
-Shared brand colours and farm facts live in `packages/brand`.
+Shared brand colours, farm facts and the logo (vector, `packages/brand/logo`) live in `packages/brand`.
 
 ## 1. Landing site (live)
 
 - **Astro, static output**, hosted on Vercel's free plan.
+- **Read from the database when it's built:** the contact details (`app_settings`) and the produce list (`products` and `categories`, the same list the app shows). An admin's change appears on the site after its next deploy; if the database can't be read, the build fails on purpose and Vercel keeps the last good version live.
+- **Neighbouring farmers:** the farmer section also shows Bharath's own number and two neighbouring farmers' cards (website only), from `apps/landing/src/data/farmers.ts`.
+- **Always light**, even on a phone in dark mode (`color-scheme: only light`); so is the web app.
 
 ## 2. Ordering app (built, not yet published)
 
 - **Expo SDK 58 + Expo Router** in `apps/mobile`. The same code builds the Android app and a web version.
 - **Accounts:** sign in with a mobile number only (no email, password or SMS); admins add a password of their own. A profile row (name, phone, address) is created automatically on sign-up. Customers can delete their account in the app, as Google Play requires.
-- **Shop and cart:** category tiles, then every product with prices and an ⓘ description (a tile shows just its category). Prices appear only there: the cart, checkout and orders show quantities. The cart is kept on the device with per-product quantity steps (0.5 kg, 1 bunch…).
-- **Place order:** the customer picks a delivery area (fee per area) and either the usual delivery or a day and time slot (flat fee). The database checks the order and rebuilds its items, prices and fee before saving it to `orders`. Customers follow its status in *My orders*.
+- **Shop and cart:** category tiles, then every product with prices and an ⓘ description (a tile shows just its category). Prices appear only there: the cart, checkout and orders show quantities. The cart is kept on the device, in quantity steps fixed by the unit (250 g, 1 bunch…).
+- **Place order:** the customer must pick a delivery area (fee per area) and either the usual delivery or a day and time slot (its own fee, but only in areas that charge for delivery). The database checks the order and rebuilds its items, prices and fee before saving it to `orders`. Customers follow its status in *My orders*.
 - **Farm tab (admins):** all open orders with customer details and tap-to-call, and status updates. Admins also manage products, categories, delivery fees, contact details and other admins.
 
 Details: [`apps/mobile/README.md`](../apps/mobile/README.md).

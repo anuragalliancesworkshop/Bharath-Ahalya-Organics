@@ -917,7 +917,7 @@ function DeliveryForm({
           setScheduled(v);
         }}
         keyboardType="decimal-pad"
-        hint={`Same in every area. Now: ${feeLabel(scheduledFee)}.`}
+        hint={`Charged instead of the area’s fee, only in areas that charge for delivery: areas at 0 stay free. Now: ${feeLabel(scheduledFee)}.`}
       />
       {error ? <Notice text={error} /> : null}
       {saved && !touched && !error ? <Notice tone="success" text="Saved. Checkout uses the new fees straight away." /> : null}

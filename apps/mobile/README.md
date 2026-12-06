@@ -7,11 +7,11 @@ Android app (and web version) built with **Expo SDK 58 + Expo Router**. It talks
 | Screen | For | What |
 |---|---|---|
 | Sign in | Everyone | One screen: enter your mobile number. A known number signs straight in; a new one asks for a name and creates the account; an admin's asks for their password. No email, no SMS (see [`lib/phoneAuth.ts`](src/lib/phoneAuth.ts)) |
-| Shop | Customers | Category tiles ("All" first, no page heading), then "Everything we have": every product with its **price** (the only place prices show), + / − in each product's step (0.5 kg, 1 bunch…), out-of-stock items greyed, and an ⓘ with the farm's description and harvest place. Tap a tile to see just that category. On a laptop the tiles share one row across the full width and products go two to a row |
+| Shop | Customers | Category tiles ("All" first, no page heading), then "Everything we have": every product with its **price** (the only place prices show), + / − in steps fixed by the unit (250 g at a time by the kilo, whole bunches; `UNIT_STEP` in `lib/types.ts`), out-of-stock items greyed, and an ⓘ with the farm's description and harvest place. Tap a tile to see just that category. On a laptop the tiles share one row across the full width and products go two to a row |
 | Cart | Customers | Quantities only. Kept on the device; stock re-synced with the server |
-| Checkout | Customers | Quantities only. Delivery area (each with its fee), then the usual delivery or a chosen day and two-hour slot (one flat fee), delivery details (remembered), **Place order**. Pay on delivery |
+| Checkout | Customers | Quantities only. Delivery area (same-size tiles, each with its fee), then the usual delivery or a chosen day and two-hour slot (costs more only in areas that charge for delivery; free areas stay free). Both must be picked: nothing is preselected. Delivery details (remembered), the fee (₹0 when free), **Place order**. Pay on delivery |
 | My orders | Customers | Order history with **live** status (Supabase Realtime), quantities and delivery, no prices. "Awaiting confirmation" until Bharath accepts; then a **Chat with Bharath on WhatsApp** button opens his chat with the order typed out |
-| Account | Customers | Edit name and address (the mobile number is the login, so it's fixed), sign out (also clears the cart), **delete account** (Google Play requirement) |
+| Account | Customers | "Your ID": the mobile number (the login, so it's fixed). Edit name and address, sign out (also clears the cart), **delete account** (Google Play requirement) |
 | Farm | Admins | First time: set a password. **Orders:** live, with prices and estimate; **Accept order**, then Start harvesting → Out for delivery → Mark delivered, or Cancel; tap-to-call. **Products:** add / edit / delete, prices, stock, ⓘ description. **Categories:** add, rename, reorder, delete. **Settings:** contact details, harvest place, delivery areas and fees, admins, password |
 
 Sessions: the Android app stays signed in until **Sign out**; the web version signs out on reload.
@@ -135,6 +135,8 @@ src/
 └── theme.ts                  # brand colours + fonts (same palette as the landing site)
 e2e/                          # end-to-end tests: cdp.mjs (tiny browser driver), common.mjs (shared setup),
                               # customer.mjs (the journey), farm-layout.mjs (Farm tab layout)
+public/index.html             # the web page Expo builds around the app: Expo's own, plus "always light"
+plugins/with-light-only.js    # Android: stops phones forcing dark mode on the app
 ```
 
 ---

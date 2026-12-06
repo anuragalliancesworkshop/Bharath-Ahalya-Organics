@@ -143,8 +143,25 @@ const o2 = await order(customer, { zone: 'Channapatna', slot: '9 – 11 am' });
 ok(o2.fee === 0 && o2.delivery_slot === null, 'Channapatna, no date: free, slot cleared');
 const today = (await q(`select (now() at time zone 'Asia/Kolkata')::date::text d`))[0].d;
 const o3 = await order(customer, { zone: 'Channapatna', date: today, slot: '9 – 11 am' });
-ok(o3.fee === 300 && o3.delivery_slot === '9 – 11 am', 'chosen date & time: ₹300 in any area');
+ok(o3.fee === 0 && o3.delivery_slot === '9 – 11 am', `Channapatna, chosen date & time: still free (₹${o3.fee})`);
+const o4 = await order(customer, { zone: 'Ramanagara', date: today, slot: '5 – 7 pm' });
+ok(o4.fee === 0, `Ramanagara, chosen date & time: still free (₹${o4.fee})`);
+const o5 = await order(customer, { zone: 'Bangalore', date: today, slot: '9 – 11 am' });
+ok(o5.fee === 300, `Bangalore, chosen date & time: ₹300 instead of ₹200 (₹${o5.fee})`);
+
+// ── Quantity steps: 250 g at a time, whole bunches ──
+const steps = await q(`select unit, array_agg(distinct step::text) s from public.products group by unit order by unit`);
+ok(JSON.stringify(steps) === JSON.stringify([{ unit: 'bunch', s: ['1.00'] }, { unit: 'kg', s: ['0.25'] }]), `every product's step is its unit's: ${JSON.stringify(steps)}`);
+await db.exec(`update public.products set step = 0.5 where unit = 'kg'`); // as live had before 2026-12-06
+await db.exec(schema);
+ok((await q(`select count(*)::int n from public.products where step <> public.unit_step(unit)`))[0].n === 0, 're-running schema.sql brings old 0.5 kg steps to 250 g');
+const curry = (await q(`select id from public.products where name = 'Curry Leaves'`))[0].id;
+const o6 = await order(customer, { zone: 'Channapatna', items: [{ product_id: banana, qty: 0.75 }, { product_id: curry, qty: 2 }] });
+ok(o6.items.length === 2, '750 g of banana and 2 bunches accepted');
 for (const [extra, label, match] of [
+  [{ zone: 'Bangalore', items: [{ product_id: curry, qty: 0.5 }] }, 'half a bunch rejected', 'quantity'],
+  [{ zone: 'Bangalore', items: [{ product_id: curry, qty: 1.5 }] }, '1.5 bunches rejected', 'quantity'],
+  [{ zone: 'Bangalore', items: [{ product_id: banana, qty: 0.3 }] }, '300 g (not a 250 g step) rejected', 'quantity'],
   [{ zone: 'Mysore' }, 'unknown delivery area rejected', 'delivery area'],
   [{ zone: null }, 'missing delivery area rejected', 'delivery area'],
   [{ zone: 'Bangalore', items: {} }, 'items that are not a list rejected', 'cart is empty'],

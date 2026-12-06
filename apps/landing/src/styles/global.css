@@ -8,6 +8,12 @@
   box-sizing: border-box;
 }
 
+/* Always light, even on a phone set to dark mode (owner's request, 2026-12-06): stops browsers
+   from darkening the site themselves (Chrome's automatic dark mode for websites, for one). */
+:root {
+  color-scheme: only light;
+}
+
 html {
   overflow-x: clip;
   scroll-behavior: smooth;

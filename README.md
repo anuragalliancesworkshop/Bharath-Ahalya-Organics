@@ -2,7 +2,7 @@
 #
 **Farm to Family · Natural Farming · Honest Marketing**
 
-The official home of Ahalya Organics, Bharath Puttaswamy's natural-farming startup. Food grown without chemicals, sold directly to families.
+The official home of Ahalya Organics, Bharath's natural-farming startup. Food grown without chemicals, sold directly to families.
 
 One repo, three products, built in phases:
 
@@ -14,7 +14,7 @@ One repo, three products, built in phases:
 
 Shared code lives in [`packages/`](packages):
 
-- [`packages/brand`](packages/brand): colours, fonts, fixed farm facts (name, farmer, app address) and the produce list.
+- [`packages/brand`](packages/brand): colours, fonts, fixed farm facts (name, farmer, app address), the database address and the logo. The produce list comes from the database, the same list the app shows.
 - **Contact details** (WhatsApp, phone, email, location, Instagram) are not in the code. They live in the database, and any admin edits them in the app under **Farm → Settings**. The landing site shows a change after its next deploy.
 
 ```
@@ -23,7 +23,7 @@ Shared code lives in [`packages/`](packages):
 │   ├── landing/        # 1. Astro static site → Vercel
 │   └── mobile/         # 2. Expo ordering app → Google Play + web
 ├── packages/
-│   └── brand/          # shared tokens, farm facts, produce data
+│   └── brand/          # shared tokens, farm facts, database address, logo
 ├── supabase/
 │   ├── schema.sql      # database tables, security rules, starting products
 │   └── tests/          # local test of schema.sql (never touches the live database)
@@ -61,6 +61,6 @@ For changes, new features or support, get in touch at [anuraggurumurthy.in](http
 
 Search the repo for `TODO`. The main ones:
 
-- [`packages/brand/src/produce.ts`](packages/brand/src/produce.ts): what actually grows, and in which season
-- [`apps/landing/src/components/Farmer.astro`](apps/landing/src/components/Farmer.astro): a real photo of Bharath, and confirm the story and quote are in his words
+- [`apps/landing/src/components/Farmer.astro`](apps/landing/src/components/Farmer.astro): confirm the story and quote are in his words (the picture is an animated illustration, by the owner's choice)
 - [`apps/landing/src/components/Journey.astro`](apps/landing/src/components/Journey.astro): confirm the delivery timings match reality
+- [`apps/landing/src/data/farmers.ts`](apps/landing/src/data/farmers.ts): the neighbouring farmers' cards. Shashikumar's list also said "Coco": add it once it's clear what it is

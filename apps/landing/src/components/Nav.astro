@@ -1,8 +1,8 @@
 ---
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
-import { Image } from "astro:assets";
-import logo from "../assets/logo.jpeg";
+// The vector logo (packages/brand/logo): sharp at any size and zoom.
+import logo from "@ahalya/brand/logo/ahalya-logo-round.svg?url";
 import { farm } from "@ahalya/brand/farm";
 
 const links = [
@@ -17,7 +17,7 @@ const links = [
   <div class="nav__inner wrap">
     <a href="#top" class="nav__brand" aria-label="Ahalya Organics — home">
       <span class="nav__logo">
-        <Image src={logo} alt="" width={96} height={96} loading="eager" />
+        <img src={logo} alt="" width="52" height="52" />
       </span>
       <span class="nav__name">Ahalya <small>Organics</small></span>
     </a>
@@ -85,8 +85,6 @@ const links = [
   .nav__logo img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    transform: scale(1.32);
   }
 
   .nav__brand:hover .nav__logo {

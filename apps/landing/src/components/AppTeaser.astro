@@ -2,8 +2,8 @@
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 import { whatsappLink } from "../lib/contact";
-import { produce } from "@ahalya/brand/produce";
-const preview = produce.slice(0, 3);
+import { products } from "../lib/products";
+const preview = products.slice(0, 3);
 ---
 
 <section class="teaser" id="app">
@@ -45,7 +45,7 @@ const preview = produce.slice(0, 3);
           {preview.map((p) => (
             <div class="ui__row">
               <span class="ui__emoji">{p.emoji}</span>
-              <span class="ui__name">{p.name}<small>{p.season}</small></span>
+              <span class="ui__name">{p.name}<small>{p.note}</small></span>
               <span class="ui__add">+</span>
             </div>
           ))}

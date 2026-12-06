@@ -1,6 +1,6 @@
 ---
-import { Image } from "astro:assets";
-import logo from "../assets/logo.jpeg";
+// The vector logo (packages/brand/logo): sharp at any size and zoom.
+import logo from "@ahalya/brand/logo/ahalya-logo-round.svg?url";
 import { farm } from "@ahalya/brand/farm";
 import { contact, whatsappLink } from "../lib/contact";
 const year = new Date().getFullYear();
@@ -21,7 +21,7 @@ const year = new Date().getFullYear();
 
     <div class="footer__bottom">
       <div class="footer__brand">
-        <span class="footer__logo"><Image src={logo} alt="Ahalya Organics logo" width={160} height={160} /></span>
+        <span class="footer__logo"><img src={logo} alt="Ahalya Organics logo" width="76" height="76" loading="lazy" /></span>
         <div>
           <strong>{farm.name}</strong>
           <span>{farm.promise.join(" · ")}</span>
@@ -143,8 +143,6 @@ const year = new Date().getFullYear();
   .footer__logo img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    transform: scale(1.32);
   }
 
   .footer__links {
