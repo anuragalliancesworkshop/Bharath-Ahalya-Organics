@@ -8,26 +8,27 @@ import type { ColorValue } from 'react-native';
 
 import { useAuth } from '@/providers/auth';
 import { useCart } from '@/providers/cart';
-import { colors, fonts } from '@/theme';
+import { fonts, useColors } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const icon =
   (name: IconName, active: IconName) =>
   ({ color, focused, size }: { color: ColorValue; focused: boolean; size: number }) => (
-    <Ionicons name={focused ? active : name} size={size - 2} color={(color ?? colors.forest800) as string} />
+    <Ionicons name={focused ? active : name} size={size - 2} color={color as string} />
   );
 
 export default function TabsLayout() {
   const { isAdminAccount } = useAuth();
   const { count } = useCart();
+  const colors = useColors(); // light or dark
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.forest800,
-        tabBarInactiveTintColor: '#8a978c',
+        tabBarInactiveTintColor: colors.tabInactive,
         tabBarStyle: { backgroundColor: colors.cream50, borderTopColor: colors.cream200 },
         tabBarLabelStyle: { fontFamily: fonts.bodyBold, fontSize: 11 },
       }}>

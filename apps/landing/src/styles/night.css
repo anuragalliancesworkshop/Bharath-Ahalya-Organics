@@ -1,0 +1,259 @@
+/*! Ahalya Organics · Farm to Family
+ * Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in */
+
+/* The night view (owner's request, 2026-12-06).
+
+   The site is always light: the page tells browsers "only light", and Chrome, Edge, Firefox and
+   Safari keep it light even on a phone set to dark mode. A few phone browsers darken every page in
+   their dark mode whatever the page says (Samsung Internet, Xiaomi's Mi Browser); on their own
+   they turn the cream pages a muddy grey-brown and garble the pictures. For those browsers only,
+   while the phone is in dark mode, the page switches itself to this designed night version, which
+   such a browser leaves (almost) as it is: Base.astro's first script marks the page
+   html[data-night] and tells the browser the page has its own dark version.
+
+   How it works: the light sections get night versions of the brand colours (each colour's mirror,
+   as in the app's dark mode: dark green text turns pale, cream backgrounds turn deep green). The
+   sections that are already dark (the ticker, the promise, the app, the footer, the phone menu) and
+   the yellow numbers band keep their own colours. The two farm pictures turn to night: a moon with
+   stars, dim clouds, darker fields, lit windows, fireflies. */
+
+/* Night-only parts of the pictures, hidden by day */
+:is(.hero__land, .scene) :is(.stars, .craters, .fireflies) {
+  display: none;
+}
+
+/* Marked page, light phone: still the light site */
+html[data-night] {
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-night] {
+    color-scheme: dark;
+    --forest-900: #f1ead8;
+    --forest-800: #cfe2bd;
+    --forest-700: #a8cc92;
+    --forest-600: #93bb7d;
+    --sage-400: #5f8a4f;
+    --sage-300: #2f5a36;
+    --sage-100: #172c1f;
+    --cream-50: #172a1e;
+    --cream-100: #0e1b13;
+    --cream-200: #28402f;
+    --cream-300: #3a5543;
+    --soil-500: #e2ad78;
+    --ink: #ebe5d4;
+    --ink-soft: #a9b4a3;
+    --shadow-soft: 0 18px 40px -18px rgba(0, 0, 0, 0.6);
+    --shadow-lift: 0 30px 60px -25px rgba(0, 0, 0, 0.8);
+    background: #0e1b13;
+  }
+
+  /* Already dark (or the yellow band): their own colours, as by day */
+  html[data-night] :is(.ticker, .promise, .stats, .teaser, .footer, .nav__sheet) {
+    --forest-900: #15321e;
+    --forest-800: #1c4427;
+    --forest-700: #275a34;
+    --forest-600: #356b40;
+    --sage-400: #9dbb88;
+    --sage-300: #bcd2a8;
+    --sage-100: #e4edd8;
+    --cream-50: #fcf8ef;
+    --cream-100: #f6eedd;
+    --cream-200: #ede0c4;
+    --cream-300: #dfcda6;
+    --soil-500: #8a5a2b;
+    --ink: #17281b;
+    --ink-soft: #3f5244;
+    --shadow-soft: 0 18px 40px -18px rgba(21, 50, 30, 0.35);
+    --shadow-lift: 0 30px 60px -25px rgba(21, 50, 30, 0.55);
+  }
+
+  /* Paper grain: lighter, so it doesn't muddy the dark */
+  html[data-night] .grain {
+    mix-blend-mode: screen;
+    opacity: 0.05;
+  }
+
+  /* Nav once scrolled: a dark glass bar */
+  html[data-night] .nav.scrolled {
+    background: rgba(14, 27, 19, 0.86);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  }
+
+  /* Hero: night sky behind the words; light words on the dark field */
+  html[data-night] .hero {
+    background: #081419;
+  }
+
+  html[data-night] :is(.hero__tap) {
+    color: #ebe5d4;
+  }
+
+  html[data-night] .hero__scroll {
+    border-color: #ebe5d4;
+  }
+
+  html[data-night] .hero__scroll span {
+    background: #ebe5d4;
+  }
+
+  /* A farmer's call button turns pale: its number goes dark brown to stay readable */
+  html[data-night] .call span {
+    color: #5e3d1f;
+  }
+
+  /* ── The two farm pictures at night ── */
+
+  html[data-night] :is(.hero__land, .scene) .sky-0 {
+    stop-color: #081419;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .sky-1 {
+    stop-color: #0f2430;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .sky-2 {
+    stop-color: #1c3a3c;
+  }
+
+  /* the sun becomes the moon */
+  html[data-night] :is(.hero__land, .scene) .glow-0 {
+    stop-color: #e9e2c4;
+    stop-opacity: 0.28;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .glow-1 {
+    stop-color: #e9e2c4;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .sun {
+    fill: #ece4c8;
+  }
+
+  /* The hero's sun sits behind the headline; a bright moon there would wash out the light text, so
+     the moon is smaller and up in the top-right sky. */
+  html[data-night] .hero__land .sky-body {
+    transform-box: view-box;
+    transform-origin: 1080px 330px;
+    transform: translate(150px, -150px) scale(0.72);
+  }
+
+  html[data-night] :is(.hero__land, .scene) .sun-ring,
+  html[data-night] :is(.hero__land, .scene) .rays,
+  html[data-night] :is(.hero__land, .scene) .birds,
+  html[data-night] :is(.hero__land, .scene) .flutter {
+    display: none;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .craters {
+    display: inline;
+    fill: #d6cdae;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .stars {
+    display: inline;
+    fill: #f3edd6;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .stars circle {
+    animation: night-twinkle 3s ease-in-out infinite alternate;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .cloud ellipse {
+    fill: #23393f;
+    opacity: 0.75;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .hill-far {
+    fill: #19342a;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .crown {
+    fill: #24452f;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .trunk {
+    fill: #15301e;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .field-mid {
+    fill: #1d3a27;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .stripes {
+    stroke: #27472f;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .tree {
+    fill: #173322;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .trunk-dark,
+  html[data-night] :is(.hero__land, .scene) .house {
+    fill: #0f2416;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .roof,
+  html[data-night] :is(.hero__land, .scene) .fence {
+    fill: #0a170f;
+  }
+
+  /* lights on at home */
+  html[data-night] :is(.hero__land, .scene) .window,
+  html[data-night] :is(.hero__land, .scene) .door {
+    fill: #f0c46a;
+    filter: drop-shadow(0 0 4px rgba(240, 196, 106, 0.8));
+  }
+
+  html[data-night] :is(.hero__land, .scene) .field-front {
+    fill: #132c1c;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .furrows {
+    stroke: #0c2013;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .stem {
+    stroke: #5d8a55;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .leaf-a {
+    fill: #4c7744;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .leaf-b {
+    fill: #66955c;
+  }
+
+  html[data-night] :is(.hero__land, .scene) .fireflies {
+    display: inline;
+    fill: #f3e27a;
+    filter: drop-shadow(0 0 3px #f3e27a);
+  }
+
+  html[data-night] :is(.hero__land, .scene) .fireflies circle {
+    animation: night-blink 2.4s ease-in-out infinite;
+  }
+
+  @keyframes night-twinkle {
+    from {
+      opacity: 0.35;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes night-blink {
+    0%,
+    100% {
+      opacity: 0.15;
+      translate: 0 0;
+    }
+    50% {
+      opacity: 1;
+      translate: 6px -8px;
+    }
+  }
+}

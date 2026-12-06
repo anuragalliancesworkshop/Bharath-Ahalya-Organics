@@ -12,9 +12,9 @@ import { B, Bullet, DocPage, P, Section } from '@/components/doc-page';
 import { Button, Loading } from '@/components/ui';
 import { useSettings } from '@/lib/useSettings';
 import { useAuth } from '@/providers/auth';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, themed } from '@/theme';
 
-const link = { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorationLine: 'underline' as const };
+const st = themed(() => ({ link: { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorationLine: 'underline' as const } }));
 
 export default function DeleteAccount() {
   const { session } = useAuth();
@@ -52,7 +52,7 @@ export default function DeleteAccount() {
         ) : email ? (
           <P>
             Email{' '}
-            <Text style={link} onPress={() => Linking.openURL(`mailto:${email}?subject=Delete my account`)}>
+            <Text style={st.link} onPress={() => Linking.openURL(`mailto:${email}?subject=Delete my account`)}>
               {email}
             </Text>{' '}
             with the mobile number on your account, and we’ll delete it for you.

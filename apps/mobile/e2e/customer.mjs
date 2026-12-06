@@ -2,8 +2,9 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 // End-to-end test of the customer side, in a real (headless) browser against the LIVE database:
-// sign up with a throwaway number, browse, ⓘ info, cart, two orders (area fee and chosen-time fee),
-// account details, sign out and back in, the privacy page, and deleting the account.
+// sign up with a throwaway number, browse (the tile layout on a phone and a laptop), ⓘ info (three
+// points), cart, two orders (area fee and chosen-time fee), account details, the Dark mode switch,
+// sign out and back in, the privacy page, and deleting the account.
 // It also checks that each wait shows its loading label, and reports how long each took.
 //
 //   npm run app:e2e        (from the repo root: builds the web app into dist/, then runs this)
@@ -32,6 +33,16 @@ const allTile = (page) => page.locate({ label: 'All,', prefix: true });
 console.log(`Screenshots: ${SHOTS}`);
 console.log('Before:', await apiDelete(PHONE));
 const page = await launch({ profile: join(run, 'profile'), shots: SHOTS });
+// Count the app's database requests (by table), to catch a screen that keeps reloading.
+await page.send('Page.addScriptToEvaluateOnNewDocument', {
+  source: `window.__requests = [];
+    const realFetch = window.fetch;
+    window.fetch = function (input, ...rest) {
+      const url = String((input && input.url) || input);
+      if (url.includes('/rest/v1/')) window.__requests.push(new URL(url).pathname.replace('/rest/v1/', ''));
+      return realFetch.call(this, input, ...rest);
+    };`,
+});
 let failed = false;
 try {
   await step('Sign-in screen loads', async () => {
@@ -72,43 +83,65 @@ try {
     return `${adds} products with an Add button`;
   });
 
+  // The owner's videos (2026-12-06): the shop reloaded itself nonstop (about 30 requests a second)
+  // and its "Can't reach the farm" notice flickered. Left alone, it should ask for nothing.
+  await step('Shop home sits still: no reloading on its own', async () => {
+    await sleep(1500);
+    const start = await page.eval('window.__requests.length');
+    await sleep(5000);
+    const extra = await page.eval(`window.__requests.slice(${start})`);
+    expect(extra.length <= 2, `the shop home made ${extra.length} requests in 5 s on its own: ${extra.slice(0, 6).join(', ')}…`);
+    return `${extra.length} requests in 5 s`;
+  });
+
   // Tile and product boxes, measured in the page (products: testID "product-row").
   const measure = () =>
     page.eval(`(() => {
       const box = (e) => e.getBoundingClientRect();
-      const tiles = [...document.querySelectorAll('[aria-label$=" items"], [aria-label$=" item"]')].map(box).filter((r) => r.width);
+      const all = [...document.querySelectorAll('[aria-label$=" items"], [aria-label$=" item"]')].filter((e) => e.getBoundingClientRect().width);
+      const tiles = all.map((e) => ({ all: e.getAttribute('aria-label').startsWith('All,'), ...JSON.parse(JSON.stringify(box(e))) }));
       const rows = [...document.querySelectorAll('[data-testid="product-row"]')].map(box).filter((r) => r.width);
       const w = (rs) => [...new Set(rs.map((r) => Math.round(r.width)))];
-      return { tiles: tiles.length, tileRows: new Set(tiles.map((r) => Math.round(r.top))).size, tileWidths: w(tiles),
+      const top = (r) => Math.round(r.top);
+      const allTile = tiles.find((t) => t.all);
+      const rest = tiles.filter((t) => !t.all);
+      const perRow = [...new Set(rest.map(top))].map((y) => rest.filter((t) => top(t) === y).length);
+      return { tiles: tiles.length, tileRows: new Set(tiles.map(top)).size, tileWidths: w(tiles),
+               allWidth: Math.round(allTile?.width ?? 0), allAlone: !!allTile && tiles.filter((t) => top(t) === top(allTile)).length === 1,
+               restWidths: w(rest), restPerRow: perRow,
                productLefts: new Set(rows.map((r) => Math.round(r.left))).size, productWidths: w(rows) };
     })()`);
   const at = async (width, shot) => {
     await page.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     await sleep(600);
-    await page.shot(shot);
+    if (shot) await page.shot(shot);
     return measure();
   };
+  // A phone (owner's layout, 2026-12-06): "All" alone across the full width, the other tiles two to a
+  // row, all the same width (a lone last one keeps that width), products all the same width.
+  const phoneTiles = (m, width) => {
+    expect(m.allAlone, `at ${width}px, the All tile shares its row`);
+    expect(m.restWidths.length === 1, `at ${width}px, category tile widths differ: ${m.restWidths.join(', ')}px`);
+    expect(m.restPerRow.every((n, i) => n === 2 || (n === 1 && i === m.restPerRow.length - 1)), `at ${width}px, category tiles per row: ${m.restPerRow.join(', ')}`);
+    expect(m.allWidth > m.restWidths[0] * 1.8, `at ${width}px, the All tile (${m.allWidth}px) isn't the big one (others ${m.restWidths[0]}px)`);
+    expect(m.productWidths.length === 1, `at ${width}px, product widths differ: ${m.productWidths.join(', ')}px`);
+    return `All ${m.allWidth}px alone, then ${m.restPerRow.join(' + ')} tiles of ${m.restWidths[0]}px`;
+  };
 
-  await step('Narrow phone (360px): every tile the same width', async () => {
-    const m = await at(360, '04a-phone-360');
-    expect(m.tileWidths.length === 1, `tile widths differ: ${m.tileWidths.join(', ')}px`);
-    expect(m.productWidths.length === 1, `product widths differ: ${m.productWidths.join(', ')}px`);
-    return `${m.tiles} tiles, each ${m.tileWidths[0]}px; products ${m.productWidths[0]}px`;
+  await step('Narrow phone (360px): a big All tile, then the categories two to a row', async () => {
+    return phoneTiles(await at(360, '04a-phone-360'), 360);
   });
 
   await step('Laptop width: all tiles in one row, products two to a row, all aligned', async () => {
     const m = await at(1366, '04b-laptop');
-    await page.send('Emulation.setDeviceMetricsOverride', { width: 412, height: 900, deviceScaleFactor: 1, mobile: false });
-    await sleep(400);
-    const phone = await measure();
+    const phone = await at(412);
     expect(m.tileRows === 1, `tiles are on ${m.tileRows} rows`);
     expect(m.tileWidths.length === 1, `tile widths differ: ${m.tileWidths.join(', ')}px`);
     expect(m.productWidths.length === 1, `product widths differ: ${m.productWidths.join(', ')}px`);
-    expect(phone.tileWidths.length === 1, `at 412px, tile widths differ: ${phone.tileWidths.join(', ')}px`);
-    return `${m.tiles} tiles in one row, each ${m.tileWidths[0]}px; products ${m.productWidths[0]}px; phone tiles ${phone.tileWidths[0]}px`;
+    return `${m.tiles} tiles in one row, each ${m.tileWidths[0]}px; products ${m.productWidths[0]}px; 412px phone: ${phoneTiles(phone, 412)}`;
   });
 
-  await step('All produce: prices, and ⓘ shows the harvest place', async () => {
+  await step('All produce: prices; ⓘ shows the harvest place and exactly three points', async () => {
     await page.click({ label: 'All,', prefix: true });
     await page.waitText('All produce');
     await page.waitText('₹');
@@ -118,6 +151,9 @@ try {
     await page.waitText('Grown and harvested at');
     await sleep(300);
     await page.shot('06-info');
+    // The owner's rule (2026-12-06): always three bullet points, never a paragraph.
+    const points = await page.eval(`[...document.querySelectorAll('[data-testid="info-point"]')].map((e) => e.innerText.trim())`);
+    expect(points.length === 3 && points.every(Boolean), `the ⓘ shows ${points.length} points: ${JSON.stringify(points)}`);
     await page.click({ label: 'Close' });
     await page.waitFor(async () => !(await page.has('Grown and harvested at')), 5000, 'the ⓘ sheet to close');
   });
@@ -220,6 +256,27 @@ try {
     const w = await page.clickAndWatch({ text: 'Save details' }, 'Saving…', '14-saving');
     await page.waitText('Saved.');
     return spin('Account: save', w);
+  });
+
+  // The owner's request (2026-12-06): a light / dark switch at the top right of the Account tab.
+  await step('Account: the Dark mode switch turns the app dark and back', async () => {
+    const look = () =>
+      page.eval(`({ bg: getComputedStyle(document.body).backgroundColor,
+                    scheme: document.querySelector('meta[name="color-scheme"]')?.content,
+                    on: document.querySelector('[aria-label="Dark mode"]')?.getAttribute('aria-checked') })`);
+    const before = await look();
+    expect(before.on === 'false' && before.bg === 'rgb(246, 238, 221)', `not light to begin with: ${JSON.stringify(before)}`);
+    await page.click({ label: 'Dark mode' });
+    await page.waitFor(async () => (await look()).bg === 'rgb(14, 27, 19)', 5000, 'the dark background');
+    await page.waitText('Your ID');
+    const dark = await look();
+    expect(dark.on === 'true' && dark.scheme === 'dark', `dark mode half-on: ${JSON.stringify(dark)}`);
+    await page.shot('14a-dark');
+    await page.click({ label: 'Dark mode' });
+    await page.waitFor(async () => (await look()).bg === 'rgb(246, 238, 221)', 5000, 'the light background again');
+    const after = await look();
+    expect(after.on === 'false' && after.scheme === 'only light', `light mode half-on: ${JSON.stringify(after)}`);
+    return `dark ${dark.bg}, then light again`;
   });
 
   await step('Sign out', async () => {

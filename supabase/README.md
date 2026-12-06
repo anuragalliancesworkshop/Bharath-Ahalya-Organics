@@ -44,7 +44,7 @@ Before applying a schema change, run the local test (it never touches the live d
 | Table | Who can read | Who can change |
 |---|---|---|
 | `categories` | Everyone, even logged out | Admins (Farm → Categories) |
-| `products` | Everyone, even logged out | Admins (Farm → Products) |
+| `products` | Everyone, even logged out, but only products that are shown; admins see hidden ones too | Admins (Farm → Products) |
 | `delivery_zones` | Everyone | Admins (Farm → Settings → Delivery) |
 | `app_settings` (one row) | Everyone | Admins (Farm → Settings) |
 | `profiles` | The customer themselves, and admins | The customer: name, address, area only. Not the phone (it's their login), and not the admin flags |
@@ -54,9 +54,9 @@ Before applying a schema change, run the local test (it never touches the live d
 
 Everything is in the app's **Farm** tab. No need for the Supabase dashboard:
 
-- **Products:** add, edit, delete, prices, stock, and the ⓘ description.
+- **Products:** add, edit, delete, prices, stock, shown or hidden (a hidden product, e.g. out of season, disappears from the shop and the website until it's shown again), and the ⓘ's three points (`products.points`: always exactly three, each up to 140 characters).
 - **Categories:** the tiles on the shop's home screen; add, rename, reorder, delete (only when empty).
-- **Settings:** contact details, harvest place, delivery areas and fees, admins, your password.
+- **Settings:** contact details, harvest place and its Google Maps link (`harvest_map_url`), delivery areas and fees, admins, your password.
   - The landing site shows changed contact details after its next deploy (Vercel → landing project → Deployments → Redeploy).
 
 ## Admins

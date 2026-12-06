@@ -4,9 +4,10 @@
   Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
   The web app's page. Expo uses this file instead of its built-in one (same content, plus the
-  light-only lines). The app is always light, even on a phone set to dark mode (owner's request,
-  2026-12-06): "color-scheme: only light" tells browsers not to darken it (Chrome's automatic
-  dark mode for websites, for one).
+  light-only lines). The phone's dark mode never darkens the app (owner's request, 2026-12-06):
+  "color-scheme: only light" tells browsers not to darken it themselves (Chrome's automatic dark
+  mode for websites, for one). The app's own Dark mode switch (Account tab) changes this at run
+  time to "dark" with the app's own night colours (paintBackground in src/theme.ts).
 -->
 <html lang="%LANG_ISO_CODE%">
   <head>

@@ -7,7 +7,8 @@
 --
 -- Tables
 --   categories      – shop tiles (Vegetables, Fruits…); admins add/rename/reorder them in the app
---   products        – what the farm sells; admins add/edit them in the app; anyone can read
+--   products        – what the farm sells; admins add/edit them in the app; anyone can read the
+--                     ones shown in the shop (admins can hide one, e.g. out of season)
 --   profiles        – one row per account, created automatically on sign-up
 --   orders          – every order placed in the app
 --   delivery_zones  – delivery areas and their fees (usual delivery, and a chosen date & time); admins edit them in the app
@@ -60,8 +61,14 @@ create table if not exists public.products (
   updated_at  timestamptz   not null default now()
 );
 
--- Longer text behind the ⓘ button: when it was harvested, how it was grown, etc.
+-- Longer text behind the ⓘ button. No longer used (2026-12-06): the ⓘ shows `points` (below,
+-- after the starting product list). Kept for app versions from before then.
 alter table public.products add column if not exists description text;
+
+-- false = hidden from the shop: customers (and the website) don't see it at all, and it can't be
+-- ordered. For something out of season for months, e.g. wood apple till next December (owner's
+-- request, 2026-12-06). "Out of stock" (available = false) is for a short gap: it stays listed, greyed.
+alter table public.products add column if not exists shown boolean not null default true;
 
 -- Every product's category must be a real category (renaming a category renames it on its products).
 insert into public.categories (name, sort_order)
@@ -165,6 +172,18 @@ alter table public.app_settings add column if not exists harvest_place text;
 alter table public.app_settings add column if not exists scheduled_delivery_fee numeric(10,2) not null default 300;
 
 insert into public.app_settings (id) values (1) on conflict (id) do nothing;
+
+-- A Google Maps link to the harvest place: the website's farmer section links to it, and the app's
+-- ⓘ "Grown and harvested at …" opens it. Set to the owner's link (Sogalapalya, 2026-12-06) when the
+-- column is added; admins change it in Farm → Settings. Only web links (https://).
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'app_settings' and column_name = 'harvest_map_url') then
+    alter table public.app_settings add column harvest_map_url text check (harvest_map_url ~ '^https://');
+    update public.app_settings set harvest_map_url = 'https://maps.app.goo.gl/RJaq5qXMZ8BmVdaw6' where id = 1;
+  end if;
+end $$;
 
 -- Fill in each area's date-and-time fee the first time (rows where it's still empty): the owner's
 -- ₹25 for Channapatna and Ramanagara; elsewhere what the old single setting charged (free areas
@@ -395,7 +414,7 @@ begin
 
   for item in select * from jsonb_array_elements(new.items) loop
     select * into prod from public.products where id = (item ->> 'product_id')::bigint;
-    if not found or not prod.available then
+    if not found or not prod.available or not prod.shown then
       raise exception 'Sorry, % is no longer available. Please check your cart.', coalesce(prod.name, item ->> 'name', 'an item');
     end if;
     qty := (item ->> 'qty')::numeric;
@@ -456,9 +475,11 @@ drop policy if exists "categories: admin can write" on public.categories;
 create policy "categories: admin can write" on public.categories
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
+-- Products hidden from the shop are only for admins: customers, signed-out visitors and the
+-- website's build never get them (so older app versions hide them too).
 drop policy if exists "products: anyone can read" on public.products;
 create policy "products: anyone can read" on public.products
-  for select to anon, authenticated using (true);
+  for select to anon, authenticated using (shown or public.is_admin());
 
 drop policy if exists "products: admin can write" on public.products;
 create policy "products: admin can write" on public.products
@@ -577,6 +598,80 @@ where not exists (select 1 from public.products);
 -- Every product's step is its unit's (the app no longer lets admins set it). Brings older rows
 -- (0.5 kg) into line; changes nothing on a re-run.
 update public.products set step = public.unit_step(unit) where step is distinct from public.unit_step(unit);
+
+-- ─────────────────────────────────────────────────────────────
+-- What the ⓘ button shows: exactly three short bullet points per product, never a paragraph
+-- (owner's rule, 2026-12-06). Admins write them in the app (Farm → Products → a product).
+-- The first time this runs, every product gets three to start from: what it is, how it's grown,
+-- and a tip; admins can change them. Later runs keep whatever the admins wrote.
+-- ─────────────────────────────────────────────────────────────
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'products' and column_name = 'points') then
+    alter table public.products add column points text[];
+
+    update public.products p set points = v.points
+    from (values
+      ('Wood Apple',    array['Belada hannu, picked from the tree for your order.',
+                              'Grown without synthetic pesticides or chemical fertilisers.',
+                              'Crack the hard shell and scoop out the pulp: lovely as juice or chutney.']),
+      ('Banana',        array['Ripened the natural way, with nothing to speed it up.',
+                              'Grown without synthetic pesticides or chemical fertilisers.',
+                              'Keep at room temperature; the fridge turns the skin black.']),
+      ('Papaya',        array['Ripened on the farm, not in a ripening room.',
+                              'Grown without synthetic pesticides or chemical fertilisers.',
+                              'Ready to eat when it gives a little to a gentle press.']),
+      ('Coconut',       array['Fresh coconuts from the farm.',
+                              'Grown without synthetic pesticides or chemical fertilisers.',
+                              'Keep whole in a cool, dry place; once opened, refrigerate and use within a few days.']),
+      ('Naati Onions',  array['Naati (country) onions: small, with a stronger flavour than market onions.',
+                              'Grown without synthetic pesticides or chemical fertilisers.',
+                              'Store in a dry, airy basket, away from potatoes.']),
+      ('Banana Stem',   array['The tender inner stem, cut fresh from our banana plants.',
+                              'Grown without synthetic pesticides or chemical fertilisers.',
+                              'Drop the chopped pieces into buttermilk or water so they stay white.']),
+      ('Banana Flower', array['Fresh banana blossom from our banana plants.',
+                              'Grown without synthetic pesticides or chemical fertilisers.',
+                              'Remove the outer petals and the hard stamen from each floret before cooking.']),
+      ('Mushroom',      array['Fresh mushrooms, sent straight from the farm.',
+                              'No chemical sprays.',
+                              'Keep in a paper bag in the fridge and use within two or three days.']),
+      ('Curry Leaves',  array['Sold by the bunch (kattu), cut fresh for your order.',
+                              'Grown without synthetic pesticides or chemical fertilisers.',
+                              'Wrapped in a dry cloth in the fridge, they stay fresh for over a week.']),
+      ('Kopra',         array['Dried coconut (kopra) from the farm.',
+                              'Grown without synthetic pesticides or chemical fertilisers.',
+                              'Keep in an airtight jar in a cool, dry place.'])
+    ) as v(name, points)
+    where p.name = v.name;
+
+    -- Anything else gets the farm's three general points.
+    update public.products set points = array[
+      'Grown on our farm without synthetic pesticides or chemical fertilisers.',
+      'Picked fresh for your order, never out of cold storage.',
+      'Washed, sorted by hand and packed with as little plastic as we can.']
+    where points is null;
+  end if;
+end $$;
+
+-- A product added by an app version from before the rule gets the farm's general points.
+alter table public.products alter column points set default array[
+  'Grown on our farm without synthetic pesticides or chemical fertilisers.',
+  'Picked fresh for your order, never out of cold storage.',
+  'Washed, sorted by hand and packed with as little plastic as we can.'];
+alter table public.products alter column points set not null;
+
+-- Exactly three, none blank, each short enough to read as a bullet point.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'products_three_points') then
+    alter table public.products add constraint products_three_points check (
+      cardinality(points) = 3
+      and coalesce(points[1] ~ '\S' and points[2] ~ '\S' and points[3] ~ '\S', false)
+      and char_length(points[1]) <= 140 and char_length(points[2]) <= 140 and char_length(points[3]) <= 140);
+  end if;
+end $$;
 
 -- ─────────────────────────────────────────────────────────────
 -- The first admin (after they've signed up in the app with their mobile number;

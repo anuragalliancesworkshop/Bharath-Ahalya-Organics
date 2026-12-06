@@ -7,12 +7,12 @@ Android app (and web version) built with **Expo SDK 58 + Expo Router**. It talks
 | Screen | For | What |
 |---|---|---|
 | Sign in | Everyone | One screen: enter your mobile number. A known number signs straight in; a new one asks for a name and creates the account; an admin's asks for their password. No email, no SMS (see [`lib/phoneAuth.ts`](src/lib/phoneAuth.ts)) |
-| Shop | Customers | Category tiles ("All" first, no page heading), then "Everything we have": every product with its **price** (the only place prices show), + / − in steps fixed by the unit (250 g at a time by the kilo, whole bunches; `UNIT_STEP` in `lib/types.ts`), out-of-stock items greyed, and an ⓘ with the farm's description and harvest place. Tap a tile to see just that category. On a laptop the tiles share one row across the full width and products go two to a row |
+| Shop | Customers | Category tiles ("All" first, no page heading), then "Everything we have": every product with its **price** (the only place prices show), + / − in steps fixed by the unit (250 g at a time by the kilo, whole bunches; `UNIT_STEP` in `lib/types.ts`), out-of-stock items greyed, and an ⓘ with exactly three bullet points about the product and the harvest place (tap it to open Google Maps, once the map link is set). Products an admin has hidden (out of season) don't appear at all. Tap a tile to see just that category. On a laptop the tiles share one row across the full width and products go two to a row; on a phone "All" is one big tile across the screen, and the other categories go two to a row below it |
 | Cart | Customers | Quantities only. Kept on the device; stock re-synced with the server |
 | Checkout | Customers | Quantities only. Delivery area (same-size tiles, each with its fee), then the usual delivery or a chosen day and two-hour slot (each area has its own fee for each, e.g. Channapatna free / ₹25, Bangalore ₹200 / ₹300). Both must be picked: nothing is preselected. Delivery details (remembered), the fee (₹0 when free), **Place order**. Pay on delivery |
 | My orders | Customers | Order history with **live** status (Supabase Realtime), quantities and delivery, no prices. "Awaiting confirmation" until Bharath accepts; then a **Chat with Bharath on WhatsApp** button opens his chat with the order typed out |
-| Account | Customers | "Your ID": the mobile number (the login, so it's fixed). Edit name and address, sign out (also clears the cart), **delete account** (Google Play requirement) |
-| Farm | Admins | First time: set a password. **Orders:** live, with prices and estimate; **Accept order**, then Start harvesting → Out for delivery → Mark delivered, or Cancel; tap-to-call. **Products:** add / edit / delete, prices, stock, ⓘ description. **Categories:** add, rename, reorder, delete. **Settings:** contact details, harvest place, delivery areas and fees, admins, password |
+| Account | Customers | A sun / moon switch at the top right turns the whole app dark or light (remembered on the device; light by default). "Your ID": the mobile number (the login, so it's fixed). Edit name and address, sign out (also clears the cart), **delete account** (Google Play requirement) |
+| Farm | Admins | First time: set a password. **Orders:** live, with prices and estimate; **Accept order**, then Start harvesting → Out for delivery → Mark delivered, or Cancel; tap-to-call. **Products:** add / edit / delete, prices, stock, shown in the shop or hidden (out of season), the ⓘ's three points. **Categories:** add, rename, reorder, delete. **Settings:** contact details, harvest place and its Google Maps link, delivery areas and fees, admins, password |
 
 Sessions: the Android app stays signed in until **Sign out**; the web version signs out on reload.
 
@@ -109,9 +109,16 @@ npm run app:e2e         # whole customer journey in headless Edge, against the L
 
 `npm run app:e2e` builds the web app into `dist/` and runs `e2e/customer.mjs`. It signs up a throwaway number (9000000301), places two orders, then deletes the account; screenshots go to a temp folder it prints. Details and the order-number caveat: CLAUDE.md → "Testing the app".
 
-`node e2e/farm-layout.mjs` (after a web build) checks the Farm tab's layout at 360 px, 412 px and 1366 px wide: section buttons never covered, product rows on two tidy lines, one aligned column on a laptop. It shows the admin screens to a throwaway customer (9000000302) by rewriting the profile reply in the test browser only; the server still refuses that account any admin data or save.
+`node e2e/farm-layout.mjs` (after a web build) checks the Farm tab's layout at 360 px, 412 px and 1366 px wide: section buttons never covered, product rows on two tidy lines with the "shown in the shop" switch below, one aligned column on a laptop. It shows the admin screens to a throwaway customer (9000000302) by rewriting the profile reply in the test browser only; the server still refuses that account any admin data or save.
 
 **Waiting on the server:** the database is in Mumbai, so a request usually takes 0.1–0.3 s (it was about 1 s in Sydney, before 2026-12-06), but slow mobile data can stretch that. Every wait shows a loading label (`Loading` in `components/ui.tsx`, or a `Button` with `loading` and a "…ing" title). Keep it that way in new screens, and send independent requests together (`Promise.all`) rather than one after another.
+
+**Dark mode (Account tab's switch):** the phone's own dark mode never changes the app; only this switch does. Because the React Compiler treats imported values as constants, it works like this (`src/theme.ts`):
+
+- `colors` is one object whose values are swapped in place (`setThemeMode`), and the choice is saved on the device under `ahalya-theme` (read synchronously at start-up, so there's no flash).
+- Every style sheet is made with `themed(() => ({…}))` instead of `StyleSheet.create({…})`. It rebuilds itself after a switch. **Use `themed` in new files.** A colour used inline (`color={colors.forest700}`) is fine.
+- The whole screen tree is remounted on a switch (`<RootNavigator key={mode}>` in `app/_layout.tsx`). Layouts that stay mounted read `useColors()`.
+- Status colours live in `statusColors`; anything that needs a new shade gets a token in both palettes (`light` and `dark` in `theme.ts`).
 
 ## Code map
 
@@ -132,11 +139,11 @@ src/
 ├── lib/                      # supabase client, phoneAuth, delivery (days, slots, fees), types,
 │                             # formatting, useProducts (+ categories, zones), useSettings, whatsapp
 ├── providers/                # auth (session + profile + admin flags), cart (persisted), shop (Shop tab data)
-└── theme.ts                  # brand colours + fonts (same palette as the landing site)
+└── theme.ts                  # brand colours (light + dark palettes, the Dark mode switch, themed()) + fonts
 e2e/                          # end-to-end tests: cdp.mjs (tiny browser driver), common.mjs (shared setup),
                               # customer.mjs (the journey), farm-layout.mjs (Farm tab layout)
-public/index.html             # the web page Expo builds around the app: Expo's own, plus "always light"
-plugins/with-light-only.js    # Android: stops phones forcing dark mode on the app
+public/index.html             # the web page Expo builds around the app: Expo's own, plus "light unless the app's switch says dark"
+plugins/with-light-only.js    # Android: stops phones forcing their own dark mode on the app
 ```
 
 ---

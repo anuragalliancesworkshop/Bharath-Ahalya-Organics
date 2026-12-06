@@ -101,7 +101,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const next: Record<number, CartLine> = {};
       for (const line of Object.values(items)) {
         const fresh = byId.get(line.product.id);
-        if (!fresh || !fresh.available) dropped.push(line.product.name);
+        if (!fresh || !fresh.available || !fresh.shown) dropped.push(line.product.name);
         // On the product's steps: a cart saved before a rule change (0.5 bunch) or a unit change.
         else next[fresh.id] = { product: fresh, qty: onSteps(line.qty, fresh) };
       }

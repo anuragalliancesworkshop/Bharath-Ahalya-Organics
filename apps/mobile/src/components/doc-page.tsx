@@ -6,10 +6,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Screen } from '@/components/ui';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, themed } from '@/theme';
 
 export function DocPage({ title, updated, children }: { title: string; updated?: string; children: ReactNode }) {
   return (
@@ -58,7 +58,7 @@ export function B({ children }: { children: ReactNode }) {
   return <Text style={{ fontFamily: fonts.bodyBold }}>{children}</Text>;
 }
 
-const st = StyleSheet.create({
+const st = themed(() => ({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 10 },
   back: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.cream50, alignItems: 'center', justifyContent: 'center' },
   barTitle: { fontFamily: fonts.display, fontSize: 24, color: colors.forest900 },
@@ -67,4 +67,4 @@ const st = StyleSheet.create({
   h2: { fontFamily: fonts.displayBold, fontSize: 19, color: colors.forest900 },
   p: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.ink },
   bulletRow: { flexDirection: 'row', gap: 8, paddingLeft: 4 },
-});
+}));

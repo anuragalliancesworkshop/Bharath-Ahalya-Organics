@@ -24,6 +24,10 @@ export interface Contact {
   /** the YouTube channel's full link, or "" */
   youtube: string;
   location: string;
+  /** where the produce is grown, e.g. "Sogalapalya", or "" */
+  harvestPlace: string;
+  /** a Google Maps link to it (https://), or "" */
+  harvestMap: string;
 }
 
 /** A handle ("ahalyaorganics") → its channel link; a full link stays as it is. */
@@ -53,6 +57,9 @@ async function loadContact(): Promise<Contact> {
     instagram: (row.instagram ?? "").replace(/^@/, ""),
     youtube: youtubeUrl(row.youtube),
     location: row.location ?? "",
+    harvestPlace: (row.harvest_place ?? "").trim(),
+    // Only a web link goes on the page (the database also insists on https://).
+    harvestMap: /^https:\/\//i.test(row.harvest_map_url ?? "") ? row.harvest_map_url! : "",
   };
 }
 

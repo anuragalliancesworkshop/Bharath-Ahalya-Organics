@@ -31,6 +31,14 @@ const sprouts = rows.flatMap((r, i) =>
 );
 
 const stripes = Array.from({ length: 6 }, (_, j) => j * 24);
+
+// Night only (the night view, styles/night.css): stars across the sky, none on the moon.
+const stars = Array.from({ length: 60 }, (_, i) => ({
+  x: (i * 211 + 37) % 1440,
+  y: -140 + ((i * 97) % 560),
+  r: 1.3 + (i % 3) * 0.8,
+  d: ((i * 0.37) % 3).toFixed(2),
+})).filter((s) => Math.hypot(s.x - 1230, s.y - 180) > 110); // the night moon (night.css: .sky-body)
 const farTrees = [
   { x: 120, y: 488, r: 16 },
   { x: 150, y: 494, r: 11 },
@@ -73,29 +81,41 @@ const farTrees = [
   <svg class="hero__land" viewBox="0 -160 1440 960" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <defs>
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#fcf8ef" />
-        <stop offset="0.55" stop-color="#f8ead0" />
-        <stop offset="1" stop-color="#f3d9a6" />
+        <stop class="sky-0" offset="0" stop-color="#fcf8ef" />
+        <stop class="sky-1" offset="0.55" stop-color="#f8ead0" />
+        <stop class="sky-2" offset="1" stop-color="#f3d9a6" />
       </linearGradient>
       <radialGradient id="sunGlow">
-        <stop offset="0" stop-color="#f0c46a" stop-opacity="0.85" />
-        <stop offset="1" stop-color="#f0c46a" stop-opacity="0" />
+        <stop class="glow-0" offset="0" stop-color="#f0c46a" stop-opacity="0.85" />
+        <stop class="glow-1" offset="1" stop-color="#f0c46a" stop-opacity="0" />
       </radialGradient>
       <clipPath id="midClip"><path d="M0 600 C 240 520, 520 540, 760 570 S 1200 520, 1440 560 V800 H0Z" /></clipPath>
       <clipPath id="frontClip"><path d="M0 690 C 300 615, 700 625, 1000 650 S 1300 640, 1440 625 V800 H0Z" /></clipPath>
     </defs>
 
     <rect y="-160" width="1440" height="960" fill="url(#sky)" />
+    <g class="stars">
+      {stars.map((s) => <circle cx={s.x} cy={s.y} r={s.r} style={`animation-delay:-${s.d}s`} />)}
+    </g>
 
     <g data-depth="0.55">
+     <!-- sky-body: at night (styles/night.css) the moon is smaller and higher, clear of the headline -->
+     <g class="sky-body">
       <circle cx="1080" cy="330" r="220" fill="url(#sunGlow)" />
       <g class="rays" style="transform-origin:1080px 330px">
         {Array.from({ length: 16 }, (_, i) => (
           <rect x="1077" y="190" width="6" height="34" rx="3" fill="#e8b04c" opacity="0.55" transform={`rotate(${i * 22.5} 1080 330)`} />
         ))}
       </g>
-      <circle cx="1080" cy="330" r="95" fill="#eeb94f" />
-      <circle cx="1080" cy="330" r="95" fill="none" stroke="#d99a2b" stroke-width="4" stroke-dasharray="4 10" />
+      <circle class="sun" cx="1080" cy="330" r="95" fill="#eeb94f" />
+      <circle class="sun-ring" cx="1080" cy="330" r="95" fill="none" stroke="#d99a2b" stroke-width="4" stroke-dasharray="4 10" />
+      <!-- night only (styles/night.css): the moon's craters -->
+      <g class="craters">
+        <circle cx="1052" cy="300" r="16" />
+        <circle cx="1110" cy="352" r="11" />
+        <circle cx="1098" cy="296" r="7" />
+      </g>
+     </g>
     </g>
 
     <g class="clouds" data-depth="0.45">
@@ -115,41 +135,41 @@ const farTrees = [
     </g>
 
     <g data-depth="0.35">
-      <path d="M0 520 C 200 440, 380 470, 560 500 S 900 430, 1100 470 S 1350 430, 1440 460 V800 H0Z" fill="#bcd2a8" />
+      <path class="hill-far" d="M0 520 C 200 440, 380 470, 560 500 S 900 430, 1100 470 S 1350 430, 1440 460 V800 H0Z" fill="#bcd2a8" />
       {farTrees.map((t) => (
         <g>
-          <rect x={t.x - 2} y={t.y} width="4" height={t.r} fill="#356b40" />
-          <circle cx={t.x} cy={t.y} r={t.r} fill="#7fa66a" />
+          <rect class="trunk" x={t.x - 2} y={t.y} width="4" height={t.r} fill="#356b40" />
+          <circle class="crown" cx={t.x} cy={t.y} r={t.r} fill="#7fa66a" />
         </g>
       ))}
     </g>
 
     <g data-depth="0.2">
-      <path d="M0 600 C 240 520, 520 540, 760 570 S 1200 520, 1440 560 V800 H0Z" fill="#7fa66a" />
-      <g clip-path="url(#midClip)" stroke="#9dbb88" stroke-width="7" fill="none">
+      <path class="field-mid" d="M0 600 C 240 520, 520 540, 760 570 S 1200 520, 1440 560 V800 H0Z" fill="#7fa66a" />
+      <g class="stripes" clip-path="url(#midClip)" stroke="#9dbb88" stroke-width="7" fill="none">
         {stripes.map((o) => (
           <path d={`M0 ${630 + o} C 240 ${550 + o}, 520 ${570 + o}, 760 ${600 + o} S 1200 ${550 + o}, 1440 ${590 + o}`} />
         ))}
       </g>
       <!-- farmhouse -->
       <g>
-        <rect x="968" y="470" width="8" height="70" fill="#1c4427" />
-        <circle cx="972" cy="470" r="30" fill="#356b40" />
-        <circle cx="952" cy="488" r="20" fill="#356b40" />
-        <rect x="1010" y="500" width="78" height="52" fill="#1c4427" />
-        <polygon points="998,504 1049,464 1100,504" fill="#15321e" />
-        <rect x="1040" y="522" width="16" height="30" fill="#bcd2a8" />
-        <rect x="1018" y="514" width="13" height="13" fill="#f6eedd" />
-        <rect x="1066" y="514" width="13" height="13" fill="#f6eedd" />
-        <rect x="1100" y="526" width="48" height="4" fill="#15321e" />
-        <rect x="1100" y="538" width="48" height="4" fill="#15321e" />
-        {[1104, 1124, 1144].map((x) => <rect x={x} y="520" width="4" height="28" fill="#15321e" />)}
+        <rect class="trunk-dark" x="968" y="470" width="8" height="70" fill="#1c4427" />
+        <circle class="tree" cx="972" cy="470" r="30" fill="#356b40" />
+        <circle class="tree" cx="952" cy="488" r="20" fill="#356b40" />
+        <rect class="house" x="1010" y="500" width="78" height="52" fill="#1c4427" />
+        <polygon class="roof" points="998,504 1049,464 1100,504" fill="#15321e" />
+        <rect class="door" x="1040" y="522" width="16" height="30" fill="#bcd2a8" />
+        <rect class="window" x="1018" y="514" width="13" height="13" fill="#f6eedd" />
+        <rect class="window" x="1066" y="514" width="13" height="13" fill="#f6eedd" />
+        <rect class="fence" x="1100" y="526" width="48" height="4" fill="#15321e" />
+        <rect class="fence" x="1100" y="538" width="48" height="4" fill="#15321e" />
+        {[1104, 1124, 1144].map((x) => <rect class="fence" x={x} y="520" width="4" height="28" fill="#15321e" />)}
       </g>
     </g>
 
     <g data-depth="0.08">
-      <path d="M0 690 C 300 615, 700 625, 1000 650 S 1300 640, 1440 625 V800 H0Z" fill="#275a34" />
-      <g clip-path="url(#frontClip)" stroke="#1c4427" stroke-width="5">
+      <path class="field-front" d="M0 690 C 300 615, 700 625, 1000 650 S 1300 640, 1440 625 V800 H0Z" fill="#275a34" />
+      <g class="furrows" clip-path="url(#frontClip)" stroke="#1c4427" stroke-width="5">
         {rows.map((r) => <line x1={r.x1} y1={TOP_Y - 30} x2={r.x2} y2={BOT_Y} />)}
       </g>
       <g clip-path="url(#frontClip)">
@@ -157,9 +177,9 @@ const farTrees = [
           <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${p.s.toFixed(2)})`}>
             <g class="sprout" style={`--d:${p.d}s`}>
               <g class="sway" style={`animation-delay:-${p.d}s`}>
-                <path d="M0 0 V-18" stroke="#bcd2a8" stroke-width="2.4" stroke-linecap="round" />
-                <path d="M0 -10 C -3 -20, -13 -21, -16 -17 C -12 -10, -5 -8, 0 -10Z" fill="#9dbb88" />
-                <path d="M0 -15 C 3 -26, 14 -27, 17 -22 C 13 -15, 5 -13, 0 -15Z" fill="#bcd2a8" />
+                <path class="stem" d="M0 0 V-18" stroke="#bcd2a8" stroke-width="2.4" stroke-linecap="round" />
+                <path class="leaf-a" d="M0 -10 C -3 -20, -13 -21, -16 -17 C -12 -10, -5 -8, 0 -10Z" fill="#9dbb88" />
+                <path class="leaf-b" d="M0 -15 C 3 -26, 14 -27, 17 -22 C 13 -15, 5 -13, 0 -15Z" fill="#bcd2a8" />
               </g>
             </g>
           </g>

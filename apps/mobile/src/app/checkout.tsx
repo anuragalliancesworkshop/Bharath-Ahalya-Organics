@@ -9,7 +9,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { BackBar, Button, Card, Chip, Field, Loading, Notice, Screen } from '@/components/ui';
 import { deliveryDays, deliveryFee, feeLabel, slotsFor } from '@/lib/delivery';
@@ -20,7 +20,7 @@ import { PRODUCT_FIELDS, type DeliveryZone, type Product } from '@/lib/types';
 import { toProduct, useZones } from '@/lib/useProducts';
 import { useAuth } from '@/providers/auth';
 import { useCart } from '@/providers/cart';
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, radius, themed } from '@/theme';
 
 type When = 'usual' | 'scheduled';
 
@@ -256,7 +256,7 @@ function Option({ active, onPress, title, text, fee }: { active: boolean; onPres
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => ({
   wrap: { padding: 20, gap: 14, paddingBottom: 40, maxWidth: 560, width: '100%', alignSelf: 'center' },
   section: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.forest900 },
   itemRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
@@ -290,4 +290,4 @@ const st = StyleSheet.create({
   feeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   feeLabel: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest900 },
   feeValue: { fontFamily: fonts.display, fontSize: 22, color: colors.forest900 },
-});
+}));

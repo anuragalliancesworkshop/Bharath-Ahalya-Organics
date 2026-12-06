@@ -5,12 +5,12 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 
 import { Button, Empty, Header, ProductThumb, Screen, Stepper } from '@/components/ui';
 import { qtyLabel } from '@/lib/format';
 import { useCart } from '@/providers/cart';
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, radius, themed } from '@/theme';
 
 export default function Cart() {
   const cart = useCart();
@@ -63,7 +63,7 @@ export default function Cart() {
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => ({
   list: { paddingHorizontal: 20, paddingBottom: 24, gap: 10, flexGrow: 1, maxWidth: 760, width: '100%', alignSelf: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, backgroundColor: colors.cream50, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream200 },
   name: { fontFamily: fonts.displayBold, fontSize: 16, color: colors.forest900 },
@@ -72,4 +72,4 @@ const st = StyleSheet.create({
   summary: { marginTop: 8, gap: 14, padding: 16, backgroundColor: colors.sage100, borderRadius: radius.md },
   payNote: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   payText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },
-});
+}));

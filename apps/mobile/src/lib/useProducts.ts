@@ -5,10 +5,18 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { friendlyError } from './format';
 import { supabase } from './supabase';
-import { PRODUCT_FIELDS, type Category, type DeliveryZone, type Product } from './types';
+import { FARM_POINTS, POINT_COUNT, PRODUCT_FIELDS, type Category, type DeliveryZone, type Product } from './types';
 
-/** Numeric columns can arrive as strings; make them numbers. */
-export const toProduct = (p: Product): Product => ({ ...p, price: Number(p.price) });
+/**
+ * Numeric columns can arrive as strings; make them numbers. A product read before the database had
+ * `shown` and `points` is shown, with the farm's general points.
+ */
+export const toProduct = (p: Product): Product => ({
+  ...p,
+  price: Number(p.price),
+  shown: p.shown !== false,
+  points: Array.from({ length: POINT_COUNT }, (_, i) => p.points?.[i]?.trim() || FARM_POINTS[i]),
+});
 
 interface Source<T> {
   fetch: () => PromiseLike<{ data: unknown; error: { message: string } | null }>;

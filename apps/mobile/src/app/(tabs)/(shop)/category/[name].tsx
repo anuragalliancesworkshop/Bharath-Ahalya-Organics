@@ -5,7 +5,7 @@
 
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
 import { ProductCellView, ProductInfo, SHOP_MAX_WIDTH, toCells, useProductColumns } from '@/components/product-list';
@@ -14,7 +14,7 @@ import { ALL_CATEGORY, type Product } from '@/lib/types';
 import { useSettings } from '@/lib/useSettings';
 import { useCart } from '@/providers/cart';
 import { useShop } from '@/providers/shop';
-import { colors } from '@/theme';
+import { colors, themed } from '@/theme';
 
 export default function CategoryScreen() {
   const { name = ALL_CATEGORY } = useLocalSearchParams<{ name: string }>();
@@ -52,7 +52,7 @@ export default function CategoryScreen() {
             <View style={{ gap: 10 }}>
               {shop.error ? <Notice text={shop.error} /> : null}
               {shop.dropped.length ? (
-                <Notice tone="info" text={`Removed from your cart (now out of stock): ${shop.dropped.join(', ')}`} />
+                <Notice tone="info" text={`Removed from your cart (no longer available): ${shop.dropped.join(', ')}`} />
               ) : null}
             </View>
           ) : undefined
@@ -68,11 +68,11 @@ export default function CategoryScreen() {
       />
 
       <CartBar />
-      <ProductInfo product={info} harvestPlace={settings.harvest_place} onClose={() => setInfo(null)} />
+      <ProductInfo product={info} harvestPlace={settings.harvest_place} mapUrl={settings.harvest_map_url} onClose={() => setInfo(null)} />
     </Screen>
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => ({
   list: { gap: 10, paddingHorizontal: 20, paddingTop: 4, maxWidth: SHOP_MAX_WIDTH, width: '100%', alignSelf: 'center' },
-});
+}));

@@ -47,7 +47,7 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 - **Prices show only on the shop's product lists** (and the ⓘ info). Cart, checkout, My orders and the WhatsApp message show quantities only (owner's request).
   - The Farm tab's order cards do show prices and the estimate, for the farm's own use.
   - The delivery fee is shown at checkout.
-- **Shop home** is category tiles ("All" first), with no page heading, then **"Everything we have"**: every product with its price (owner's request, 2026-12-06). On a laptop the tiles share one row across the full width and products go two to a row; on a phone, tiles go two to a row. Categories live in the `categories` table, and admins manage them in Farm → Categories. A category with no products is hidden from customers.
+- **Shop home** is category tiles ("All" first), with no page heading, then **"Everything we have"**: every product with its price (owner's request, 2026-12-06). On a laptop the tiles share one row across the full width and products go two to a row. On a phone (owner's request, 2026-12-06), "All" is one big dark tile across the screen, with the categories' emojis peeking at its top right, and the other categories go two to a row below it. Categories live in the `categories` table, and admins manage them in Farm → Categories. A category with no products is hidden from customers.
 - **Delivery fees** live in the `delivery_zones` table: each area has `fee` (the usual delivery) and `scheduled_fee` (when the customer picks the date & time). Admins edit both per area in Farm → Settings → Delivery. Values from the owner (latest rule, 2026-12-06):
   - Channapatna and Ramanagara: free; **₹25 with a chosen date & time**.
   - Bangalore: ₹200; ₹300 with a chosen date & time.
@@ -60,10 +60,12 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - `UNIT_STEP` in `apps/mobile/src/lib/types.ts`; the database has the same table (`unit_step`) and rejects orders that aren't in whole steps.
   - Admins no longer set a step per product. `products.step` is kept equal to the unit's step.
   - Quantities under 1 kg read as grams everywhere ("750 g").
-- **Always light** (owner's request, 2026-12-06): the app and the websites never turn dark, whatever the phone's setting.
+- **Light by default, whatever the phone's setting** (owner's request, 2026-12-06): the phone's dark mode never darkens the app or the websites.
   - Web app: `apps/mobile/public/index.html` (Expo's page template, plus `color-scheme: only light`).
   - Landing site: the same in `Base.astro` and `global.css`.
   - Android: `userInterfaceStyle: light` in `app.json`, plus `plugins/with-light-only.js` against phones that force dark mode on apps.
+  - **App: the customer's own Dark mode switch** (owner's request, 2026-12-06): a sun / moon switch at the top right of the Account tab, remembered on the device. How it works, and the rule for new screens (`themed()` instead of `StyleSheet.create`): `apps/mobile/README.md` → "Dark mode".
+  - **Landing site: a designed night view, for Samsung Internet and Mi Browser only** (owner's request, 2026-12-06, after a screenshot of Samsung's forced dark mode). Chrome, Edge, Firefox and Safari respect `only light`; those two browsers darken every page anyway. So for them, while the phone is in dark mode, `Base.astro`'s first script marks the page `data-night` and `styles/night.css` repaints it: deep greens, the sun becomes a moon (in the hero, smaller and up in the top-right sky, clear of the headline), stars, lit windows, fireflies. Samsung leaves an already-dark page alone. Sources: Chrome's auto dark theme (developer.chrome.com/blog/auto-dark-theme), Samsung's dark mode post (developer.samsung.com/internet/blog/en/2020/12/15/dark-mode-in-samsung-internet).
 - **Account tab:** the mobile number is the account's ID. It's shown in a "Your ID" card, not above the title (owner's request, 2026-12-06).
 - **Neighbouring farmers (landing site only, owner's requests 2026-12-06):** after Bharath's quote, the farmer section has a short intro, then a tile each for **Prakash** (dark green, left) and **Shashikumar** (cream, right), styled like the app's category tiles.
   - A tile shows only the name and "Neighbouring farmer", never crops. Tapping it opens a card (a `<dialog>`, a bottom sheet on phones) with a few lines, their crops and a Call button with their number.
@@ -73,11 +75,14 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 - **Bharath's own number (8431816924) is on the landing site only as the footer's "WhatsApp Bharath" and "Call Bharath" buttons**, which open WhatsApp or the phone's dialler. The number itself is never shown (owner's request, 2026-12-06). It's also in `farmers.ts`. The app's "Chat with Bharath on WhatsApp" still uses `app_settings.whatsapp_number`.
 - **No ordering on WhatsApp from the landing site** (owner, 2026-12-06): no "Order on WhatsApp" button, and the produce tiles are for show only (no link, no "Ask availability"). Orders go through the app (the **Order now** buttons in the nav, the hero and the app section). What Bharath grows himself (naati onions, mushrooms) is in the app's product list, not written on the site.
 - **Landing site, other owner's choices (2026-12-06):**
-  - The farmer picture is a cute little kid (about four: fair skin, big round face, soft brown hair with a side fringe and nothing standing up, yellow T-shirt, green dungarees) waving from the fields with a small basket. The owner found the first kid ugly; this is the second.
+  - The farmer picture is a cute little kid (about four: big round face, black hair with a side fringe and nothing standing up, mustard T-shirt, green dungarees, brown shoes) waving from the fields with a small basket. Third version (2026-12-06): the owner asked for "normal Indian" wheatish skin, not bright colours, and real hands: the waving hand has four fingers and a thumb, the basket hand is a closed fist. The owner found the first kid ugly.
   - The hero has an **Order now** button (to the web app) next to "Meet the farmer", and above it on a phone. The nav's Order Now stays at the top right.
   - The app section says the Android app is built (no "coming soon"); the phone picture stays.
   - The footer has no "Channapatna, Karnataka". It has a row of Gmail, Instagram and YouTube logos in their own colours, in that order, each shown once it's set in `app_settings`.
-- **Products:** admins add, edit and delete them, including the ⓘ description, in Farm → Products. Photo upload was dropped by the owner; products show their emoji.
+- **Products:** admins add, edit and delete them in Farm → Products. Photo upload was dropped by the owner; products show their emoji.
+  - **Shown in the shop** (owner's request, 2026-12-06): besides "in stock", each product has a switch to hide it, e.g. a fruit out of season until next year. `products.shown`: the database's read rule gives hidden products to admins only, so they vanish from the app and the website (after its next deploy), and it refuses orders for them. Out of stock = greyed out; hidden = not there at all.
+  - **The ⓘ is exactly three bullet points, never a paragraph** (owner's rule, 2026-12-06): `products.points`, a text array that the database insists has 3 non-blank points of at most 140 characters each. Admins edit them as Point 1 / 2 / 3. Claude wrote the starter points for the 10 products (from what they are); Bharath should check them. `products.description` is no longer used.
+- **Harvest place on Google Maps** (owner's link, 2026-12-06): https://maps.app.goo.gl/RJaq5qXMZ8BmVdaw6 (Sogalapalya), in `app_settings.harvest_map_url` (https:// only), editable in Farm → Settings. The ⓘ's "Grown and harvested at Sogalapalya" opens it, and the landing site's farmer section shows a "See it on Google Maps" card (plus `hasMap` in its search-engine data).
 - Mobile app: Expo (React Native) in `apps/mobile` → Google Play. The same code runs on the web (`npm run app:web`).
 
 ## Status (as of 2026-12-06)
@@ -118,7 +123,12 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - Checked afterwards: the areas read Channapatna ₹0 / ₹25, Ramanagara ₹0 / ₹25, Bangalore ₹200 / ₹300; the new order rule is in place; the products, categories, the real order and contact details are untouched.
   - Then the customer test (all 19 steps) and the Farm layout test passed against it.
   - Until the push, the live web app's checkout still shows ₹0 for Channapatna and Ramanagara with a chosen date & time, while the order is saved with ₹25. The owner accepted that gap.
-- **Order numbers:** a real order, #1, was placed and delivered on 2026-12-06. The customer test's runs used #2 to #5, so the next real order is #6. (Setting the counter back needs changing SQL on live: only with the owner's OK.)
+- **Shop flicker fix (2026-12-06), not yet pushed. Push soon.** The owner sent two videos (laptop and phone) of the web app's shop home flickering: the "Can't reach the farm right now" notice kept appearing and vanishing, moving everything up and down.
+  - Cause: `providers/shop.tsx` made new `refresh`/`reload` functions on every render. The shop home reloads in `useFocusEffect`, which re-runs whenever `reload` changes, so it reloaded nonstop.
+  - Measured on the live site: 152 requests in 5 s on an idle shop home (products and categories, about 15 a second each). Every open shop page does this until the push, which also wears on the free plan's limits.
+  - Fixed with `useCallback`/`useMemo`: 0 requests in 5 s. The customer test now checks this ("Shop home sits still").
+- **Landing credit space (2026-12-06), not yet pushed:** the footer read "maintained byAnurag" on a laptop: Astro drops the line break before the link, and the margin that hid it was removed for the phone alignment. Now an explicit space (`{" "}`). Checked: "by Anurag" on a laptop; at 390 and 360 px the wrapped name still starts under "Designed".
+- **Order numbers:** a real order, #1, was placed and delivered on 2026-12-06. The customer test's runs used #2 to #5 and #7 to #14. Order #6 (Channapatna, a chosen date & time, placed 22:47 IST) is real and was saved with the new ₹25 fee, while the live app's checkout still showed ₹0 (the accepted gap until the push); it was cancelled afterwards. The next real order is #15. (Setting the counter back needs changing SQL on live: only with the owner's OK.)
 - **Farm tab overlap fix (2026-12-06), not yet pushed:** the owner reported, with screenshots, that the section buttons (Orders, Products, Categories, Settings) were cut off and covered by the section below, on phone and web.
   - The heading and buttons no longer shrink when the section below is tall. On a laptop they sit in the same centred column as the cards; a desktop scrollbar no longer shifts the cards off it.
   - Farm → Products rows now use two lines: photo and name on top, then price and stock switch across the card. On a 360 px phone the name was squeezed and "Vegetables" broke mid-word.
@@ -138,13 +148,20 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - EAS build settings are in `apps/mobile/eas.json`. Expo account: `bharathsogalapalya`.
   - **Next build: versionCode 5**, once the shop alignment, Farm tab, new-logo and checkout/quantity/light-mode changes are pushed (the Mumbai move already is). Upload that one. Builds 2–4 point at the old Sydney project: don't upload them. (Build 4, id `a7f84892-18f3-4871-8cfb-ffc38d1b0391`, finished 2026-12-06 but predates the move.) EAS numbers each production build by itself (`autoIncrement`).
   - It will be published from the owner's existing Google account. Steps: `apps/mobile/README.md` → "Publish to Google Play".
-- **Harvest place:** the owner said produce is harvested at **Sogalapalya**. It's stored in `app_settings.harvest_place` and shown in each product's ⓘ.
+- **Harvest place:** the owner said produce is harvested at **Sogalapalya**. It's stored in `app_settings.harvest_place` and shown in each product's ⓘ. Its Google Maps link: see Decisions.
+- **Show/hide toggle, three ⓘ points, the map link, phone tiles, the app's Dark mode switch, the landing night view and the third kid (2026-12-06, owner's requests): app and website changes not yet pushed.** See Decisions for what each does.
+  - **The database side is live** (`schema.sql` re-run on Mumbai with the owner's explicit OK, 2026-12-06: "go ahead, run all the queries"). It added `products.shown` (all 10 shown), `products.points` (Claude's starter points, 3 per product) and `app_settings.harvest_map_url` (the owner's link), and the read and order rules for hidden products.
+    - Checked afterwards: the columns, the three-points rule, the read rule (`shown or is_admin()`) and the order rule are in place. Signed out, the API gives all 10 products with 3 points each, the place and the map link. Products, prices, stock, the 4 categories, the fees, the 2 orders, the 4 accounts and the contact details are untouched.
+    - The app version live until the push ignores the new columns, so nothing changes for customers yet. After the push, Farm → Products gets the show/hide switch and Point 1 / 2 / 3, and Farm → Settings gets the map link field.
+    - A local landing build now has the map card from the real data. The live site shows it after its next deploy.
+    - Then, against the changed database: the customer test (all 21 steps, both orders placed; the ⓘ shows each product's own points) and the Farm layout test passed.
+  - Checked locally before the database change: the schema test (all passed, with new checks for hidden products, the points and the map link); app tsc; the customer test (21 steps, against live, which doesn't have the change yet); the Farm layout test; the landing build; and a browser check of the night view (Samsung's user agent in dark mode → night view; Samsung in light, Chrome on a phone and a laptop in dark → light; the hero's moon clear of the text at 1024–1920 px wide; Chrome's forced darkening leaves the night page as it is; the map card, from a test build that pretends the link is in the database). Phone and laptop screenshots looked right.
 
 ## Testing the schema
 
 `supabase/tests/schema-test.mjs` runs `supabase/schema.sql` on an in-memory Postgres (PGlite), with small stand-ins for Supabase's `auth` and `storage` schemas. It never touches the live database; how to run it is at the top of the file.
 
-- It runs the schema twice, then checks: sign-in kinds, the password rules, admin add/remove, the RLS column grants, category rename/delete, order fees (each area's own date-and-time fee: Channapatna and Ramanagara ₹25, Bangalore ₹300; filled in once and kept on re-runs) and validation, including whole quantity steps (no half bunch, no 300 g) and the step update, and that only an admin can set the YouTube channel.
+- It runs the schema twice, then checks: sign-in kinds, the password rules, admin add/remove, the RLS column grants, category rename/delete, order fees (each area's own date-and-time fee: Channapatna and Ramanagara ₹25, Bangalore ₹300; filled in once and kept on re-runs) and validation, including whole quantity steps (no half bunch, no 300 g) and the step update, and that only an admin can set the YouTube channel. Also hidden products (customers and visitors don't get them, can't order them, can't unhide them), the ⓘ points (exactly three, none blank, at most 140 characters; an admin's points and hidden products survive a re-run) and the map link (https only).
 - Last run, 2026-12-06: all passed.
 - Add a check there for every schema change.
 
@@ -152,23 +169,23 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 `npm run app:e2e` (Node 22+) builds the web app and runs `apps/mobile/e2e/customer.mjs` in headless Edge. It runs against the **live** database.
 
-- **What it covers:** sign-up with a throwaway number (9000000301), the shop home (tiles, every product listed; on a laptop width, tiles in one row and products in two columns), prices and ⓘ, the cart (250 g steps), checkout (area tiles one size, nothing preselected, ₹0 before an area, Place order refused without an area or a "When"), two orders (Bangalore ₹200 usual delivery; Bangalore with a chosen time shows ₹300, the area tiles then read ₹25 / ₹25 / ₹300, and Channapatna with a chosen day and slot shows ₹25), the Account tab's "Your ID", saving account details, sign out and back in, the reload sign-out on the web, the privacy page and deleting the account.
+- **What it covers:** sign-up with a throwaway number (9000000301), the shop home (tiles, every product listed; left alone for 5 s it makes no requests, i.e. no reload loop; on a laptop width, tiles in one row and products in two columns; at 360 and 412 px, a big All tile alone, then the other tiles two to a row, all one width), prices and ⓘ (the harvest place and exactly three points), the cart (250 g steps), checkout (area tiles one size, nothing preselected, ₹0 before an area, Place order refused without an area or a "When"), two orders (Bangalore ₹200 usual delivery; Bangalore with a chosen time shows ₹300, the area tiles then read ₹25 / ₹25 / ₹300, and Channapatna with a chosen day and slot shows ₹25), the Account tab's "Your ID", saving account details, the Dark mode switch (dark, then light again), sign out and back in, the reload sign-out on the web, the privacy page and deleting the account.
 - **What it checks besides that:** that every wait shows its loading label, how long each wait took, and that the page logs no errors.
 - **Cleanup:** it deletes the account at the end, which deletes its orders. The orders still use up order numbers, so if no real orders exist yet, reset the counter afterwards (changing SQL on live: only with the owner's OK):
   ```sql
   select setval('public.orders_id_seq', 1, false) where not exists (select 1 from public.orders);
   ```
 - **Testing the deployed website instead:** set `E2E_URL=https://ahalyaorganics-app.vercel.app`, then run `node e2e/customer.mjs` from `apps/mobile` (no local build needed).
-- **Last run, 2026-12-06, locally against Mumbai, after the ₹25 rule reached the live database:** all 19 steps passed. Typical waits from India: 0.1–1 s (0.5–3.5 s on Sydney). The counter wasn't reset: a real order exists (see Status).
+- **Last run, 2026-12-06, locally against Mumbai, with the phone tiles, three ⓘ points and Dark mode switch, after their database change went live:** all 21 steps passed (the idle shop home: 0 requests in 5 s). Typical waits from India: 0.1–1 s (0.5–3.5 s on Sydney). The counter wasn't reset: real orders exist (see Status).
 - The test checks only what checkout shows; what the database charges is checked by the schema test.
 - **Farm tab layout:** `node e2e/farm-layout.mjs` from `apps/mobile`, after a web build (or with `E2E_URL`).
   - It checks at 360 px, 412 px and 1366 px:
     - every section button can be clicked and is never covered;
-    - each product's price and stock switch sit on one line, on screen;
+    - each product's price and stock switch sit on one line, on screen, with its "shown in the shop" switch on screen below;
     - in Settings → Delivery, each area's two fee boxes (usual delivery, chosen date & time) sit side by side, on screen;
     - on a laptop, heading and cards line up.
   - It signs up a throwaway customer (9000000302) and, **in the test browser only**, rewrites the profile reply to "admin with a password". The server still treats it as a customer, so security rules hide other people's data and refuse saves. No admin is created on live. The account is deleted at the end; it places no orders.
-  - Last run, 2026-12-06: passed locally (Delivery read ₹0 / ₹25, ₹0 / ₹25, ₹200 / ₹300).
+  - Last run, 2026-12-06: passed locally (10 product rows tidy; Delivery read ₹0 / ₹25, ₹0 / ₹25, ₹200 / ₹300).
 - Shared setup for both tests (which app, the local `dist/` server, the live project, PASS / FAIL steps) is in `e2e/common.mjs`; the browser driver is `e2e/cdp.mjs`.
 - **Not covered yet:** the Farm (admin) side's actions (accepting orders, saving products, settings, admins). Those need a real admin account with a password, and creating a test admin on live needs the owner's explicit OK.
 

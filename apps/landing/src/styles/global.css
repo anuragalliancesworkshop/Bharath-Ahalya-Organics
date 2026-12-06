@@ -9,7 +9,9 @@
 }
 
 /* Always light, even on a phone set to dark mode (owner's request, 2026-12-06): stops browsers
-   from darkening the site themselves (Chrome's automatic dark mode for websites, for one). */
+   from darkening the site themselves (Chrome's automatic dark mode for websites, for one).
+   Browsers that darken pages anyway (Samsung Internet, Mi Browser) get the designed night view
+   instead, while the phone is in dark mode: see night.css. */
 :root {
   color-scheme: only light;
 }

@@ -6,12 +6,13 @@
 import { Stack } from 'expo-router';
 
 import { ShopProvider } from '@/providers/shop';
-import { colors } from '@/theme';
+import { useColors } from '@/theme';
 
 // Opening /category/… directly (on the web) still puts the tiles underneath, so Back works.
 export const unstable_settings = { initialRouteName: 'index' };
 
 export default function ShopLayout() {
+  const colors = useColors(); // light or dark
   return (
     <ShopProvider>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream100 } }} />

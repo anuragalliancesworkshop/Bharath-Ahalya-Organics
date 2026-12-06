@@ -98,7 +98,7 @@ const year = new Date().getFullYear();
     <div class="footer__legal">
       <p>© {year} {farm.name}. Grown with care by {farm.farmer.name}.</p>
       <p class="credit">
-        Designed, developed &amp; maintained by
+        Designed, developed &amp; maintained by{" "}
         <a href="https://anuraggurumurthy.in" target="_blank" rel="noopener author">
           Anurag Gurumurthy
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
@@ -272,8 +272,9 @@ const year = new Date().getFullYear();
     opacity: 0.75;
   }
 
-  /* No extra left margin: the space before the name is the normal word space, so when the name
-     wraps onto its own line it starts exactly under "Designed". */
+  /* No extra left margin: the space before the name is a real space ({" "} in the markup, since
+     Astro drops the line break there), so on one line it reads "by Anurag", and when the name wraps
+     onto its own line the space is dropped and it starts exactly under "Designed". */
   .credit a {
     display: inline-flex;
     align-items: center;

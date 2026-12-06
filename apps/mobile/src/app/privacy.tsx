@@ -10,9 +10,9 @@ import { Linking, Text } from 'react-native';
 import { B, Bullet, DocPage, P, Section } from '@/components/doc-page';
 import { Loading } from '@/components/ui';
 import { useSettings } from '@/lib/useSettings';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, themed } from '@/theme';
 
-const link = { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorationLine: 'underline' as const };
+const st = themed(() => ({ link: { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorationLine: 'underline' as const } }));
 
 export default function Privacy() {
   // Contact details come from the database (Farm → Settings), not the code.
@@ -83,7 +83,7 @@ export default function Privacy() {
         <P>
           In the app, open <B>Account</B> and tap <B>Delete my account</B>. This permanently deletes your account (name and
           mobile number), delivery details and order history straight away.{' '}
-          <Link href="/delete-account" style={link}>
+          <Link href="/delete-account" style={st.link}>
             More about deleting your account
           </Link>
         </P>
@@ -99,7 +99,7 @@ export default function Privacy() {
         ) : email ? (
           <P>
             Questions about your data? Email{' '}
-            <Text style={link} onPress={() => Linking.openURL(`mailto:${email}`)}>
+            <Text style={st.link} onPress={() => Linking.openURL(`mailto:${email}`)}>
               {email}
             </Text>
             .

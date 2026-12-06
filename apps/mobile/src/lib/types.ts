@@ -25,12 +25,28 @@ export interface Product {
   photo_url: string | null;
   /** short line under the name */
   note: string | null;
-  /** longer text behind the ⓘ button */
-  description: string | null;
+  /** false = hidden from the shop (out of season): only admins get it from the database */
+  shown: boolean;
+  /** what the ⓘ button shows: always exactly three bullet points (POINT_COUNT) */
+  points: string[];
   sort_order: number;
 }
 
-export const PRODUCT_FIELDS = 'id, name, category, unit, price, available, emoji, photo_url, note, description, sort_order';
+/**
+ * Every column ("*"), so the app still loads if it goes live before the database has `shown` and
+ * `points` (added 2026-12-06); toProduct fills them in until then.
+ */
+export const PRODUCT_FIELDS = '*';
+
+/** The ⓘ info is exactly three short bullet points, never a paragraph (owner's rule, 2026-12-06). */
+export const POINT_COUNT = 3;
+export const POINT_MAX = 140;
+/** The farm's general points (the same as the database's default), for a product without its own. */
+export const FARM_POINTS = [
+  'Grown on our farm without synthetic pesticides or chemical fertilisers.',
+  'Picked fresh for your order, never out of cold storage.',
+  'Washed, sorted by hand and packed with as little plastic as we can.',
+];
 
 /** The shop's "All" tile (and its route name), so no category may be called this. */
 export const ALL_CATEGORY = 'All';
@@ -100,6 +116,8 @@ export interface AppSettings {
   youtube?: string | null;
   /** where the produce is grown, shown in each product's ⓘ info */
   harvest_place: string | null;
+  /** a Google Maps link to the harvest place (https://), opened from the ⓘ info. Undefined until the database has the column. */
+  harvest_map_url?: string | null;
 }
 
 export interface Order {

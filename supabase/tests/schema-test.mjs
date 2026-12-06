@@ -131,6 +131,12 @@ ok((await q(`select price::int p from public.products where name = 'Banana'`))[0
 await db.exec(`${as(farmer)} update public.app_settings set youtube = 'ahalyaorganics' where id = 1`); await db.exec('reset role');
 await db.exec(`${as(customer)} update public.app_settings set youtube = 'someone-else' where id = 1`); await db.exec('reset role');
 ok((await q('select youtube from public.app_settings'))[0].youtube === 'ahalyaorganics', 'admin can set the YouTube channel; a customer cannot');
+ok((await q('select harvest_map_url u from public.app_settings'))[0].u === 'https://maps.app.goo.gl/RJaq5qXMZ8BmVdaw6', 'the harvest place map link starts as the owner’s');
+await throws(`${as(farmer)} update public.app_settings set harvest_map_url = 'javascript:alert(1)' where id = 1`, 'the map link must be a web link', 'check constraint');
+await db.exec(`${as(farmer)} update public.app_settings set harvest_map_url = null where id = 1`); await db.exec('reset role');
+await db.exec(schema);
+ok((await q('select harvest_map_url u from public.app_settings'))[0].u === null, 're-running schema.sql keeps the map link as the admins left it (even cleared)');
+await db.exec(`update public.app_settings set harvest_map_url = 'https://maps.app.goo.gl/RJaq5qXMZ8BmVdaw6' where id = 1`);
 
 // ── Orders ──
 const banana = (await q(`select id from public.products where name = 'Banana'`))[0].id;
@@ -187,6 +193,43 @@ for (const [extra, label, match] of [
 await db.exec(`update public.products set available = false where id = ${banana}`);
 try { await order(customer, { zone: 'Bangalore' }); ok(false, 'out-of-stock product rejected'); }
 catch (e) { ok(e.message.includes('no longer available'), `out-of-stock product rejected → "${e.message}"`); }
+await db.exec(`update public.products set available = true where id = ${banana}`);
+
+// ── Shown in the shop (hide something out of season) ──
+const visible = async (who) => {
+  await db.exec(who ? as(who) : `set role anon; select set_config('request.jwt.claim.sub', '', false);`);
+  try { return (await q(`select name from public.products`)).map((r) => r.name); } finally { await db.exec('reset role'); }
+};
+await db.exec(`${as(farmer)} update public.products set shown = false where name = 'Wood Apple'`); await db.exec('reset role');
+const anonSees = await visible(null), customerSees = await visible(customer), adminSees = await visible(farmer);
+ok(anonSees.length === 9 && !anonSees.includes('Wood Apple'), 'a hidden product: signed-out visitors (and the website) don’t get it');
+ok(customerSees.length === 9 && !customerSees.includes('Wood Apple'), 'a hidden product: customers don’t get it');
+ok(adminSees.length === 10 && adminSees.includes('Wood Apple'), 'a hidden product: admins still see it, to show it again');
+const woodApple = (await q(`select id from public.products where name = 'Wood Apple'`))[0].id;
+try { await order(customer, { zone: 'Bangalore', items: [{ product_id: woodApple, qty: 1 }] }); ok(false, 'hidden product rejected'); }
+catch (e) { ok(e.message.includes('no longer available'), `a hidden product can't be ordered → "${e.message}"`); }
+await db.exec(`${as(customer)} update public.products set shown = true`); await db.exec('reset role');
+ok((await q(`select shown from public.products where id = ${woodApple}`))[0].shown === false, 'a customer cannot show a hidden product');
+
+// ── The ⓘ points: exactly three short bullet points ──
+const pts = await q(`select name, points from public.products order by sort_order`);
+ok(pts.length === 10 && pts.every((p) => Array.isArray(p.points) && p.points.length === 3 && p.points.every((s) => s.trim())), 'every product starts with three ⓘ points');
+ok(pts.find((p) => p.name === 'Curry Leaves').points[0].includes('kattu') && pts.find((p) => p.name === 'Banana').points[2].includes('fridge'), 'each starting product gets its own points');
+for (const [points, label] of [
+  [`array['One', 'Two']`, 'two points rejected'],
+  [`array['One', 'Two', 'Three', 'Four']`, 'four points rejected'],
+  [`array['One', '  ', 'Three']`, 'a blank point rejected'],
+  [`array['One', null, 'Three']`, 'a missing point rejected'],
+  [`array['One', '${'x'.repeat(141)}', 'Three']`, 'a point over 140 characters rejected'],
+  [`null`, 'no points rejected'],
+]) await throws(`${as(farmer)} update public.products set points = ${points} where name = 'Banana'`, label);
+await db.exec(`${as(farmer)} update public.products set points = array['Picked this morning.', 'No chemicals.', 'Eat within a week.'] where name = 'Banana'`); await db.exec('reset role');
+ok((await q(`select points from public.products where name = 'Banana'`))[0].points[0] === 'Picked this morning.', 'admin can write three points');
+await db.exec(`${as(farmer)} insert into public.products (name, category, unit, price) values ('Old-app item', 'Fruits', 'kg', 10)`); await db.exec('reset role');
+ok((await q(`select points from public.products where name = 'Old-app item'`))[0].points.length === 3, 'a product added by an older app version gets the farm’s three general points');
+await db.exec(schema);
+ok((await q(`select points from public.products where name = 'Banana'`))[0].points[0] === 'Picked this morning.'
+  && (await q(`select shown from public.products where id = ${woodApple}`))[0].shown === false, 're-running schema.sql keeps admins’ points and hidden products');
 
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

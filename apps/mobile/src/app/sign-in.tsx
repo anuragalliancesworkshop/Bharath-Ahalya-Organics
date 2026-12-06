@@ -6,12 +6,12 @@
 
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Button, Field, Logo, Notice, Screen } from '@/components/ui';
 import { displayPhone, friendlyError } from '@/lib/format';
 import { loginKind, signInWithPhone, signUpWithPhone, tenDigitPhone, trySignInWithPhone } from '@/lib/phoneAuth';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, themed } from '@/theme';
 
 type Step = 'phone' | 'new' | 'password';
 
@@ -169,7 +169,7 @@ export default function SignIn() {
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => ({
   wrap: { flexGrow: 1, justifyContent: 'center', padding: 24, maxWidth: 480, width: '100%', alignSelf: 'center' },
   brand: { alignItems: 'center', marginBottom: 28 },
   tag: { fontFamily: fonts.bodyBold, letterSpacing: 3, fontSize: 12, color: colors.forest600, marginTop: 16 },
@@ -183,4 +183,4 @@ const st = StyleSheet.create({
   form: { gap: 14 },
   legal: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, textAlign: 'center', marginTop: 6 },
   legalLink: { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorationLine: 'underline' },
-});
+}));

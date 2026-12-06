@@ -3,10 +3,10 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { useCart } from '@/providers/cart';
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, radius, themed } from '@/theme';
 
 /** Floating "N items · View cart" bar at the bottom of the shop. No prices (they're on the product lists only). */
 export function CartBar() {
@@ -29,7 +29,7 @@ export function CartBar() {
 /** Bottom padding for a list that the cart bar floats over. */
 export const CART_BAR_SPACE = 110;
 
-const st = StyleSheet.create({
+const st = themed(() => ({
   dock: { position: 'absolute', left: 16, right: 16, bottom: 16, alignItems: 'center' },
   bar: {
     width: '100%',
@@ -51,4 +51,4 @@ const st = StyleSheet.create({
   countText: { fontFamily: fonts.bodyBold, color: colors.cream50, fontSize: 13 },
   text: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest950 },
   cta: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.forest950 },
-});
+}));

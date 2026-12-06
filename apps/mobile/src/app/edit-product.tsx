@@ -6,15 +6,15 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
 
 import { BackBar, Button, Chip, Empty, Field, Loading, Notice, Screen } from '@/components/ui';
 import { friendlyError, perUnit, qtyLabel } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
-import { PRODUCT_FIELDS, UNIT_STEP, UNITS, type Product, type Unit } from '@/lib/types';
+import { POINT_COUNT, POINT_MAX, PRODUCT_FIELDS, UNIT_STEP, UNITS, type Product, type Unit } from '@/lib/types';
 import { toProduct, useCategories } from '@/lib/useProducts';
 import { useAuth } from '@/providers/auth';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, themed } from '@/theme';
 
 type Form = {
   name: string;
@@ -23,11 +23,23 @@ type Form = {
   price: string;
   emoji: string;
   note: string;
-  description: string;
+  /** the ⓘ info: always POINT_COUNT points */
+  points: string[];
   available: boolean;
+  shown: boolean;
 };
 
-const blank: Form = { name: '', category: '', unit: 'kg', price: '', emoji: '', note: '', description: '', available: true };
+const blank: Form = {
+  name: '',
+  category: '',
+  unit: 'kg',
+  price: '',
+  emoji: '',
+  note: '',
+  points: Array(POINT_COUNT).fill(''),
+  available: true,
+  shown: true,
+};
 
 const toForm = (p: Product): Form => ({
   name: p.name,
@@ -36,9 +48,13 @@ const toForm = (p: Product): Form => ({
   price: String(p.price),
   emoji: p.emoji ?? '',
   note: p.note ?? '',
-  description: p.description ?? '',
+  points: [...p.points],
   available: p.available,
+  shown: p.shown,
 });
+
+/** Examples under each empty point box */
+const POINT_HINTS = ['What it is, e.g. Naati (country) onions, small and strong', 'How it’s grown, e.g. No chemical sprays or fertilisers', 'A tip, e.g. Store in a dry, airy basket'];
 
 export default function EditProduct() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -92,6 +108,9 @@ export default function EditProduct() {
     if (!name) return setError('Enter the product’s name.');
     if (!category) return setError('Choose a category. Add one in Farm → Categories first if there are none.');
     if (!form.price.trim() || !Number.isFinite(price) || price < 0) return setError('Enter the price in ₹, e.g. 40 or 42.50.');
+    const points = form.points.map((p) => p.trim().replace(/\s+/g, ' '));
+    const missing = points.findIndex((p) => !p);
+    if (missing >= 0) return setError(`Write all three points for the ⓘ info: point ${missing + 1} is empty.`);
 
     const row = {
       name,
@@ -102,8 +121,9 @@ export default function EditProduct() {
       step: UNIT_STEP[form.unit],
       emoji: form.emoji.trim() || null,
       note: form.note.trim() || null,
-      description: form.description.trim() || null,
+      points,
       available: form.available,
+      shown: form.shown,
     };
 
     setSaving(true);
@@ -192,13 +212,25 @@ export default function EditProduct() {
             <Field label={`Price (₹ ${perUnit(form.unit)})`} value={form.price} onChangeText={(v) => set('price', v)} keyboardType="decimal-pad" placeholder="e.g. 40" />
 
             <Field label="Short note (under the name)" value={form.note} onChangeText={(v) => set('note', v)} placeholder="e.g. Naturally ripened" maxLength={60} />
-            <Field
-              label="Description (behind the ⓘ button)"
-              value={form.description}
-              onChangeText={(v) => set('description', v)}
-              placeholder="When it was harvested, how it’s grown (no chemicals?), how to store or cook it…"
-              multiline
-            />
+
+            {/* The ⓘ info: exactly three short bullet points, all required (owner's rule, 2026-12-06) */}
+            <View style={{ gap: 10 }}>
+              <View style={{ gap: 2 }}>
+                <Text style={st.label}>About it: three points (behind the ⓘ button)</Text>
+                <Text style={st.muted}>Customers see these as three bullet points. All three are needed; keep each short.</Text>
+              </View>
+              {form.points.map((point, i) => (
+                <Field
+                  key={i}
+                  label={`Point ${i + 1}`}
+                  value={point}
+                  onChangeText={(v) => set('points', form.points.map((p, j) => (j === i ? v.replace(/\n/g, ' ') : p)))}
+                  placeholder={POINT_HINTS[i]}
+                  maxLength={POINT_MAX}
+                  hint={point.length > POINT_MAX - 30 ? `${POINT_MAX - point.length} characters left` : undefined}
+                />
+              ))}
+            </View>
 
             <View style={st.switchRow}>
               <View style={{ flex: 1 }}>
@@ -210,6 +242,21 @@ export default function EditProduct() {
                 onValueChange={(v) => set('available', v)}
                 trackColor={{ true: colors.sage500, false: colors.cream300 }}
                 thumbColor={form.available ? colors.forest800 : colors.cream50}
+                accessibilityLabel="In stock"
+              />
+            </View>
+
+            <View style={st.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={st.label}>Show in the shop</Text>
+                <Text style={st.muted}>When off, it’s hidden from customers and the website, e.g. out of season for months. Turn it on again when it’s back.</Text>
+              </View>
+              <Switch
+                value={form.shown}
+                onValueChange={(v) => set('shown', v)}
+                trackColor={{ true: colors.sage500, false: colors.cream300 }}
+                thumbColor={form.shown ? colors.forest800 : colors.cream50}
+                accessibilityLabel="Show in the shop"
               />
             </View>
 
@@ -240,11 +287,11 @@ export default function EditProduct() {
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => ({
   wrap: { padding: 20, gap: 16, paddingBottom: 40, maxWidth: 560, width: '100%', alignSelf: 'center' },
   inline: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   label: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
   muted: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-});
+}));

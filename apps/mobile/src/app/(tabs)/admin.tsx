@@ -15,7 +15,6 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  StyleSheet,
   Switch,
   Text,
   TextInput,
@@ -43,7 +42,7 @@ import { useCategories, useProducts, useZones } from '@/lib/useProducts';
 import { useSettings } from '@/lib/useSettings';
 import { normaliseWhatsApp } from '@/lib/whatsapp';
 import { useAuth } from '@/providers/auth';
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, radius, themed } from '@/theme';
 
 type Tab = 'orders' | 'products' | 'categories' | 'settings';
 const TABS: { key: Tab; label: string }[] = [
@@ -331,8 +330,8 @@ function ProductsAdmin() {
   return (
     <FlatList
       data={products}
-      // Price and stock are in the key, so a row starts fresh once a change is saved.
-      keyExtractor={(p) => `${p.id}:${p.price}:${p.available}`}
+      // Price, stock and shown are in the key, so a row starts fresh once a change is saved.
+      keyExtractor={(p) => `${p.id}:${p.price}:${p.available}:${p.shown}`}
       style={scrollArea}
       contentContainerStyle={st.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.forest700} />}
@@ -340,8 +339,8 @@ function ProductsAdmin() {
         <View style={{ gap: 10 }}>
           <Button title="Add a product" icon="add-circle-outline" onPress={() => router.push('/edit-product')} />
           <Text style={st.muted}>
-            Change a price or switch stock here; customers see it straight away. Tap a product to edit its name, category,
-            description and more.
+            Change a price, switch stock, or hide something out of season; customers see it straight away. Tap a product to
+            edit its name, category, its three ⓘ points and more.
           </Text>
           {syncing && !refreshing ? <Loading inline label="Updating the list…" /> : null}
           {error || saveError ? <Notice text={(error ?? saveError)!} /> : null}
@@ -361,8 +360,9 @@ function ProductAdminRow({
   onUpdate: (p: Product, patch: Partial<Product>) => Promise<boolean>;
 }) {
   const [price, setPrice] = useState(String(product.price));
-  // The switch moves at once; the server catches up (it's slow from India).
+  // The switches move at once; the server catches up (it's slow from India).
   const [available, setAvailable] = useState(product.available);
+  const [shown, setShown] = useState(product.shown);
   const [busy, setBusy] = useState(false);
   // Submit and blur both fire when you press Enter; save once.
   const saved = useRef(product.price);
@@ -390,12 +390,17 @@ function ProductAdminRow({
     save({ available: v }, () => setAvailable(product.available));
   }
 
+  function toggleShown(v: boolean) {
+    setShown(v);
+    save({ shown: v }, () => setShown(product.shown));
+  }
+
   const edit = () => router.push({ pathname: '/edit-product', params: { id: String(product.id) } });
 
-  // Two lines, so nothing is squeezed on a narrow phone: photo and name (tap to edit) on top, then
-  // price and stock switch across the full width underneath.
+  // Three lines, so nothing is squeezed on a narrow phone: photo and name (tap to edit) on top, then
+  // price and stock switch across the full width, then whether it's shown in the shop.
   return (
-    <View style={st.prodRow}>
+    <View style={[st.prodRow, !shown && st.prodHidden]}>
       <Pressable onPress={edit} style={st.prodMain} accessibilityRole="button" accessibilityLabel={`Edit ${product.name}`}>
         <ProductThumb emoji={product.emoji} photo={product.photo_url} size={44} />
         <View style={st.prodBody}>
@@ -404,7 +409,10 @@ function ProductAdminRow({
             {'  '}
             <Ionicons name="create-outline" size={15} color={colors.forest600} />
           </Text>
-          <Text style={st.muted}>{product.category}</Text>
+          <Text style={st.muted}>
+            {product.category}
+            {shown ? null : <Text style={st.hiddenTag}>{'  ·  '}Hidden from the shop</Text>}
+          </Text>
         </View>
       </Pressable>
       <View style={st.prodControls}>
@@ -440,6 +448,21 @@ function ProductAdminRow({
             accessibilityLabel={`${product.name} in stock`}
           />
         </View>
+      </View>
+      {/* Off: hidden from customers and the website (out of season), until it's switched on again */}
+      <View style={st.shownRow}>
+        <Ionicons name={shown ? 'eye-outline' : 'eye-off-outline'} size={16} color={shown ? colors.forest700 : colors.soil500} />
+        <Text style={[st.stock, st.shownLabel, { color: shown ? colors.forest700 : colors.soil500 }]}>
+          {shown ? 'Shown in the shop' : 'Hidden from the shop'}
+        </Text>
+        <Switch
+          value={shown}
+          onValueChange={toggleShown}
+          disabled={busy}
+          trackColor={{ true: colors.sage500, false: colors.cream300 }}
+          thumbColor={shown ? colors.forest800 : colors.cream50}
+          accessibilityLabel={`${product.name} shown in the shop`}
+        />
       </View>
     </View>
   );
@@ -696,7 +719,7 @@ function SettingsAdmin() {
   );
 }
 
-type ContactForm = { whatsapp: string; phone: string; email: string; location: string; instagram: string; youtube: string; harvest: string };
+type ContactForm = { whatsapp: string; phone: string; email: string; location: string; instagram: string; youtube: string; harvest: string; map: string };
 
 /** "@handle", "handle" or a youtube.com/@handle link → "handle"; any other youtube.com link is kept whole. */
 function youtubeValue(input: string): string {
@@ -710,6 +733,8 @@ function youtubeValue(input: string): string {
 function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: () => Promise<void> }) {
   // The YouTube field shows once the database has its column (schema.sql, 2026-12-06).
   const hasYoutube = settings.youtube !== undefined;
+  // Likewise the harvest place's map link (2026-12-06).
+  const hasMap = settings.harvest_map_url !== undefined;
   const [form, setForm] = useState<ContactForm>(() => ({
     whatsapp: settings.whatsapp_number ?? '',
     phone: settings.contact_phone ?? '',
@@ -718,6 +743,7 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
     instagram: settings.instagram ?? '',
     youtube: settings.youtube ?? '',
     harvest: settings.harvest_place ?? '',
+    map: settings.harvest_map_url ?? '',
   }));
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
@@ -737,6 +763,12 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
       .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
       .replace(/^@/, '')
       .replace(/[/?].*$/, '');
+    // A web link; "maps.app.goo.gl/…" as copied without its https:// is fine too.
+    const map = form.map.trim().replace(/^http:\/\//i, 'https://');
+    const mapUrl = !map || /^https:\/\//i.test(map) ? map : `https://${map}`;
+    if (mapUrl && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(mapUrl)) {
+      return setMsg({ tone: 'error', text: 'That map link doesn’t look right: paste the link Google Maps gives you (Share → Copy link).' });
+    }
 
     setSaving(true);
     const { error } = await supabase
@@ -749,6 +781,7 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
         instagram: instagram || null,
         ...(hasYoutube ? { youtube: youtubeValue(form.youtube) || null } : {}),
         harvest_place: form.harvest.trim() || null,
+        ...(hasMap ? { harvest_map_url: mapUrl || null } : {}),
       })
       .eq('id', 1);
     setSaving(false);
@@ -786,6 +819,17 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
         placeholder="e.g. Sogalapalya"
         hint="Shown in each product’s ⓘ info: “Grown and harvested at …”"
       />
+      {hasMap ? (
+        <Field
+          label="Harvest place on Google Maps"
+          value={form.map}
+          onChangeText={set('map')}
+          placeholder="e.g. https://maps.app.goo.gl/…"
+          autoCapitalize="none"
+          keyboardType="url"
+          hint="In Google Maps: Share → Copy link. Customers open it from the ⓘ info; the website links to it too."
+        />
+      ) : null}
       {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
       <Button title={saving ? 'Saving…' : 'Save'} onPress={save} loading={saving} />
     </Card>
@@ -1075,7 +1119,7 @@ function useScrollArea(): ViewStyle | undefined {
   return Platform.OS === 'web' && width >= 800 ? BOTH_GUTTERS : undefined;
 }
 
-const st = StyleSheet.create({
+const st = themed(() => ({
   page: { paddingBottom: 32, maxWidth: 560, width: '100%', alignSelf: 'center' },
   top: { flexShrink: 0, maxWidth: 760, width: '100%', alignSelf: 'center' },
   tabBar: { flexGrow: 0, flexShrink: 0 },
@@ -1095,6 +1139,10 @@ const st = StyleSheet.create({
   prodBody: { flex: 1, minWidth: 0, gap: 2 },
   prodControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   stockRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  shownRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.cream200 },
+  shownLabel: { flex: 1 },
+  prodHidden: { borderStyle: 'dashed', borderColor: colors.cream300 },
+  hiddenTag: { fontFamily: fonts.bodyBold, color: colors.soil500 },
   prodName: { fontFamily: fonts.displayBold, fontSize: 15, color: colors.forest900 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   rupee: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest800 },
@@ -1114,4 +1162,4 @@ const st = StyleSheet.create({
   adminRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.cream200 },
   removeText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.tomato500 },
   savingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-});
+}));

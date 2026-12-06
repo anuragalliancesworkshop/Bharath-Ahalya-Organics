@@ -5,13 +5,13 @@
 // Used by the shop home (everything) and each category's page.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { ProductThumb, Stepper } from '@/components/ui';
 import { money, perUnit } from '@/lib/format';
 import type { Product } from '@/lib/types';
 import { useCart } from '@/providers/cart';
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, radius, themed } from '@/theme';
 
 /** How wide the shop gets on a laptop, and how many products per row. */
 export const SHOP_MAX_WIDTH = 1200;
@@ -76,8 +76,19 @@ export function ProductRow({ product, onInfo }: { product: Product; onInfo: () =
   );
 }
 
-/** The ⓘ sheet: the farm's description of a product. */
-export function ProductInfo({ product, harvestPlace, onClose }: { product: Product | null; harvestPlace: string | null; onClose: () => void }) {
+/** The ⓘ sheet: where it's grown, and the farm's three points about the product. */
+export function ProductInfo({
+  product,
+  harvestPlace,
+  mapUrl,
+  onClose,
+}: {
+  product: Product | null;
+  harvestPlace: string | null;
+  /** a Google Maps link to the harvest place: the place opens it */
+  mapUrl?: string | null;
+  onClose: () => void;
+}) {
   return (
     <Modal visible={!!product} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={st.backdrop} onPress={onClose} accessibilityLabel="Close">
@@ -98,14 +109,28 @@ export function ProductInfo({ product, harvestPlace, onClose }: { product: Produ
             </View>
             <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 10 }}>
               {harvestPlace ? (
-                <View style={st.placeRow}>
+                <Pressable
+                  style={st.placeRow}
+                  disabled={!mapUrl}
+                  onPress={() => mapUrl && Linking.openURL(mapUrl)}
+                  accessibilityRole={mapUrl ? 'link' : undefined}
+                  accessibilityLabel={mapUrl ? `Grown and harvested at ${harvestPlace}. Open in Google Maps` : undefined}>
                   <Ionicons name="location-outline" size={16} color={colors.forest700} />
                   <Text style={st.place}>Grown and harvested at {harvestPlace}</Text>
-                </View>
+                  {mapUrl ? <Ionicons name="open-outline" size={14} color={colors.forest700} /> : null}
+                </Pressable>
               ) : null}
-              <Text style={st.desc}>
-                {product.description?.trim() || 'Naturally grown on our farm. Ask Bharath on WhatsApp if you’d like to know more.'}
-              </Text>
+              {/* Always three bullet points, never a paragraph (owner's rule, 2026-12-06) */}
+              <View style={st.points} accessibilityRole="list">
+                {product.points.map((point, i) => (
+                  <View key={i} style={st.point} testID="info-point">
+                    <View style={st.bullet}>
+                      <Ionicons name="leaf" size={11} color={colors.cream50} />
+                    </View>
+                    <Text style={st.pointText}>{point}</Text>
+                  </View>
+                ))}
+              </View>
             </ScrollView>
           </Pressable>
         ) : null}
@@ -114,7 +139,7 @@ export function ProductInfo({ product, harvestPlace, onClose }: { product: Produ
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => ({
   cell: { flex: 1, minWidth: 0 },
   row: {
     flexGrow: 1,
@@ -135,11 +160,14 @@ const st = StyleSheet.create({
   per: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
   outPill: { backgroundColor: colors.cream200, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill },
   outText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.soil500 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(15,36,22,0.45)', justifyContent: 'center', padding: 20 },
-  sheet: { backgroundColor: colors.cream50, borderRadius: radius.lg, padding: 20, gap: 14, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'center', padding: 20 },
+  sheet: { backgroundColor: colors.cream50, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.cream200, padding: 20, gap: 14, width: '100%', maxWidth: 520, alignSelf: 'center' },
   sheetHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
   sheetName: { fontFamily: fonts.display, fontSize: 22, color: colors.forest900 },
   placeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.sage100, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill },
   place: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
-  desc: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.ink },
-});
+  points: { gap: 10 },
+  point: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  bullet: { width: 20, height: 20, borderRadius: 10, marginTop: 1, backgroundColor: colors.forest700, alignItems: 'center', justifyContent: 'center' },
+  pointText: { flex: 1, fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.ink },
+}));

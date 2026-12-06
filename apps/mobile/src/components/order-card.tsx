@@ -3,13 +3,13 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Card, StatusPill } from '@/components/ui';
 import { deliveryLine, feeLabel } from '@/lib/delivery';
 import { money, qtyLabel, shortDate } from '@/lib/format';
 import type { Order } from '@/lib/types';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, themed } from '@/theme';
 
 /**
  * An order: items with quantities and how it's delivered. Customers see no produce prices;
@@ -54,7 +54,7 @@ export function OrderCard({ order, showPrices, children }: { order: Order; showP
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => ({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   id: { fontFamily: fonts.displayBold, fontSize: 17, color: colors.forest900 },
   date: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft, marginTop: 2 },
@@ -67,4 +67,4 @@ const st = StyleSheet.create({
   deliveryText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.forest900 },
   fee: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.forest800 },
   estimate: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
-});
+}));

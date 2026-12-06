@@ -1,17 +1,45 @@
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Button, Card, Field, Header, Loading, Notice, Screen } from '@/components/ui';
 import { displayPhone, friendlyError } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
 import { useCart } from '@/providers/cart';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, radius, setThemeMode, themed, useThemeMode } from '@/theme';
+
+/**
+ * Light / dark, at the top right of Account (owner's request, 2026-12-06): a sun and a moon, with the
+ * knob on the one in use. Remembered on this device; light is the default.
+ */
+function ThemeSwitch() {
+  const dark = useThemeMode() === 'dark';
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      // aria-checked, not accessibilityState: react-native-web only passes the former on to the page
+      aria-checked={dark}
+      accessibilityLabel="Dark mode"
+      onPress={() => setThemeMode(dark ? 'light' : 'dark')}
+      hitSlop={6}
+      style={({ pressed }) => [st.track, pressed && { opacity: 0.8 }]}>
+      {(['light', 'dark'] as const).map((side) => {
+        const on = (side === 'dark') === dark;
+        return (
+          <View key={side} style={[st.knob, on && st.knobOn]}>
+            <Ionicons name={side === 'dark' ? 'moon' : 'sunny'} size={17} color={on ? colors.cream50 : colors.inkSoft} />
+          </View>
+        );
+      })}
+    </Pressable>
+  );
+}
 
 export default function Account() {
   const { session, profile, refreshProfile, signOut } = useAuth();
@@ -73,7 +101,7 @@ export default function Account() {
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled">
-          <Header title="Account" />
+          <Header title="Account" right={<ThemeSwitch />} />
 
           <View style={st.body}>
             {!profile ? (
@@ -134,7 +162,7 @@ export default function Account() {
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => ({
   wrap: { paddingBottom: 40, maxWidth: 560, width: '100%', alignSelf: 'center' },
   body: { paddingHorizontal: 20, gap: 16 },
   section: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.forest900 },
@@ -142,4 +170,7 @@ const st = StyleSheet.create({
   phone: { fontFamily: fonts.displayBold, fontSize: 22, color: colors.forest900, letterSpacing: 0.5 },
   muted: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },
   link: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest700, textDecorationLine: 'underline' },
-});
+  track: { flexDirection: 'row', gap: 2, padding: 3, marginBottom: 2, borderRadius: radius.pill, backgroundColor: colors.cream200, borderWidth: 1, borderColor: colors.cream300 },
+  knob: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  knobOn: { backgroundColor: colors.forest800 },
+}));

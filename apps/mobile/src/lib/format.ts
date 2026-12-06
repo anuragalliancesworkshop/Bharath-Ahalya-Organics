@@ -39,13 +39,14 @@ export function perUnit(unit: Unit): string {
   return unit === 'piece' ? 'each' : `per ${unit}`;
 }
 
-export const statusInfo: Record<OrderStatus, { label: string; bg: string; fg: string }> = {
-  placed: { label: 'Awaiting confirmation', bg: '#f0e4c8', fg: '#5e3d1f' },
-  confirmed: { label: 'Confirmed', bg: '#e4edd8', fg: '#275a34' },
-  harvesting: { label: 'Harvesting', bg: '#d6e6c6', fg: '#1c4427' },
-  out_for_delivery: { label: 'Out for delivery', bg: '#f6dca0', fg: '#5e3d1f' },
-  delivered: { label: 'Delivered', bg: '#275a34', fg: '#fcf8ef' },
-  cancelled: { label: 'Cancelled', bg: '#f1d5cd', fg: '#8c3424' },
+/** Each status's name. Its pill's colours (light and dark) are in theme.ts (statusColors). */
+export const statusInfo: Record<OrderStatus, { label: string }> = {
+  placed: { label: 'Awaiting confirmation' },
+  confirmed: { label: 'Confirmed' },
+  harvesting: { label: 'Harvesting' },
+  out_for_delivery: { label: 'Out for delivery' },
+  delivered: { label: 'Delivered' },
+  cancelled: { label: 'Cancelled' },
 };
 
 /** The next step in the order's life, for Bharath's admin screen. */

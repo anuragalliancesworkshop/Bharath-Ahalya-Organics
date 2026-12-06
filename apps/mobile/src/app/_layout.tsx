@@ -13,12 +13,13 @@ import { Platform } from 'react-native';
 import { Loading } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/providers/auth';
 import { CartProvider } from '@/providers/cart';
-import { colors } from '@/theme';
+import { useColors, useThemeMode } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
   const { loading, session } = useAuth();
+  const colors = useColors();
   const [fontsLoaded] = useFonts({
     Fraunces_700Bold,
     Fraunces_700Bold_Italic,
@@ -60,11 +61,14 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  // Light or dark (Account → the sun / moon button). On a switch the screens are drawn again from
+  // scratch in the new colours (theme.ts explains why); sign-in and the cart are kept, above.
+  const mode = useThemeMode();
   return (
     <AuthProvider>
       <CartProvider>
-        <StatusBar style="dark" />
-        <RootNavigator />
+        <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+        <RootNavigator key={mode} />
       </CartProvider>
     </AuthProvider>
   );

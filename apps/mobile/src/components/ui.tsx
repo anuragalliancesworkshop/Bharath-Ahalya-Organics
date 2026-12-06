@@ -5,22 +5,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type StyleProp,
-  type TextInputProps,
-  type ViewStyle,
-} from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { qtyLabel, statusInfo } from '@/lib/format';
 import type { OrderStatus, Unit } from '@/lib/types';
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, radius, statusColors, themed } from '@/theme';
 
 /* ── Layout ───────────────────────────────────────────── */
 
@@ -120,7 +110,7 @@ export function Button({
   icon?: ComponentProps<typeof Ionicons>['name'];
   style?: StyleProp<ViewStyle>;
 }) {
-  const v = buttonVariants[variant];
+  const v = buttonVariants()[variant];
   const off = disabled || loading;
   return (
     <Pressable
@@ -139,12 +129,13 @@ export function Button({
   );
 }
 
-const buttonVariants: Record<Variant, { bg: string; fg: string; border: string }> = {
+/** In the current colours (light or dark), so made when drawn */
+const buttonVariants = (): Record<Variant, { bg: string; fg: string; border: string }> => ({
   primary: { bg: colors.forest800, fg: colors.cream50, border: colors.forest800 },
   sun: { bg: colors.turmeric500, fg: colors.forest950, border: colors.turmeric500 },
   ghost: { bg: 'transparent', fg: colors.forest800, border: colors.forest800 },
   danger: { bg: 'transparent', fg: colors.tomato500, border: colors.tomato500 },
-};
+});
 
 export function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
@@ -164,7 +155,7 @@ export function Field({ label, hint, ...input }: TextInputProps & { label: strin
   return (
     <View style={{ gap: 6 }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput placeholderTextColor="#8f9a8f" style={[s.input, input.multiline && { minHeight: 84, textAlignVertical: 'top' }]} {...input} />
+      <TextInput placeholderTextColor={colors.placeholder} style={[s.input, input.multiline && { minHeight: 84, textAlignVertical: 'top' }]} {...input} />
       {hint ? <Text style={s.hint}>{hint}</Text> : null}
     </View>
   );
@@ -172,9 +163,9 @@ export function Field({ label, hint, ...input }: TextInputProps & { label: strin
 
 export function Notice({ text, tone = 'error' }: { text: string; tone?: 'error' | 'success' | 'info' }) {
   const palette = {
-    error: { bg: '#f8e1da', fg: '#8c3424', icon: 'alert-circle' as const },
+    error: { bg: colors.errorBg, fg: colors.errorFg, icon: 'alert-circle' as const },
     success: { bg: colors.sage100, fg: colors.forest800, icon: 'checkmark-circle' as const },
-    info: { bg: '#f6e7c4', fg: colors.soil500, icon: 'information-circle' as const },
+    info: { bg: colors.infoBg, fg: colors.soil500, icon: 'information-circle' as const },
   }[tone];
   return (
     <View style={[s.notice, { backgroundColor: palette.bg }]}>
@@ -238,10 +229,10 @@ export function ProductThumb({ emoji, photo, size = 56 }: { emoji: string | null
 }
 
 export function StatusPill({ status }: { status: OrderStatus }) {
-  const info = statusInfo[status];
+  const tint = statusColors[status];
   return (
-    <View style={[s.pill, { backgroundColor: info.bg }]}>
-      <Text style={[s.pillText, { color: info.fg }]}>{info.label}</Text>
+    <View style={[s.pill, { backgroundColor: tint.bg }]}>
+      <Text style={[s.pillText, { color: tint.fg }]}>{statusInfo[status].label}</Text>
     </View>
   );
 }
@@ -281,7 +272,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 
 /* ── Styles ───────────────────────────────────────────── */
 
-export const s = StyleSheet.create({
+export const s = themed(() => ({
   header: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 },
   backBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 10, maxWidth: 760, width: '100%', alignSelf: 'center' },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.cream50, alignItems: 'center', justifyContent: 'center' },
@@ -313,4 +304,4 @@ export const s = StyleSheet.create({
   loadingInline: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
   loadingText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkSoft },
   card: { backgroundColor: colors.cream50, borderRadius: radius.md, padding: 16, borderWidth: 1, borderColor: colors.cream200 },
-});
+}));

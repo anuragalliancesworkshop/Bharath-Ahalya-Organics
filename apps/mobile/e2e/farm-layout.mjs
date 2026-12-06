@@ -3,7 +3,8 @@
 
 // Layout check of the Farm (admin) tab on a narrow phone, a phone and a laptop: the section buttons
 // (Orders, Products, Categories, Settings) must be fully visible, never covered by the section below;
-// each product's price box and stock switch must sit on one line, on screen; each delivery area's two
+// each product's price box and stock switch must sit on one line, on screen, with its "shown in the
+// shop" switch on screen below them; each delivery area's two
 // fee boxes (usual delivery, chosen date & time) side by side, on screen; and on a laptop the
 // heading, buttons and cards must line up in one column.
 //
@@ -57,6 +58,12 @@ const productRowProblems = (page) =>
       const b = sw.getBoundingClientRect();
       if (Math.abs((a.top + a.height / 2) - (b.top + b.height / 2)) > 8) out.push(name + ': price and stock switch on different lines');
       if (b.right > innerWidth || a.right > innerWidth) out.push(name + ': runs off the screen');
+      // The "shown in the shop" switch (owner's request, 2026-12-06: hide a product out of season)
+      const shown = document.querySelector('[aria-label="' + CSS.escape(name) + ' shown in the shop"]');
+      if (!shown) { out.push(name + ': no "shown in the shop" switch'); continue; }
+      const c = shown.getBoundingClientRect();
+      if (!c.width || c.right > innerWidth || c.left < 0) out.push(name + ': "shown in the shop" switch off the screen');
+      if (c.top < b.bottom - 2) out.push(name + ': "shown in the shop" switch overlaps the price line');
     }
     return { checked: document.querySelectorAll('[aria-label^="Price of "]').length, problems: out };
   })()`);

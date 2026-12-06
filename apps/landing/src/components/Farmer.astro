@@ -3,6 +3,7 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 import { farm } from "@ahalya/brand/farm";
 import { bharath, neighbours, showPhone, telLink } from "../data/farmers";
+import { contact } from "../lib/contact";
 const { name, yearsFarming } = farm.farmer;
 const first = name.split(" ")[0];
 /** "Prakash" → "farmer-prakash", the id of their card */
@@ -26,6 +27,21 @@ const sprouts = furrows.flatMap((f, i) =>
     }))
     .filter((p, j) => p.x > -10 && p.x < 410 && (i + j) % 2 === 0),
 );
+
+// Night only (the night view, styles/night.css): stars, none on the moon, and fireflies over the field.
+const stars = Array.from({ length: 34 }, (_, i) => ({
+  x: (i * 113 + 19) % 400,
+  y: 12 + ((i * 59) % 220),
+  r: 0.9 + (i % 3) * 0.5,
+  d: ((i * 0.41) % 3).toFixed(2),
+})).filter((s) => Math.hypot(s.x - 292, s.y - 118) > 58);
+const fireflies = [
+  { x: 64, y: 372, d: 0 },
+  { x: 250, y: 360, d: 0.9 },
+  { x: 330, y: 410, d: 1.7 },
+  { x: 110, y: 430, d: 2.4 },
+  { x: 368, y: 352, d: 3.1 },
+];
 ---
 
 <section class="farmer" id="farmer">
@@ -36,19 +52,22 @@ const sprouts = furrows.flatMap((f, i) =>
           <svg class="scene" viewBox="0 0 400 500" role="img" aria-label="Illustration: a little kid waving from the fields, a small basket of produce in hand">
             <defs>
               <linearGradient id="fm-sky" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#fcf8ef" />
-                <stop offset="0.42" stop-color="#f8ead0" />
-                <stop offset="0.68" stop-color="#f3d9a6" />
+                <stop class="sky-0" offset="0" stop-color="#fcf8ef" />
+                <stop class="sky-1" offset="0.42" stop-color="#f8ead0" />
+                <stop class="sky-2" offset="0.68" stop-color="#f3d9a6" />
               </linearGradient>
               <radialGradient id="fm-glow">
-                <stop offset="0" stop-color="#f0c46a" stop-opacity="0.9" />
-                <stop offset="1" stop-color="#f0c46a" stop-opacity="0" />
+                <stop class="glow-0" offset="0" stop-color="#f0c46a" stop-opacity="0.9" />
+                <stop class="glow-1" offset="1" stop-color="#f0c46a" stop-opacity="0" />
               </radialGradient>
               <clipPath id="fm-mid"><path d="M0 300 C 90 272, 180 278, 250 290 S 350 276, 400 286 V500 H0Z" /></clipPath>
               <clipPath id="fm-front"><path d={`M0 ${fieldTop + 18} C 100 ${fieldTop - 4}, 220 ${fieldTop - 2}, 300 ${fieldTop + 8} S 380 ${fieldTop + 4}, 400 ${fieldTop} V500 H0Z`} /></clipPath>
             </defs>
 
             <rect width="400" height="500" fill="url(#fm-sky)" />
+            <g class="stars">
+              {stars.map((s) => <circle cx={s.x} cy={s.y} r={s.r} style={`animation-delay:-${s.d}s`} />)}
+            </g>
 
             <!-- sun -->
             <circle class="glow" cx="292" cy="118" r="96" fill="url(#fm-glow)" />
@@ -57,8 +76,13 @@ const sprouts = furrows.flatMap((f, i) =>
                 <rect x="290" y="48" width="4" height="20" rx="2" fill="#e8b04c" opacity="0.6" transform={`rotate(${i * 30} 292 118)`} />
               ))}
             </g>
-            <circle cx="292" cy="118" r="38" fill="#eeb94f" />
-            <circle cx="292" cy="118" r="38" fill="none" stroke="#d99a2b" stroke-width="2.5" stroke-dasharray="3 7" />
+            <circle class="sun" cx="292" cy="118" r="38" fill="#eeb94f" />
+            <circle class="sun-ring" cx="292" cy="118" r="38" fill="none" stroke="#d99a2b" stroke-width="2.5" stroke-dasharray="3 7" />
+            <g class="craters">
+              <circle cx="281" cy="106" r="6.5" />
+              <circle cx="304" cy="128" r="4.5" />
+              <circle cx="299" cy="104" r="3" />
+            </g>
 
             <!-- clouds and birds -->
             <g class="cloud" style="--t:46s;--o:-12s">
@@ -75,7 +99,7 @@ const sprouts = furrows.flatMap((f, i) =>
             </g>
 
             <!-- far hills -->
-            <path d="M0 262 C 70 236, 140 244, 200 252 S 320 232, 400 246 V500 H0Z" fill="#bcd2a8" />
+            <path class="hill-far" d="M0 262 C 70 236, 140 244, 200 252 S 320 232, 400 246 V500 H0Z" fill="#bcd2a8" />
             {[
               { x: 40, y: 246, r: 9 },
               { x: 57, y: 250, r: 6 },
@@ -83,91 +107,94 @@ const sprouts = furrows.flatMap((f, i) =>
               { x: 371, y: 242, r: 7 },
             ].map((t) => (
               <g>
-                <rect x={t.x - 1.5} y={t.y} width="3" height={t.r} fill="#356b40" />
-                <circle cx={t.x} cy={t.y} r={t.r} fill="#7fa66a" />
+                <rect class="trunk" x={t.x - 1.5} y={t.y} width="3" height={t.r} fill="#356b40" />
+                <circle class="crown" cx={t.x} cy={t.y} r={t.r} fill="#7fa66a" />
               </g>
             ))}
 
             <!-- middle field with the farmhouse -->
-            <path d="M0 300 C 90 272, 180 278, 250 290 S 350 276, 400 286 V500 H0Z" fill="#7fa66a" />
-            <g clip-path="url(#fm-mid)" stroke="#9dbb88" stroke-width="4" fill="none">
+            <path class="field-mid" d="M0 300 C 90 272, 180 278, 250 290 S 350 276, 400 286 V500 H0Z" fill="#7fa66a" />
+            <g class="stripes" clip-path="url(#fm-mid)" stroke="#9dbb88" stroke-width="4" fill="none">
               {[0, 13, 26, 39].map((o) => (
                 <path d={`M0 ${316 + o} C 90 ${288 + o}, 180 ${294 + o}, 250 ${306 + o} S 350 ${292 + o}, 400 ${302 + o}`} />
               ))}
             </g>
             <g>
-              <rect x="281" y="262" width="4" height="26" fill="#1c4427" />
-              <circle cx="283" cy="262" r="12" fill="#356b40" />
-              <rect x="296" y="272" width="32" height="20" fill="#1c4427" />
-              <polygon points="291,274 312,257 333,274" fill="#15321e" />
-              <rect x="309" y="281" width="6" height="11" fill="#bcd2a8" />
-              <rect x="300" y="277" width="5" height="5" fill="#f6eedd" />
-              <rect x="319" y="277" width="5" height="5" fill="#f6eedd" />
-              <rect x="334" y="281" width="22" height="1.8" fill="#15321e" />
-              <rect x="334" y="286" width="22" height="1.8" fill="#15321e" />
-              {[336, 345, 354].map((x) => <rect x={x} y="278" width="1.8" height="12" fill="#15321e" />)}
+              <rect class="trunk-dark" x="281" y="262" width="4" height="26" fill="#1c4427" />
+              <circle class="tree" cx="283" cy="262" r="12" fill="#356b40" />
+              <rect class="house" x="296" y="272" width="32" height="20" fill="#1c4427" />
+              <polygon class="roof" points="291,274 312,257 333,274" fill="#15321e" />
+              <rect class="door" x="309" y="281" width="6" height="11" fill="#bcd2a8" />
+              <rect class="window" x="300" y="277" width="5" height="5" fill="#f6eedd" />
+              <rect class="window" x="319" y="277" width="5" height="5" fill="#f6eedd" />
+              <rect class="fence" x="334" y="281" width="22" height="1.8" fill="#15321e" />
+              <rect class="fence" x="334" y="286" width="22" height="1.8" fill="#15321e" />
+              {[336, 345, 354].map((x) => <rect class="fence" x={x} y="278" width="1.8" height="12" fill="#15321e" />)}
             </g>
 
             <!-- front field: furrows and sprouts -->
-            <path d={`M0 ${fieldTop + 18} C 100 ${fieldTop - 4}, 220 ${fieldTop - 2}, 300 ${fieldTop + 8} S 380 ${fieldTop + 4}, 400 ${fieldTop} V500 H0Z`} fill="#275a34" />
-            <g clip-path="url(#fm-front)" stroke="#1c4427" stroke-width="3.5">
+            <path d={`M0 ${fieldTop + 18} C 100 ${fieldTop - 4}, 220 ${fieldTop - 2}, 300 ${fieldTop + 8} S 380 ${fieldTop + 4}, 400 ${fieldTop} V500 H0Z`} fill="#275a34" class="field-front" />
+            <g class="furrows" clip-path="url(#fm-front)" stroke="#1c4427" stroke-width="3.5">
               {furrows.map((f) => <line x1={f.x1} y1={fieldTop - 10} x2={f.x2} y2="500" />)}
             </g>
             <g clip-path="url(#fm-front)">
               {sprouts.map((p) => (
                 <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${p.s.toFixed(2)})`}>
                   <g class="sway" style={`animation-delay:-${p.d}s`}>
-                    <path d="M0 0 V-18" stroke="#bcd2a8" stroke-width="2.4" stroke-linecap="round" />
-                    <path d="M0 -10 C -3 -20, -13 -21, -16 -17 C -12 -10, -5 -8, 0 -10Z" fill="#9dbb88" />
-                    <path d="M0 -15 C 3 -26, 14 -27, 17 -22 C 13 -15, 5 -13, 0 -15Z" fill="#bcd2a8" />
+                    <path class="stem" d="M0 0 V-18" stroke="#bcd2a8" stroke-width="2.4" stroke-linecap="round" />
+                    <path class="leaf-a" d="M0 -10 C -3 -20, -13 -21, -16 -17 C -12 -10, -5 -8, 0 -10Z" fill="#9dbb88" />
+                    <path class="leaf-b" d="M0 -15 C 3 -26, 14 -27, 17 -22 C 13 -15, 5 -13, 0 -15Z" fill="#bcd2a8" />
                   </g>
                 </g>
               ))}
             </g>
 
-            <!-- a cute little kid, about four (owner's requests, 2026-12-06): fair skin, a big round head,
-                 soft brown hair with a side fringe (nothing standing up), a yellow T-shirt and green
-                 dungarees. Waves with one hand and carries a small basket of produce in the other.
-                 Feet at (0,0); drawn a little bigger than life so the face reads on a phone. -->
-            <ellipse cx="158" cy="451" rx="30" ry="5.5" fill="#0f2416" opacity="0.35" />
-            <g transform="translate(156 450) scale(1.12)">
+            <!-- a cute little kid, about four (owner's requests, 2026-12-06): a fair, wheatish Indian
+                 complexion, a big round head, soft black hair with a side fringe (nothing standing up),
+                 a mustard T-shirt, green dungarees and brown shoes. One hand waves (an open hand: four
+                 fingers and a thumb); the other grips the handle of a small basket of produce.
+                 Skin has a thin darker outline so fingers read even when small. Feet at (0,0). -->
+            <ellipse cx="158" cy="451" rx="36" ry="6.5" fill="#0f2416" opacity="0.35" />
+            <g transform="translate(156 450) scale(1.3)">
               <g class="farmer">
-                <!-- little red shoes and short, chubby legs -->
-                <rect x="-11" y="-17" width="8" height="15" rx="4" fill="#f6cfb4" />
-                <rect x="3" y="-17" width="8" height="15" rx="4" fill="#f6cfb4" />
-                <path d="M-15 -1 Q-15 -6 -7 -6 Q-2 -6 -2 -1 Z" fill="#c8553d" />
-                <path d="M15 -1 Q15 -6 7 -6 Q2 -6 2 -1 Z" fill="#c8553d" />
+                <!-- short, chubby legs (outline, then skin) and little brown shoes -->
+                <path d="M-7 -16 V-4 M7 -16 V-4" stroke="#b47a52" stroke-width="8.6" stroke-linecap="round" />
+                <path d="M-7 -16 V-4 M7 -16 V-4" stroke="#e8b68c" stroke-width="7" stroke-linecap="round" />
+                <path d="M-15 -0.5 Q-15 -6 -7 -6 Q-1.6 -6 -1.6 -0.5 Z" fill="#6b4423" />
+                <path d="M15 -0.5 Q15 -6 7 -6 Q1.6 -6 1.6 -0.5 Z" fill="#6b4423" />
+                <path d="M-12.5 -3.6 Q-9.5 -5 -6.5 -4.4 M12.5 -3.6 Q9.5 -5 6.5 -4.4" stroke="#8a5a2b" stroke-width="0.9" fill="none" stroke-linecap="round" />
 
                 <!-- T-shirt, then dungarees over it -->
-                <path d="M-14.5 -57 Q-19 -46 -16.5 -31 L16.5 -31 Q19 -46 14.5 -57 Q8 -61 0 -61 Q-8 -61 -14.5 -57 Z" fill="#f0c46a" />
+                <path d="M-14.5 -57 Q-19 -46 -16.5 -31 L16.5 -31 Q19 -46 14.5 -57 Q8 -61 0 -61 Q-8 -61 -14.5 -57 Z" fill="#e2ac55" />
                 <path d="M-17 -35 H17 L17.5 -13 Q10 -10.5 2 -13 L0 -19 L-2 -13 Q-10 -10.5 -17.5 -13 Z" fill="#356b40" />
                 <rect x="-10" y="-49" width="20" height="16" rx="3.5" fill="#356b40" />
                 <path d="M-8.5 -48 L-11.5 -58 M8.5 -48 L11.5 -58" stroke="#356b40" stroke-width="3.6" stroke-linecap="round" />
                 <rect x="-4" y="-44.5" width="8" height="6" rx="1.5" fill="none" stroke="#275a34" stroke-width="1.2" />
-                <circle cx="-7" cy="-46" r="1.5" fill="#f0c46a" />
-                <circle cx="7" cy="-46" r="1.5" fill="#f0c46a" />
+                <circle cx="-7" cy="-46" r="1.5" fill="#e2ac55" />
+                <circle cx="7" cy="-46" r="1.5" fill="#e2ac55" />
 
-                <!-- the head: ears, a round face, soft hair with a side-swept fringe -->
-                <circle cx="-22.5" cy="-81" r="4.6" fill="#f6cfb4" />
-                <circle cx="22.5" cy="-81" r="4.6" fill="#f6cfb4" />
-                <circle cx="0" cy="-82" r="23" fill="#fcdcc6" />
-                <path d="M-24 -79 C -27 -100, -14 -110.5, 0 -110.5 C 14 -110.5, 27 -100, 24 -79 C 22.5 -86, 20 -92, 14 -94.5 C 8 -96, 3 -93, -3 -95 C -10 -97.5, -16 -96, -20 -90 C -22 -87, -23.5 -83, -24 -79 Z" fill="#9b6534" />
-                <path d="M-13 -103.5 Q-2 -108.5 10 -104.5" stroke="#c08a4f" stroke-width="2.2" fill="none" stroke-linecap="round" opacity="0.8" />
+                <!-- the head: ears, a round face, soft black hair with a side-swept fringe -->
+                <circle cx="-22.5" cy="-81" r="4.8" fill="#e8b68c" stroke="#b47a52" stroke-width="0.9" />
+                <circle cx="22.5" cy="-81" r="4.8" fill="#e8b68c" stroke="#b47a52" stroke-width="0.9" />
+                <path d="M-23.4 -83.2 Q-20.8 -81 -22.8 -78.6 M23.4 -83.2 Q20.8 -81 22.8 -78.6" stroke="#c48a60" stroke-width="1" fill="none" stroke-linecap="round" />
+                <circle cx="0" cy="-82" r="23" fill="#eebf98" stroke="#b47a52" stroke-width="0.9" />
+                <path d="M-24 -79 C -27 -100, -14 -110.5, 0 -110.5 C 14 -110.5, 27 -100, 24 -79 C 22.5 -86, 20 -92, 14 -94.5 C 8 -96, 3 -93, -3 -95 C -10 -97.5, -16 -96, -20 -90 C -22 -87, -23.5 -83, -24 -79 Z" fill="#1f1713" />
+                <path d="M-13 -103.5 Q-2 -108.5 10 -104.5" stroke="#4a3a30" stroke-width="2.2" fill="none" stroke-linecap="round" />
 
-                <!-- big shiny eyes, rosy cheeks, a button nose and a happy smile -->
-                <path d="M-11.5 -87.6 Q-8 -89.8 -4.5 -87.6 M4.5 -87.6 Q8 -89.8 11.5 -87.6" stroke="#9b6534" stroke-width="1.4" fill="none" stroke-linecap="round" />
-                <ellipse cx="-8" cy="-80" rx="3.4" ry="4" fill="#2a1d14" />
-                <ellipse cx="8" cy="-80" rx="3.4" ry="4" fill="#2a1d14" />
+                <!-- big shiny eyes, soft cheeks, a button nose and a happy smile -->
+                <path d="M-11.5 -87.8 Q-8 -90 -4.5 -87.8 M4.5 -87.8 Q8 -90 11.5 -87.8" stroke="#1f1713" stroke-width="1.5" fill="none" stroke-linecap="round" />
+                <ellipse cx="-8" cy="-80" rx="3.4" ry="4" fill="#24160f" />
+                <ellipse cx="8" cy="-80" rx="3.4" ry="4" fill="#24160f" />
                 <circle cx="-6.8" cy="-81.6" r="1.35" fill="#fff" />
                 <circle cx="9.2" cy="-81.6" r="1.35" fill="#fff" />
                 <circle cx="-9" cy="-78.6" r="0.6" fill="#fff" />
                 <circle cx="7" cy="-78.6" r="0.6" fill="#fff" />
-                <ellipse cx="-14" cy="-73" rx="4.4" ry="2.9" fill="#f28b82" opacity="0.55" />
-                <ellipse cx="14" cy="-73" rx="4.4" ry="2.9" fill="#f28b82" opacity="0.55" />
-                <path d="M-1.4 -75 Q0 -73.6 1.4 -75" stroke="#d9967a" stroke-width="1.3" fill="none" stroke-linecap="round" />
-                <path d="M-4.8 -70.5 Q0 -64 4.8 -70.5 Q0 -69 -4.8 -70.5 Z" fill="#b5483a" />
+                <ellipse cx="-14" cy="-73" rx="4.4" ry="2.9" fill="#d97f66" opacity="0.4" />
+                <ellipse cx="14" cy="-73" rx="4.4" ry="2.9" fill="#d97f66" opacity="0.4" />
+                <path d="M-1.4 -75 Q0 -73.6 1.4 -75" stroke="#b47a52" stroke-width="1.3" fill="none" stroke-linecap="round" />
+                <path d="M-4.8 -70.5 Q0 -64 4.8 -70.5 Q0 -69 -4.8 -70.5 Z" fill="#963c30" />
 
-                <!-- a small basket of produce, hanging from one hand -->
+                <!-- a small basket of produce, held by its handle -->
                 <path d="M13 -27 Q21.5 -46 30 -27" stroke="#5e3d1f" stroke-width="2" fill="none" />
                 <path d="M23.5 -27 C 22 -35, 29 -37, 30 -29 Z" fill="#7fa66a" />
                 <circle cx="17.5" cy="-28.5" r="4.2" fill="#c8553d" />
@@ -175,20 +202,39 @@ const sprouts = furrows.flatMap((f, i) =>
                 <path d="M11 -27 H32 L29.5 -14 Q21.5 -11.8 13.5 -14 Z" fill="#8a5a2b" />
                 <path d="M12 -22 H31 M13 -17.6 H30" stroke="#5e3d1f" stroke-width="1.1" />
                 <rect x="10" y="-29.5" width="23" height="3.6" rx="1.8" fill="#5e3d1f" />
-                <path d="M14 -56 L18 -49" stroke="#f0c46a" stroke-width="8" stroke-linecap="round" />
-                <path d="M18 -49 L21 -41" stroke="#f6cfb4" stroke-width="6" stroke-linecap="round" />
-                <circle cx="21.5" cy="-39" r="4" fill="#f6cfb4" />
+                <path d="M14 -56 L18 -49" stroke="#e2ac55" stroke-width="8" stroke-linecap="round" />
+                <path d="M18 -49 L20.6 -43" stroke="#b47a52" stroke-width="7.2" stroke-linecap="round" />
+                <path d="M18 -49 L20.6 -43" stroke="#e8b68c" stroke-width="5.8" stroke-linecap="round" />
+                <!-- the hand round the handle: a fist, its fingers curled over the handle, the thumb on top -->
+                <rect x="16.9" y="-43" width="9.2" height="8" rx="3.4" fill="#e8b68c" stroke="#b47a52" stroke-width="0.9" />
+                <path d="M19.2 -38.9 V-35.6 M21.5 -39.1 V-35.4 M23.8 -38.9 V-35.6" stroke="#b47a52" stroke-width="0.8" stroke-linecap="round" />
+                <path d="M17.8 -40.2 Q21.5 -42.4 25.2 -40.2" stroke="#b47a52" stroke-width="0.85" fill="none" stroke-linecap="round" />
 
                 <!-- the waving arm: drawn from the shoulder (0,0) so it can swing about it -->
                 <g transform="translate(-14 -56)">
                   <g class="wave">
-                    <path d="M0 0 L-8 -4" stroke="#f0c46a" stroke-width="8" stroke-linecap="round" />
-                    <path d="M-8 -4 L-16 -17" stroke="#f6cfb4" stroke-width="6" stroke-linecap="round" />
-                    <circle cx="-17.5" cy="-20.5" r="4.4" fill="#f6cfb4" />
-                    <path d="M-21 -23 L-22.8 -26.6 M-18.6 -24.6 L-19.3 -28.6 M-16 -24.6 L-15.7 -28.4" stroke="#f6cfb4" stroke-width="2.3" stroke-linecap="round" />
+                    <path d="M0 0 L-9 -2.5" stroke="#e2ac55" stroke-width="8" stroke-linecap="round" />
+                    <path d="M-9 -2.5 L-21 -11" stroke="#b47a52" stroke-width="7.2" stroke-linecap="round" />
+                    <path d="M-9 -2.5 L-21 -11" stroke="#e8b68c" stroke-width="5.8" stroke-linecap="round" />
+                    <!-- an open hand, palm out: four fingers and a thumb (the thumb towards his face) -->
+                    <g transform="translate(-25.4 -16.8) rotate(-42) scale(1.15)">
+                      <path
+                        d="M-3.6 5.4 C -4.8 4 -4.6 1 -4.55 -1.5 L -4.55 -6.3 a 1.1 1.1 0 0 1 2.2 0 L -2.35 -2.6 L -2.25 -7.5 a 1.1 1.1 0 0 1 2.2 0 L -0.05 -2.8 L 0.05 -7.1 a 1.1 1.1 0 0 1 2.2 0 L 2.25 -2.6 L 2.35 -5.5 a 1.1 1.1 0 0 1 2.2 0 L 4.55 -1 L 4.7 0.4 C 5.6 -0.6 6.6 -1.6 7.4 -1.2 C 8.4 -0.6 7.8 0.8 7 1.4 C 6 2.4 5.2 3.6 4 5 C 3 6 -2.6 6.4 -3.6 5.4 Z"
+                        fill="#e8b68c"
+                        stroke="#b47a52"
+                        stroke-width="0.75"
+                        stroke-linejoin="round"
+                      />
+                      <path d="M-1.6 2.6 Q0.6 3.6 2.6 2.2" stroke="#c48a60" stroke-width="0.6" fill="none" stroke-linecap="round" />
+                    </g>
                   </g>
                 </g>
               </g>
+            </g>
+
+            <!-- night only: fireflies (the butterfly is asleep) -->
+            <g class="fireflies">
+              {fireflies.map((f) => <circle cx={f.x} cy={f.y} r="2.6" style={`animation-delay:-${f.d}s`} />)}
             </g>
 
             <!-- a butterfly visiting the sprouts -->
@@ -234,6 +280,22 @@ const sprouts = furrows.flatMap((f, i) =>
         <p>"If I wouldn't feed it to my own family, it doesn't leave my farm."</p>
         <cite class="hand">— {name}</cite>
       </blockquote>
+
+      <!-- Where the farm is (Farm → Settings in the app: harvest place and its Google Maps link) -->
+      {
+        contact.harvestMap && (
+          <a class="farm-map" href={contact.harvestMap} target="_blank" rel="noopener" data-reveal style="--delay:.27s">
+            <span class="farm-map__pin" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 22s7-6.6 7-12.2A7 7 0 0 0 5 9.8C5 15.4 12 22 12 22z" /><circle cx="12" cy="9.8" r="2.6" /></svg>
+            </span>
+            <span class="farm-map__text">
+              <span class="farm-map__kicker">The farm</span>
+              <strong>{contact.harvestPlace ? `${contact.harvestPlace}, where it's all grown` : "Where it's all grown"}</strong>
+              <span class="farm-map__go">See it on Google Maps ↗</span>
+            </span>
+          </a>
+        )
+      }
 
       <!-- Two neighbouring farmers (website only; not part of Ahalya Organics), as tiles like the app's
            category tiles: the tile shows only the name; tapping it opens a card with everything about them.
@@ -439,6 +501,7 @@ const sprouts = furrows.flatMap((f, i) =>
     animation: fm-wave 4.2s ease-in-out infinite;
   }
 
+  /* Mostly outwards (negative), only a little towards his face, so the hand never covers his ear */
   @keyframes fm-wave {
     0%,
     48%,
@@ -447,14 +510,14 @@ const sprouts = furrows.flatMap((f, i) =>
     }
     8%,
     24% {
-      transform: rotate(16deg);
+      transform: rotate(-14deg);
     }
     16%,
     32% {
-      transform: rotate(-8deg);
+      transform: rotate(6deg);
     }
     40% {
-      transform: rotate(6deg);
+      transform: rotate(-5deg);
     }
   }
 
@@ -582,6 +645,72 @@ const sprouts = furrows.flatMap((f, i) =>
     font-size: 1.5rem;
     font-style: normal;
     color: var(--forest-600);
+  }
+
+  /* Where the farm is: a card that opens Google Maps (colours from the tokens, so night.css re-colours it too) */
+  .farm-map {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin-top: 1.1rem;
+    padding: 0.85rem 1.1rem;
+    max-width: 36rem;
+    background: var(--cream-50);
+    border: 1.5px solid var(--cream-200);
+    border-radius: var(--radius-md);
+    color: var(--forest-900);
+    text-decoration: none;
+    transition: border-color 0.25s, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1.4);
+  }
+
+  .farm-map:hover {
+    border-color: var(--forest-700);
+    transform: translateY(-2px);
+  }
+
+  .farm-map__pin {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 50%;
+    background: var(--forest-700);
+  }
+
+  .farm-map__pin svg {
+    width: 1.35rem;
+    height: 1.35rem;
+    fill: var(--cream-50);
+  }
+
+  .farm-map__pin circle {
+    fill: var(--forest-700);
+  }
+
+  .farm-map__text {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+
+  .farm-map__kicker {
+    font-family: var(--font-label);
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--forest-600);
+  }
+
+  .farm-map strong {
+    font-size: 1.05rem;
+  }
+
+  .farm-map__go {
+    font-size: 0.9rem;
+    color: var(--soil-500);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   /* The neighbouring farmers: tiles, and the card each one opens */
