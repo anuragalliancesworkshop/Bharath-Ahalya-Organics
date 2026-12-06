@@ -64,7 +64,7 @@ export default function CategoryScreen() {
             <Empty icon="leaf-outline" title="Nothing here yet" text="Bharath hasn’t listed anything in this category. Pull down to refresh." />
           )
         }
-        renderItem={({ item }) => <ProductCellView cell={item} onInfo={setInfo} />}
+        renderItem={({ item }) => <ProductCellView cell={item} cols={cols} onInfo={setInfo} />}
       />
 
       <CartBar />

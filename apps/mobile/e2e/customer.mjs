@@ -12,81 +12,20 @@
 // 9000000301) is deleted at the end, which deletes its orders too. Test orders still use up order
 // numbers: see "Testing the app" in CLAUDE.md for resetting the counter.
 
-import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 import { launch, sleep } from './cdp.mjs';
+import { APP, apiDelete, apiToken, expect, runDir, serveDist, step } from './common.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
-// The same project the app uses (packages/brand/src/backend.ts), read as text.
-const backendTs = readFileSync(join(here, '..', '..', '..', 'packages', 'brand', 'src', 'backend.ts'), 'utf8');
-const SB = backendTs.match(/supabaseUrl:\s*"([^"]+)"/)[1];
-const KEY = backendTs.match(/supabaseKey:\s*"([^"]+)"/)[1];
 const PHONE = process.env.E2E_PHONE ?? '9000000301';
-const PORT = 4799;
-// E2E_URL tests a deployed copy instead, e.g. E2E_URL=https://ahalyaorganics-app.vercel.app node e2e/customer.mjs
-const APP = process.env.E2E_URL?.replace(/\/$/, '') ?? `http://localhost:${PORT}`;
-const run = join(tmpdir(), 'ahalya-e2e', new Date().toISOString().replace(/[:.]/g, '-'));
+const run = runDir('customer');
 const SHOTS = join(run, 'shots');
+const server = serveDist();
 
-/* ── Serve dist/ (a single-page app: unknown paths get index.html) ── */
-const dist = join(here, '..', 'dist');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.json': 'application/json' };
-const server = process.env.E2E_URL ? null : createServer(async (req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
-  let file = join(dist, path);
-  let body;
-  try {
-    body = await readFile(file);
-  } catch {
-    file = join(dist, 'index.html');
-    body = await readFile(file);
-  }
-  res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
-  res.end(body);
-}).listen(PORT);
-
-/* ── The account, through the API (for cleaning up) ── */
-async function apiToken(phone) {
-  const r = await fetch(`${SB}/auth/v1/token?grant_type=password`, {
-    method: 'POST',
-    headers: { apikey: KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ email: `${phone}@phone.ahalyaorganics.app`, password: `ahalya-phone-${phone}` }),
-  });
-  return r.ok ? (await r.json()).access_token : null;
-}
-async function apiDelete(phone) {
-  const token = await apiToken(phone);
-  if (!token) return 'no account';
-  const r = await fetch(`${SB}/rest/v1/rpc/delete_my_account`, {
-    method: 'POST',
-    headers: { apikey: KEY, authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: '{}',
-  });
-  return `deleted (HTTP ${r.status})`;
-}
-
-/* ── Steps ── */
 const timings = [];
-async function step(name, fn) {
-  try {
-    const note = await fn();
-    console.log(`PASS  ${name}${note ? `  (${note})` : ''}`);
-  } catch (e) {
-    console.log(`FAIL  ${name}: ${e.message}`);
-    throw e;
-  }
-}
 const spin = (label, w) => {
   timings.push({ label, ...w });
   return w.seenMs === null ? 'loading label not seen: the reply came first' : `loading label shown, done after ${w.goneMs} ms`;
-};
-const expect = (cond, msg) => {
-  if (!cond) throw new Error(msg);
 };
 const allTile = (page) => page.locate({ label: 'All,', prefix: true });
 
@@ -133,26 +72,47 @@ try {
     return `${adds} products with an Add button`;
   });
 
-  await step('Laptop width: all tiles in one row, products two to a row', async () => {
-    await page.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
-    await sleep(600);
-    await page.shot('04b-laptop');
-    const layout = await page.eval(`(() => {
-      const tiles = [...document.querySelectorAll('[aria-label$=" items"], [aria-label$=" item"]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
-      const adds = [...document.querySelectorAll('[aria-label="Add to cart"]')].map((e) => Math.round(e.getBoundingClientRect().left)).filter((x) => x > 0);
-      return { tiles: tiles.length, rows: new Set(tiles.map((r) => Math.round(r.top))).size, span: tiles.length ? Math.round(tiles.at(-1).right - tiles[0].left) : 0, columns: new Set(adds).size };
+  // Tile and product boxes, measured in the page (products: testID "product-row").
+  const measure = () =>
+    page.eval(`(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const tiles = [...document.querySelectorAll('[aria-label$=" items"], [aria-label$=" item"]')].map(box).filter((r) => r.width);
+      const rows = [...document.querySelectorAll('[data-testid="product-row"]')].map(box).filter((r) => r.width);
+      const w = (rs) => [...new Set(rs.map((r) => Math.round(r.width)))];
+      return { tiles: tiles.length, tileRows: new Set(tiles.map((r) => Math.round(r.top))).size, tileWidths: w(tiles),
+               productLefts: new Set(rows.map((r) => Math.round(r.left))).size, productWidths: w(rows) };
     })()`);
+  const at = async (width, shot) => {
+    await page.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    await sleep(600);
+    await page.shot(shot);
+    return measure();
+  };
+
+  await step('Narrow phone (360px): every tile the same width', async () => {
+    const m = await at(360, '04a-phone-360');
+    expect(m.tileWidths.length === 1, `tile widths differ: ${m.tileWidths.join(', ')}px`);
+    expect(m.productWidths.length === 1, `product widths differ: ${m.productWidths.join(', ')}px`);
+    return `${m.tiles} tiles, each ${m.tileWidths[0]}px; products ${m.productWidths[0]}px`;
+  });
+
+  await step('Laptop width: all tiles in one row, products two to a row, all aligned', async () => {
+    const m = await at(1366, '04b-laptop');
     await page.send('Emulation.setDeviceMetricsOverride', { width: 412, height: 900, deviceScaleFactor: 1, mobile: false });
     await sleep(400);
-    expect(layout.rows === 1, `tiles are on ${layout.rows} rows`);
-    expect(layout.columns === 2, `products are in ${layout.columns} column(s)`);
-    return `${layout.tiles} tiles in one row, ${layout.span}px wide; products in 2 columns`;
+    const phone = await measure();
+    expect(m.tileRows === 1, `tiles are on ${m.tileRows} rows`);
+    expect(m.tileWidths.length === 1, `tile widths differ: ${m.tileWidths.join(', ')}px`);
+    expect(m.productWidths.length === 1, `product widths differ: ${m.productWidths.join(', ')}px`);
+    expect(phone.tileWidths.length === 1, `at 412px, tile widths differ: ${phone.tileWidths.join(', ')}px`);
+    return `${m.tiles} tiles in one row, each ${m.tileWidths[0]}px; products ${m.productWidths[0]}px; phone tiles ${phone.tileWidths[0]}px`;
   });
 
   await step('All produce: prices, and ⓘ shows the harvest place', async () => {
     await page.click({ label: 'All,', prefix: true });
     await page.waitText('All produce');
     await page.waitText('₹');
+    await sleep(400);
     await page.shot('05-all');
     await page.click({ label: 'About', prefix: true });
     await page.waitText('Grown and harvested at');
@@ -196,7 +156,12 @@ try {
   await step('Second order with a chosen day and time: ₹300 even in a free area', async () => {
     await page.click({ text: 'Shop' });
     await page.click({ label: 'All,', prefix: true });
+    // Wait for the All produce page to settle: the shop home has Add buttons too, and a click during
+    // the page change can be lost.
+    await page.waitText('All produce');
+    await sleep(400);
     await page.click({ label: 'Add to cart' });
+    await page.waitText('1 item in your cart');
     await page.click({ text: 'View cart' });
     await page.click({ text: 'Checkout' });
     await page.waitText('Channapatna · Free');

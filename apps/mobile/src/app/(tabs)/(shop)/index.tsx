@@ -79,7 +79,12 @@ export default function ShopHome() {
               <>
                 {tileRows.map((row, r) => (
                   <View key={r} style={st.tileRow}>
-                    {row.map((t, i) => (t.name === null ? <View key={`blank-${i}`} style={{ flex: 1 }} /> : <CategoryTile key={t.name} tile={t} />))}
+                    {/* Every tile and blank sits in an identical bare cell, so all columns are exactly the same width. */}
+                    {row.map((t, i) => (
+                      <View key={t.name ?? `blank-${i}`} style={st.tileCell}>
+                        {t.name === null ? null : <CategoryTile tile={t} />}
+                      </View>
+                    ))}
                   </View>
                 ))}
                 <Text style={st.section}>Everything we have</Text>
@@ -94,7 +99,7 @@ export default function ShopHome() {
             <Empty icon="leaf-outline" title="Nothing here yet" text="Bharath hasn’t listed anything yet. Pull down to refresh." />
           )
         }
-        renderItem={({ item }) => <ProductCellView cell={item} onInfo={setInfo} />}
+        renderItem={({ item }) => <ProductCellView cell={item} cols={cols} onInfo={setInfo} />}
       />
       <CartBar />
       <ProductInfo product={info} harvestPlace={settings.harvest_place} onClose={() => setInfo(null)} />
@@ -124,8 +129,9 @@ function CategoryTile({ tile }: { tile: { name: string; emoji: string; count: nu
 const st = StyleSheet.create({
   list: { gap: 10, paddingHorizontal: 20, paddingTop: 20, maxWidth: SHOP_MAX_WIDTH, width: '100%', alignSelf: 'center' },
   tileRow: { flexDirection: 'row', gap: 12 },
+  tileCell: { flex: 1, minWidth: 0 },
   tile: {
-    flex: 1,
+    flexGrow: 1,
     minHeight: 150,
     padding: 16,
     gap: 4,

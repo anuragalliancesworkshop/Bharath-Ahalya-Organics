@@ -57,10 +57,12 @@ class Page {
     this.ws = new WebSocket(url);
     this.id = 0;
     this.pending = new Map();
+    this.listeners = new Map();
     /** Uncaught exceptions and console.error calls in the page. */
     this.errors = [];
     this.ws.onmessage = (m) => {
       const d = JSON.parse(m.data);
+      if (d.method && this.listeners.has(d.method)) for (const fn of this.listeners.get(d.method)) fn(d.params);
       if (d.id && this.pending.has(d.id)) {
         const { res, rej } = this.pending.get(d.id);
         this.pending.delete(d.id);
@@ -74,6 +76,34 @@ class Page {
   }
   open() {
     return new Promise((r) => (this.ws.onopen = r));
+  }
+  /** Listens for a DevTools event, e.g. on('Fetch.requestPaused', fn). */
+  on(method, fn) {
+    this.listeners.set(method, [...(this.listeners.get(method) ?? []), fn]);
+  }
+  /**
+   * Rewrites JSON replies whose URL contains `urlPart`, in this browser only (the server is untouched).
+   * Used to show admin-only screens for layout checks without real admin rights.
+   */
+  async rewriteJson(urlPart, edit) {
+    this.on('Fetch.requestPaused', async (p) => {
+      try {
+        const { body, base64Encoded } = await this.send('Fetch.getResponseBody', { requestId: p.requestId });
+        const text = base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body;
+        let json;
+        try {
+          json = JSON.parse(text);
+        } catch {
+          return this.send('Fetch.continueRequest', { requestId: p.requestId });
+        }
+        const out = Buffer.from(JSON.stringify(edit(json)), 'utf8').toString('base64');
+        const headers = (p.responseHeaders ?? []).filter((h) => !/^content-(length|encoding)$/i.test(h.name));
+        await this.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: p.responseStatusCode ?? 200, responseHeaders: headers, body: out });
+      } catch {
+        await this.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {});
+      }
+    });
+    await this.send('Fetch.enable', { patterns: [{ urlPattern: `*${urlPart}*`, requestStage: 'Response' }] });
   }
   send(method, params = {}) {
     const id = ++this.id;
@@ -115,12 +145,13 @@ class Page {
   /**
    * Finds a visible, uncovered element, scrolls it into view and returns its centre. q is one of
    * { text } (exact text), { text, contains: true }, { label } (aria-label; prefix: true to match the
-   * start) or { placeholder }; nth picks a later match.
+   * start) or { placeholder }; role limits it to that ARIA role (e.g. 'button'); nth picks a later match.
    */
   async locate(q) {
     return this.eval(`(() => {
       const q = ${JSON.stringify(q)};
       const ok = (el) => {
+        if (q.role && el.getAttribute('role') !== q.role) return false;
         const label = el.getAttribute('aria-label') || '';
         if (q.label !== undefined) return q.prefix ? label.startsWith(q.label) : label === q.label;
         if (q.placeholder !== undefined) return el.getAttribute('placeholder') === q.placeholder;

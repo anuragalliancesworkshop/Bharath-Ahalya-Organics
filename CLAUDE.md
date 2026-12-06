@@ -54,16 +54,24 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 ## Status (as of 2026-12-06)
 
-- **Database moved to Mumbai (2026-12-06, owner's decision; in the code, not yet pushed):**
+- **Database moved to Mumbai (2026-12-06, owner's decision; pushed and live the same day):**
   - Measured from India first: about 0.8–1.5 s per request to Sydney, against 0.1–0.2 s to Mumbai.
   - **Cost checked on 2026-12-06** through Supabase's management API: the organization "Ahalya Organics" is on the **free** plan, and neither project has a paid add-on. To check by hand: Supabase dashboard → organization → Billing. A free organization can run at most 2 projects at once (it now has 2), so pausing Sydney frees a slot.
   - Mumbai was set up with `schema.sql` and `config push` (Confirm email off). The products, categories, delivery areas and settings were copied over exactly, ids included. The owner's account ("Anurag") was created there and made admin; its password isn't set yet.
   - The e2e test passed on Mumbai; its waits went from 0.5–3.5 s to 0.1–0.9 s.
-  - Accounts weren't copied: the two "Bharath P" accounts made on Sydney sign up again (number + name).
-  - **Sydney is still running, and the live sites use it until the push.** After the push: check Sydney has no new orders, then pause it (Supabase dashboard → project → Pause). That stops an old open tab or an old Android build from ordering there unseen. Pause it only with the owner's OK.
+  - Accounts weren't copied. After the switch, "Bharath" and "Bharath P" signed up again on Mumbai.
+  - Checked after the push: the live web app uses Mumbai, and Sydney got no orders.
+  - **Sydney (`fagihltvubqoaigltrbe`) is still running.** Next: pause it (Supabase dashboard → project → Pause), only with the owner's OK. That stops an old open tab or an old Android build from ordering there unseen, and frees the second free-project slot.
   - Vercel's app project still has `EXPO_PUBLIC_SUPABASE_*` variables from before. They're now ignored and can be deleted.
   - `apps/mobile/.env` and `.env.example` are no longer read. The classifier blocked Claude from deleting them, so the owner can delete them.
-- **Shop home layout (2026-12-06, not yet pushed):** tiles, then every product (see Decisions).
+- **Shop home layout (2026-12-06):** tiles, then every product (see Decisions). Live.
+  - **Alignment fix, not yet pushed:** on phones the last, lone tile was wider than the others (its blank partner had no padding). Now every tile and product sits in an identical bare cell.
+  - Product rows now give the name the full width (ⓘ right after it), with price and Add / stepper on the line below.
+  - The e2e test now checks that tiles and products are equal widths at 360 px, 412 px and 1366 px.
+- **Farm tab overlap fix (2026-12-06), not yet pushed:** the owner reported, with screenshots, that the section buttons (Orders, Products, Categories, Settings) were cut off and covered by the section below, on phone and web.
+  - The heading and buttons no longer shrink when the section below is tall. On a laptop they sit in the same centred column as the cards; a desktop scrollbar no longer shifts the cards off it.
+  - Farm → Products rows now use two lines: photo and name on top, then price and stock switch across the card. On a 360 px phone the name was squeezed and "Vegetables" broke mid-word.
+  - Checked by `e2e/farm-layout.mjs` (see "Testing the app"). It failed on the live site before the fix and passes locally after it.
 - **Mobile-number login, categories, delivery fees, admin product editing:** **live since 2026-12-06.**
   - Schema applied. Clean start done: all old test accounts and orders deleted, products kept, order numbers reset to start at #1. Contact details filled in.
   - Tested live through the app's own API calls: sign-up, sign-in by number, the fees (₹200 / free / ₹300), prices rebuilt by the database, and that customers can't change prices, their number or admin rights, or set a password. The test accounts were deleted afterwards.
@@ -77,7 +85,7 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 - **Web app:** live at https://ahalyaorganics-app.vercel.app (new version), including the public `/privacy` and `/delete-account` pages that Google Play links to.
 - **Android app:** **not published yet**.
   - EAS build settings are in `apps/mobile/eas.json`. Expo account: `bharathsogalapalya`.
-  - **Next build: versionCode 5**, after the Mumbai move is pushed. Upload that one. Builds 2–4 point at the old Sydney project: don't upload them. (Build 4, id `a7f84892-18f3-4871-8cfb-ffc38d1b0391`, finished 2026-12-06 but predates the move.) EAS numbers each production build by itself (`autoIncrement`).
+  - **Next build: versionCode 5**, once the shop alignment and Farm tab fixes are pushed (the Mumbai move already is). Upload that one. Builds 2–4 point at the old Sydney project: don't upload them. (Build 4, id `a7f84892-18f3-4871-8cfb-ffc38d1b0391`, finished 2026-12-06 but predates the move.) EAS numbers each production build by itself (`autoIncrement`).
   - It will be published from the owner's existing Google account. Steps: `apps/mobile/README.md` → "Publish to Google Play".
 - **Harvest place:** the owner said produce is harvested at **Sogalapalya**. It's stored in `app_settings.harvest_place` and shown in each product's ⓘ.
 - **Landing copy:** the AppTeaser and Journey sections still say online ordering is "coming soon".
@@ -102,8 +110,16 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   select setval('public.orders_id_seq', 1, false) where not exists (select 1 from public.orders);
   ```
 - **Testing the deployed website instead:** set `E2E_URL=https://ahalyaorganics-app.vercel.app`, then run `node e2e/customer.mjs` from `apps/mobile` (no local build needed).
-- **Last run, 2026-12-06, locally against Mumbai:** all 17 steps passed. Typical waits from India: 0.1–0.9 s (0.5–3.5 s on Sydney).
-- **Not covered yet:** the Farm (admin) side. It needs an admin account with a password, and creating a test admin on live needs the owner's explicit OK.
+- **Last run, 2026-12-06, locally against Mumbai:** all 18 steps passed. Typical waits from India: 0.1–1 s (0.5–3.5 s on Sydney). The order counter was reset afterwards.
+- **Farm tab layout:** `node e2e/farm-layout.mjs` from `apps/mobile`, after a web build (or with `E2E_URL`).
+  - It checks at 360 px, 412 px and 1366 px:
+    - every section button can be clicked and is never covered;
+    - each product's price and stock switch sit on one line, on screen;
+    - on a laptop, heading and cards line up.
+  - It signs up a throwaway customer (9000000302) and, **in the test browser only**, rewrites the profile reply to "admin with a password". The server still treats it as a customer, so security rules hide other people's data and refuse saves. No admin is created on live. The account is deleted at the end; it places no orders.
+  - Last run, 2026-12-06: passed locally.
+- Shared setup for both tests (which app, the local `dist/` server, the live project, PASS / FAIL steps) is in `e2e/common.mjs`; the browser driver is `e2e/cdp.mjs`.
+- **Not covered yet:** the Farm (admin) side's actions (accepting orders, saving products, settings, admins). Those need a real admin account with a password, and creating a test admin on live needs the owner's explicit OK.
 
 ## Setting up on a new machine
 

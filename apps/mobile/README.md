@@ -109,6 +109,8 @@ npm run app:e2e         # whole customer journey in headless Edge, against the L
 
 `npm run app:e2e` builds the web app into `dist/` and runs `e2e/customer.mjs`. It signs up a throwaway number (9000000301), places two orders, then deletes the account; screenshots go to a temp folder it prints. Details and the order-number caveat: CLAUDE.md → "Testing the app".
 
+`node e2e/farm-layout.mjs` (after a web build) checks the Farm tab's layout at 360 px, 412 px and 1366 px wide: section buttons never covered, product rows on two tidy lines, one aligned column on a laptop. It shows the admin screens to a throwaway customer (9000000302) by rewriting the profile reply in the test browser only; the server still refuses that account any admin data or save.
+
 **Waiting on the server:** the database is in Mumbai, so a request usually takes 0.1–0.3 s (it was about 1 s in Sydney, before 2026-12-06), but slow mobile data can stretch that. Every wait shows a loading label (`Loading` in `components/ui.tsx`, or a `Button` with `loading` and a "…ing" title). Keep it that way in new screens, and send independent requests together (`Promise.all`) rather than one after another.
 
 ## Code map
@@ -131,7 +133,8 @@ src/
 │                             # formatting, useProducts (+ categories, zones), useSettings, whatsapp
 ├── providers/                # auth (session + profile + admin flags), cart (persisted), shop (Shop tab data)
 └── theme.ts                  # brand colours + fonts (same palette as the landing site)
-e2e/                          # end-to-end test: cdp.mjs (tiny browser driver), customer.mjs (the journey)
+e2e/                          # end-to-end tests: cdp.mjs (tiny browser driver), common.mjs (shared setup),
+                              # customer.mjs (the journey), farm-layout.mjs (Farm tab layout)
 ```
 
 ---

@@ -28,46 +28,50 @@ export function toCells(products: Product[], cols: number): ProductCell[] {
   return cells;
 }
 
-export function ProductCellView({ cell, onInfo }: { cell: ProductCell; onInfo: (p: Product) => void }) {
-  if ('blank' in cell) return <View style={{ flex: 1 }} />;
-  return <ProductRow product={cell} onInfo={() => onInfo(cell)} />;
+export function ProductCellView({ cell, cols, onInfo }: { cell: ProductCell; cols: number; onInfo: (p: Product) => void }) {
+  const row = 'blank' in cell ? null : <ProductRow product={cell} onInfo={() => onInfo(cell)} />;
+  // Side by side: each product (or blank) in an identical bare cell, so both columns are the same width.
+  return cols > 1 ? <View style={st.cell}>{row}</View> : row;
 }
 
+/**
+ * Name (with ⓘ right after it) gets the full width; price and the Add button / stepper share the line
+ * below. So a long name never gets squeezed by the button on a narrow phone.
+ */
 export function ProductRow({ product, onInfo }: { product: Product; onInfo: () => void }) {
   const cart = useCart();
   const qty = cart.qtyOf(product.id);
   const out = !product.available;
 
   return (
-    <View style={[st.row, out && { opacity: 0.55 }]}>
+    <View style={[st.row, out && { opacity: 0.55 }]} testID="product-row">
       <Pressable onPress={onInfo} accessibilityLabel={`About ${product.name}`}>
-        <ProductThumb emoji={product.emoji} photo={product.photo_url} size={64} />
+        <ProductThumb emoji={product.emoji} photo={product.photo_url} size={60} />
       </Pressable>
-      <View style={{ flex: 1, gap: 2 }}>
-        <View style={st.nameRow}>
-          <Text style={st.name} numberOfLines={2}>
-            {product.name}
-          </Text>
-          <Pressable onPress={onInfo} hitSlop={10} accessibilityRole="button" accessibilityLabel={`About ${product.name}`}>
-            <Ionicons name="information-circle-outline" size={20} color={colors.forest600} />
-          </Pressable>
-        </View>
+      <View style={st.body}>
+        <Text style={st.name} numberOfLines={2} onPress={onInfo} accessibilityRole="button" accessibilityLabel={`About ${product.name}`}>
+          {product.name}
+          {'  '}
+          <Ionicons name="information-circle-outline" size={17} color={colors.forest600} />
+        </Text>
         {product.note ? (
           <Text style={st.note} numberOfLines={1}>
             {product.note}
           </Text>
         ) : null}
-        <Text style={st.price}>
-          {money(product.price)} <Text style={st.per}>{perUnit(product.unit)}</Text>
-        </Text>
-      </View>
-      {out ? (
-        <View style={st.outPill}>
-          <Text style={st.outText}>Out of stock</Text>
+        <View style={st.buyRow}>
+          <Text style={st.price}>
+            {money(product.price)} <Text style={st.per}>{perUnit(product.unit)}</Text>
+          </Text>
+          {out ? (
+            <View style={st.outPill}>
+              <Text style={st.outText}>Out of stock</Text>
+            </View>
+          ) : (
+            <Stepper qty={qty} unit={product.unit} onAdd={() => cart.add(product)} onRemove={() => cart.remove(product)} />
+          )}
         </View>
-      ) : (
-        <Stepper qty={qty} unit={product.unit} onAdd={() => cart.add(product)} onRemove={() => cart.remove(product)} />
-      )}
+      </View>
     </View>
   );
 }
@@ -111,8 +115,9 @@ export function ProductInfo({ product, harvestPlace, onClose }: { product: Produ
 }
 
 const st = StyleSheet.create({
+  cell: { flex: 1, minWidth: 0 },
   row: {
-    flex: 1,
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -122,10 +127,11 @@ const st = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.cream200,
   },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  name: { flexShrink: 1, fontFamily: fonts.displayBold, fontSize: 17, color: colors.forest900 },
+  body: { flex: 1, minWidth: 0, gap: 2 },
+  name: { fontFamily: fonts.displayBold, fontSize: 17, lineHeight: 22, color: colors.forest900 },
   note: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft },
-  price: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest800, marginTop: 2 },
+  buyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 },
+  price: { flexShrink: 1, fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest800 },
   per: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
   outPill: { backgroundColor: colors.cream200, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill },
   outText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.soil500 },

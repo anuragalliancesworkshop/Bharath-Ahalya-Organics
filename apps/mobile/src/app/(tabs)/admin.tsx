@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   FlatList,
   Linking,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,7 +19,9 @@ import {
   Switch,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
+  type ViewStyle,
 } from 'react-native';
 
 import { OrderCard } from '@/components/order-card';
@@ -97,12 +100,16 @@ export default function Admin() {
 
   return (
     <Screen>
-      <Header subtitle="Bharath’s corner" title="Farm" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={st.tabs}>
-        {TABS.map((t) => (
-          <Chip key={t.key} label={t.label} active={tab === t.key} onPress={() => setTab(t.key)} />
-        ))}
-      </ScrollView>
+      {/* Same centred column as the sections below, so heading, buttons and cards line up on a laptop. */}
+      <View style={st.top}>
+        <Header subtitle="Bharath’s corner" title="Farm" />
+        {/* Never let the section buttons shrink: on the web a long section below would squeeze them and overlap them. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.tabBar} contentContainerStyle={st.tabs}>
+          {TABS.map((t) => (
+            <Chip key={t.key} label={t.label} active={tab === t.key} onPress={() => setTab(t.key)} />
+          ))}
+        </ScrollView>
+      </View>
       {tab === 'orders' ? (
         <OrdersAdmin />
       ) : tab === 'products' ? (
@@ -157,6 +164,7 @@ function PasswordForm({ intro, button }: { intro: string; button: string }) {
 /* ── Orders ───────────────────────────────────────────── */
 
 function OrdersAdmin() {
+  const scrollArea = useScrollArea();
   const [orders, setOrders] = useState<Order[]>([]);
   const [showAll, setShowAll] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -212,6 +220,7 @@ function OrdersAdmin() {
     <FlatList
       data={orders}
       keyExtractor={(o) => String(o.id)}
+      style={scrollArea}
       contentContainerStyle={st.list}
       refreshControl={
         <RefreshControl
@@ -290,6 +299,7 @@ function OrdersAdmin() {
 /* ── Products ─────────────────────────────────────────── */
 
 function ProductsAdmin() {
+  const scrollArea = useScrollArea();
   const { products, loading, refreshing, error, refresh, reload, replace } = useProducts();
   const [saveError, setSaveError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -324,6 +334,7 @@ function ProductsAdmin() {
       data={products}
       // Price and stock are in the key, so a row starts fresh once a change is saved.
       keyExtractor={(p) => `${p.id}:${p.price}:${p.available}`}
+      style={scrollArea}
       contentContainerStyle={st.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.forest700} />}
       ListHeaderComponent={
@@ -382,18 +393,22 @@ function ProductAdminRow({
 
   const edit = () => router.push({ pathname: '/edit-product', params: { id: String(product.id) } });
 
+  // Two lines, so nothing is squeezed on a narrow phone: photo and name (tap to edit) on top, then
+  // price and stock switch across the full width underneath.
   return (
     <View style={st.prodRow}>
       <Pressable onPress={edit} style={st.prodMain} accessibilityRole="button" accessibilityLabel={`Edit ${product.name}`}>
         <ProductThumb emoji={product.emoji} photo={product.photo_url} size={44} />
-        <View style={{ flex: 1 }}>
+        <View style={st.prodBody}>
           <Text style={st.prodName}>
-            {product.name} <Ionicons name="create-outline" size={14} color={colors.forest600} />
+            {product.name}
+            {'  '}
+            <Ionicons name="create-outline" size={15} color={colors.forest600} />
           </Text>
           <Text style={st.muted}>{product.category}</Text>
         </View>
       </Pressable>
-      <View style={{ gap: 4, alignItems: 'flex-end' }}>
+      <View style={st.prodControls}>
         <View style={st.priceRow}>
           <Text style={st.rupee}>₹</Text>
           <TextInput
@@ -406,26 +421,26 @@ function ProductAdminRow({
             editable={!busy}
             accessibilityLabel={`Price of ${product.name}`}
           />
+          <Text style={st.muted}>{perUnit(product.unit)}</Text>
         </View>
-        <Text style={st.muted}>{perUnit(product.unit)}</Text>
-      </View>
-      <View style={{ alignItems: 'center', minWidth: 56 }}>
-        <Switch
-          value={available}
-          onValueChange={toggle}
-          disabled={busy}
-          trackColor={{ true: colors.sage500, false: colors.cream300 }}
-          thumbColor={available ? colors.forest800 : colors.cream50}
-          accessibilityLabel={`${product.name} in stock`}
-        />
-        {busy ? (
-          <View style={st.savingRow}>
-            <ActivityIndicator size="small" color={colors.forest700} />
-            <Text style={st.stock}>Saving…</Text>
-          </View>
-        ) : (
-          <Text style={[st.stock, { color: available ? colors.forest700 : colors.soil500 }]}>{available ? 'In stock' : 'Out'}</Text>
-        )}
+        <View style={st.stockRow}>
+          {busy ? (
+            <View style={st.savingRow}>
+              <ActivityIndicator size="small" color={colors.forest700} />
+              <Text style={st.stock}>Saving…</Text>
+            </View>
+          ) : (
+            <Text style={[st.stock, { color: available ? colors.forest700 : colors.soil500 }]}>{available ? 'In stock' : 'Out'}</Text>
+          )}
+          <Switch
+            value={available}
+            onValueChange={toggle}
+            disabled={busy}
+            trackColor={{ true: colors.sage500, false: colors.cream300 }}
+            thumbColor={available ? colors.forest800 : colors.cream50}
+            accessibilityLabel={`${product.name} in stock`}
+          />
+        </View>
       </View>
     </View>
   );
@@ -434,6 +449,7 @@ function ProductAdminRow({
 /* ── Categories ───────────────────────────────────────── */
 
 function CategoriesAdmin() {
+  const scrollArea = useScrollArea();
   const { categories, loading, refreshing, error, refresh, reload } = useCategories();
   const { products, loading: productsLoading, reload: reloadProducts } = useProducts();
   const [name, setName] = useState('');
@@ -512,6 +528,7 @@ function CategoriesAdmin() {
 
   return (
     <ScrollView
+      style={scrollArea}
       contentContainerStyle={st.list}
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.forest700} />}>
@@ -664,10 +681,11 @@ function CategoryRow({
 /* ── Settings ─────────────────────────────────────────── */
 
 function SettingsAdmin() {
+  const scrollArea = useScrollArea();
   const { settings, loaded, reload } = useSettings();
 
   return (
-    <ScrollView contentContainerStyle={st.list} keyboardShouldPersistTaps="handled">
+    <ScrollView style={scrollArea} contentContainerStyle={st.list} keyboardShouldPersistTaps="handled">
       {loaded ? <ContactCard settings={settings} onSaved={reload} /> : <Loading label="Loading settings…" />}
       {loaded ? <DeliveryCard scheduledFee={settings.scheduled_delivery_fee} onSaved={reload} /> : null}
       <AdminsCard />
@@ -1028,8 +1046,20 @@ function AdminsCard() {
   );
 }
 
+// On a laptop the section lists scroll inside the page, and a desktop scrollbar (about 15 px) would
+// shift their centred column off the heading's. Reserving its space on both sides keeps them lined up.
+// Only when the window is wide enough for that (the column is 760 px at most); phones and phone
+// browsers draw scrollbars over the content anyway.
+const BOTH_GUTTERS = { scrollbarGutter: 'stable both-edges' } as unknown as ViewStyle;
+function useScrollArea(): ViewStyle | undefined {
+  const { width } = useWindowDimensions();
+  return Platform.OS === 'web' && width >= 800 ? BOTH_GUTTERS : undefined;
+}
+
 const st = StyleSheet.create({
   page: { paddingBottom: 32, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  top: { flexShrink: 0, maxWidth: 760, width: '100%', alignSelf: 'center' },
+  tabBar: { flexGrow: 0, flexShrink: 0 },
   tabs: { gap: 8, paddingHorizontal: 20, paddingBottom: 14 },
   list: { paddingHorizontal: 20, paddingBottom: 32, gap: 12, flexGrow: 1, maxWidth: 760, width: '100%', alignSelf: 'center' },
   filterRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -1041,13 +1071,16 @@ const st = StyleSheet.create({
   call: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 4, backgroundColor: colors.sage100, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill },
   callText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
   actions: { flexDirection: 'row', gap: 10 },
-  prodRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, backgroundColor: colors.cream50, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream200 },
-  prodMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  prodRow: { gap: 10, padding: 12, backgroundColor: colors.cream50, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream200 },
+  prodMain: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  prodBody: { flex: 1, minWidth: 0, gap: 2 },
+  prodControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  stockRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   prodName: { fontFamily: fonts.displayBold, fontSize: 15, color: colors.forest900 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   rupee: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest800 },
   priceInput: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest800, width: 72, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.cream300, backgroundColor: colors.white },
-  stock: { fontFamily: fonts.bodyBold, fontSize: 11, marginTop: 2 },
+  stock: { fontFamily: fonts.bodyBold, fontSize: 12 },
   cardTitle: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.forest900 },
   catRow: { gap: 12, padding: 12, backgroundColor: colors.cream50, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream200 },
   catHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -1058,5 +1091,5 @@ const st = StyleSheet.create({
   addLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   adminRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.cream200 },
   removeText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.tomato500 },
-  savingRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  savingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });
