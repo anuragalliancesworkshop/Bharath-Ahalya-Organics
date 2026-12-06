@@ -51,18 +51,16 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 ## Status (as of 2026-12-06)
 
-- **Mobile-number login, categories, delivery fees, admin product editing:** written and checked locally. **Not live yet.** Order of go-live:
-  1. Run the updated `supabase/schema.sql` on the live project. Claude may not run changing SQL on the live database itself; the owner runs it.
-  2. The owner's one-off "clean start": delete all accounts and orders, keep the products, then fill in the contact details. The SQL was given in chat; it is deliberately not in the repo.
-  3. Push to `main`. Until the push, the live web app is the old email version, which breaks once the new schema is in.
-  4. The owner signs up with their number. Make them admin in SQL, then they set a password in the Farm tab and add the other two farmers.
-  5. A new EAS Android build.
-- **Landing site:** live on Vercel. Its **Order Now** buttons (top nav and phone menu) go to the web app. The hero's "Order on WhatsApp" button and the per-product links still open WhatsApp.
-- **Supabase:** live with the previous schema (email login). Contact details have not been filled in yet, so the landing site's build fails on purpose until they are.
-- **Web app:** live at https://ahalyaorganics-app.vercel.app (previous version), including the public `/privacy` and `/delete-account` pages that Google Play links to.
+- **Mobile-number login, categories, delivery fees, admin product editing:** **live since 2026-12-06.**
+  - Schema applied. Clean start done: all old test accounts and orders deleted, products kept, order numbers reset to start at #1. Contact details filled in.
+  - Tested live through the app's own API calls: sign-up, sign-in by number, the fees (₹200 / free / ₹300), prices rebuilt by the database, and that customers can't change prices, their number or admin rights, or set a password. The test accounts were deleted afterwards.
+  - Claude runs changing SQL on the live database only when the owner explicitly asks.
+- **Admin:** one account so far, the owner's (name "Anurag"). Its own password is **not set yet**, so admin powers stay off until it is set in the Farm tab. The other two farmers still need to sign up and be added in Farm → Settings → Admins.
+- **Landing site:** live on Vercel. Its **Order Now** buttons (top nav and phone menu) go to the web app. The hero's "Order on WhatsApp" button and the per-product links still open WhatsApp. It needs a redeploy to pick up the contact details: its build fails on purpose without them, and they were only filled in on 2026-12-06.
+- **Web app:** live at https://ahalyaorganics-app.vercel.app (new version), including the public `/privacy` and `/delete-account` pages that Google Play links to.
 - **Android app:** **not published yet**.
   - EAS build settings are in `apps/mobile/eas.json`. Expo account: `bharathsogalapalya`.
-  - The first build (versionCode 2) is the old version with a routing bug: don't upload it.
+  - Build versionCode 3 (id `4c86e9f1-1279-4484-a7e9-4135a156db2f`) was started on 2026-12-06 from the new code. versionCode 2 is the old version: don't upload it.
   - It will be published from the owner's existing Google account. Steps: `apps/mobile/README.md` → "Publish to Google Play".
 - **Harvest place:** the owner said produce is harvested at **Sogalapalya**. It's stored in `app_settings.harvest_place` and shown in each product's ⓘ.
 - **Landing copy:** the AppTeaser and Journey sections still say online ordering is "coming soon".
@@ -92,9 +90,13 @@ Checks: `npm run app:typecheck`. Run the app with `npm run app` (Expo Go on an A
 
 ## Next up (rough priority order)
 
-1. **Go live with the 2026-12-06 changes** (see Status), then test the whole flow on a phone and on the web:
-   - sign up, order with each delivery option, accept the order in Farm;
-   - add a product and a category, change a fee, add and remove an admin.
+1. **Finish going live** (see Status): the owner sets their admin password; then test the admin side in the app, which so far is tested only locally:
+   - accept an order;
+   - add a product and a category;
+   - change a fee;
+   - add and remove an admin.
+
+   Then redeploy the landing site, and add the other two farmers.
 2. **Keep Supabase awake.** Free projects pause after 7 days with no activity. Add a daily ping as a free GitHub Action (promised in `supabase/README.md`, not done yet).
 3. **Google Play.**
    - Build with EAS and submit, following `apps/mobile/README.md`.

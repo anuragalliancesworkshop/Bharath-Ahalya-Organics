@@ -6,7 +6,7 @@ The backend for the Ahalya Organics app: database, sign-in and security rules. F
 
 Live project: `fagihltvubqoaigltrbe` (free plan, region Sydney `ap-southeast-2`). Set up on 2026-12-05 with the Supabase CLI.
 
-On 2026-12-06, `schema.sql` gained mobile-number sign-in, categories, delivery fees and in-app admin management. **The live project still has the earlier version until `schema.sql` is run again** (see the root `CLAUDE.md` → Status for the go-live order).
+On 2026-12-06, `schema.sql` gained mobile-number sign-in, categories, delivery fees and in-app admin management. It was applied to the live project the same day, followed by a clean start: old test accounts and orders were removed, and the products kept.
 
 The app's public config is in `apps/mobile/.env` (URL + publishable key).
 
