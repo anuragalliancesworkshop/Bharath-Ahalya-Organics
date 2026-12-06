@@ -12,6 +12,9 @@ interface AuthState {
   loading: boolean;
   session: Session | null;
   profile: Profile | null;
+  /** made an admin (shows the Farm tab); powers work only once they've set a password */
+  isAdminAccount: boolean;
+  /** full admin: flagged and has set a password */
   isAdmin: boolean;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -42,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const { data } = await supabase
       .from('profiles')
-      .select('id, full_name, phone, address, area, is_admin')
+      .select('id, full_name, phone, address, area, is_admin, password_set')
       .eq('id', userId)
       .maybeSingle();
     setProfile(data as Profile | null);
@@ -57,9 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null);
   }, []);
 
+  const isAdminAccount = !!profile?.is_admin;
+  const isAdmin = isAdminAccount && !!profile?.password_set;
+
   return (
-    <AuthContext.Provider
-      value={{ loading, session, profile, isAdmin: !!profile?.is_admin, refreshProfile, signOut }}>
+    <AuthContext.Provider value={{ loading, session, profile, isAdminAccount, isAdmin, refreshProfile, signOut }}>
       {children}
     </AuthContext.Provider>
   );

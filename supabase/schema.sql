@@ -3,15 +3,45 @@
 --
 -- Complete database setup. Paste this whole file into
 -- Supabase Dashboard → SQL Editor → New query → Run.
--- Safe to run more than once.
+-- Safe to run more than once: it only adds what's missing and never deletes data.
 --
 -- Tables
---   products  – what Bharath sells (edit in Table Editor; anyone can read)
---   profiles  – one row per customer, created automatically on sign-up
---   orders    – a copy of every order placed in the app (then sent via WhatsApp)
+--   categories      – shop tiles (Vegetables, Fruits…); admins add/rename/reorder them in the app
+--   products        – what the farm sells; admins add/edit them in the app; anyone can read
+--   profiles        – one row per account, created automatically on sign-up
+--   orders          – every order placed in the app
+--   delivery_zones  – delivery areas and their fee; admins edit them in the app
+--   app_settings    – one row: contact details, harvest place, and the fee for a chosen delivery date/time
+--
+-- Sign-in: by mobile number only (no SMS, which would cost money). Each number is an internal
+-- Supabase email account, <10 digits>@phone.ahalyaorganics.app, never shown to anyone.
+--   • Customers: the password is derived from the number, so the number alone signs them in.
+--   • Admins: must set their own password in the app before admin powers switch on.
+--     Only admins can have a password; removing an admin clears it again.
+-- Keep Authentication → Email enabled and "Confirm email" off, or sign-in stops working.
 
 -- ─────────────────────────────────────────────────────────────
--- 1. Products
+-- 1. Categories (the tiles on the shop's home screen)
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.categories (
+  id          bigint generated always as identity primary key,
+  name        text not null unique,
+  emoji       text,                                    -- shown on the tile
+  sort_order  int  not null default 0,                 -- lower shows first
+  created_at  timestamptz not null default now()
+);
+
+insert into public.categories (name, emoji, sort_order)
+select * from (values
+  ('Vegetables', '🥕', 10),
+  ('Fruits',     '🍌', 20),
+  ('Greens',     '🌿', 30),
+  ('Dry Goods',  '🥥', 40)
+) as v(name, emoji, sort_order)
+where not exists (select 1 from public.categories);
+
+-- ─────────────────────────────────────────────────────────────
+-- 2. Products
 -- ─────────────────────────────────────────────────────────────
 create table if not exists public.products (
   id          bigint generated always as identity primary key,
@@ -30,27 +60,67 @@ create table if not exists public.products (
   updated_at  timestamptz   not null default now()
 );
 
+-- Longer text behind the ⓘ button: when it was harvested, how it was grown, etc.
+alter table public.products add column if not exists description text;
+
+-- Every product's category must be a real category (renaming a category renames it on its products).
+insert into public.categories (name, sort_order)
+select distinct category, 100 from public.products
+on conflict (name) do nothing;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'products_category_fkey') then
+    alter table public.products
+      add constraint products_category_fkey foreign key (category)
+      references public.categories (name) on update cascade;
+  end if;
+end $$;
+
 -- ─────────────────────────────────────────────────────────────
--- 2. Customer profiles
+-- 3. Profiles (one per account)
 -- ─────────────────────────────────────────────────────────────
 create table if not exists public.profiles (
   id          uuid primary key references auth.users (id) on delete cascade,
   full_name   text not null default '',
-  phone       text,
+  phone       text,                              -- the 10-digit mobile number they sign in with
   address     text,
   area        text,
-  is_admin    boolean not null default false,   -- true for Bharath only (see bottom)
+  is_admin    boolean not null default false,   -- farm admins (up to the farm; set in the app)
   created_at  timestamptz not null default now()
 );
 
+-- true once the account has its own password (set by the database, never by the app).
+-- Admin powers only work when this is true.
+alter table public.profiles add column if not exists password_set boolean not null default false;
+
 -- ─────────────────────────────────────────────────────────────
--- 3. Orders (snapshot of the cart at the moment "Place order" is tapped)
+-- 4. Delivery areas and fees
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.delivery_zones (
+  id          bigint generated always as identity primary key,
+  name        text not null unique,
+  fee         numeric(10,2) not null default 0 check (fee >= 0),   -- ₹, 0 = free
+  sort_order  int  not null default 0,
+  created_at  timestamptz not null default now()
+);
+
+insert into public.delivery_zones (name, fee, sort_order)
+select * from (values
+  ('Channapatna', 0::numeric,   10),
+  ('Ramanagara',  0::numeric,   20),
+  ('Bangalore',   200::numeric, 30)
+) as v(name, fee, sort_order)
+where not exists (select 1 from public.delivery_zones);
+
+-- ─────────────────────────────────────────────────────────────
+-- 5. Orders (snapshot of the cart at the moment "Place order" is tapped)
 -- ─────────────────────────────────────────────────────────────
 create table if not exists public.orders (
   id              bigint generated always as identity primary key,
   user_id         uuid not null references auth.users (id) on delete cascade,
-  items           jsonb not null,            -- [{product_id, name, unit, qty, price}]
-  total_estimate  numeric(10,2) not null default 0,
+  items           jsonb not null,            -- [{product_id, name, emoji, unit, qty, price}]
+  total_estimate  numeric(10,2) not null default 0,   -- kept for records; not shown in the app
   status          text not null default 'placed'
                   check (status in ('placed', 'confirmed', 'harvesting', 'out_for_delivery', 'delivered', 'cancelled')),
   delivery_name   text,
@@ -60,21 +130,49 @@ create table if not exists public.orders (
   created_at      timestamptz not null default now()
 );
 
+alter table public.orders add column if not exists delivery_zone text;
+alter table public.orders add column if not exists delivery_fee  numeric(10,2) not null default 0;
+alter table public.orders add column if not exists delivery_date date;   -- set = customer chose date & time
+alter table public.orders add column if not exists delivery_slot text;   -- e.g. "9 – 11 am"
+
 create index if not exists orders_user_id_idx on public.orders (user_id, created_at desc);
+
+-- ─────────────────────────────────────────────────────────────
+-- 6. App settings (one row): the farm's public contact details, editable by any admin
+-- in the app's Farm → Settings. The app reads them live; the landing site reads them
+-- when it is built (so its build fails, keeping the last good version live, if they're missing).
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.app_settings (
+  id               int primary key default 1 check (id = 1),
+  whatsapp_number  text,                      -- digits with country code, e.g. 919876543210
+  updated_at       timestamptz not null default now()
+);
+
+alter table public.app_settings add column if not exists contact_phone text;  -- as shown, e.g. +91 98765 43210
+alter table public.app_settings add column if not exists contact_email text;
+alter table public.app_settings add column if not exists location      text;  -- e.g. Channapatna, Karnataka
+alter table public.app_settings add column if not exists instagram     text;  -- handle without @
+-- Where the produce is grown, shown in each product's ⓘ info, e.g. "Sogalapalya, Channapatna".
+alter table public.app_settings add column if not exists harvest_place text;
+-- Delivery fee when the customer picks their own date and time (any area).
+alter table public.app_settings add column if not exists scheduled_delivery_fee numeric(10,2) not null default 300;
+
+insert into public.app_settings (id) values (1) on conflict (id) do nothing;
 
 -- ─────────────────────────────────────────────────────────────
 -- Helpers
 -- ─────────────────────────────────────────────────────────────
 
--- Is the signed-in user an admin (Bharath)?
+-- Is the signed-in user a farm admin? Only once they've set their own password, so knowing an
+-- admin's (public) phone number is never enough.
 create or replace function public.is_admin()
 returns boolean
 language sql stable security definer set search_path = public
 as $$
-  select coalesce((select is_admin from public.profiles where id = auth.uid()), false);
+  select coalesce((select is_admin and password_set from public.profiles where id = auth.uid()), false);
 $$;
 
--- Keep products.updated_at fresh
+-- Keep updated_at fresh
 create or replace function public.touch_updated_at()
 returns trigger language plpgsql as $$
 begin
@@ -87,8 +185,8 @@ drop trigger if exists products_touch on public.products;
 create trigger products_touch before update on public.products
   for each row execute function public.touch_updated_at();
 
--- Create a profile automatically when someone signs up.
--- The app passes full_name and phone as sign-up metadata.
+-- Create a profile automatically when someone signs up. The phone number comes from the
+-- account itself (not from what the app sends), so nobody can claim someone else's number.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer set search_path = public
@@ -98,7 +196,9 @@ begin
   values (
     new.id,
     coalesce(new.raw_user_meta_data ->> 'full_name', ''),
-    new.raw_user_meta_data ->> 'phone'
+    case when new.email like '%@phone.ahalyaorganics.app'
+         then split_part(new.email, '@', 1)
+         else new.raw_user_meta_data ->> 'phone' end
   )
   on conflict (id) do nothing;
   return new;
@@ -108,6 +208,126 @@ $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Is this password hash the one derived from the phone number (i.e. "no password of their own")?
+create or replace function public.is_phone_password(p_email text, p_hash text)
+returns boolean
+language plpgsql stable set search_path = public
+as $$
+begin
+  if p_hash is null or p_hash = '' then
+    return false;
+  end if;
+  return p_hash = extensions.crypt('ahalya-phone-' || split_part(p_email, '@', 1), p_hash);
+exception when others then
+  return false;   -- not a hash crypt() understands
+end;
+$$;
+
+revoke all on function public.is_phone_password(text, text) from public, anon, authenticated;
+
+-- Only farm admins may have a password of their own. Without this, anyone who signs in with a
+-- customer's number could set a password and lock the customer out of their account.
+create or replace function public.guard_own_password()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if coalesce(new.encrypted_password, '') <> ''
+     and not public.is_phone_password(new.email, new.encrypted_password)
+     and not coalesce((select is_admin from public.profiles where id = new.id), false) then
+    raise exception 'Only farm admins can set a password.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists guard_own_password on auth.users;
+create trigger guard_own_password before update of encrypted_password on auth.users
+  for each row when (old.encrypted_password is distinct from new.encrypted_password)
+  execute function public.guard_own_password();
+
+-- When an account's password changes, record whether it's now its own password (admins) or
+-- still the one derived from the phone number (customers; also what a reset puts back).
+create or replace function public.sync_password_set()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  update public.profiles
+     set password_set = coalesce(new.encrypted_password, '') <> ''
+       and not public.is_phone_password(new.email, new.encrypted_password)
+   where id = new.id;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_password_change on auth.users;
+create trigger on_auth_password_change after update of encrypted_password on auth.users
+  for each row when (old.encrypted_password is distinct from new.encrypted_password)
+  execute function public.sync_password_set();
+
+-- Sign-in screen: what to do with a mobile number.
+--   'invalid'  not a 10-digit Indian mobile number
+--   'new'      no account yet → create one
+--   'phone'    customer → signs in with the number alone
+--   'password' has its own password (admin) → ask for it
+create or replace function public.login_kind(p_phone text)
+returns text
+language plpgsql stable security definer set search_path = public
+as $$
+declare
+  uid uuid;
+  has_password boolean;
+begin
+  if p_phone is null or p_phone !~ '^[6-9][0-9]{9}$' then
+    return 'invalid';
+  end if;
+  select u.id, coalesce(p.password_set, false) into uid, has_password
+    from auth.users u
+    left join public.profiles p on p.id = u.id
+   where u.email = p_phone || '@phone.ahalyaorganics.app';
+  if uid is null then
+    return 'new';
+  end if;
+  return case when has_password then 'password' else 'phone' end;
+end;
+$$;
+
+revoke all on function public.login_kind(text) from public;
+grant execute on function public.login_kind(text) to anon, authenticated;
+
+-- Farm → Settings → Admins: an admin makes another account an admin (or removes one).
+-- Removing an admin also clears their password, so they sign in with their number alone again.
+-- (That's also how to reset an admin's forgotten password: remove them, then add them again.)
+create or replace function public.set_admin(p_phone text, p_make boolean)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  target uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'Only farm admins can do this.';
+  end if;
+  select id into target from public.profiles where phone = p_phone;
+  if target is null then
+    raise exception 'No account with mobile number %. Ask them to sign up in the app first.', p_phone;
+  end if;
+  if not p_make and target = auth.uid() then
+    raise exception 'You can''t remove yourself as an admin.';
+  end if;
+  update public.profiles set is_admin = p_make where id = target;
+  if not p_make then
+    update auth.users
+       set encrypted_password = extensions.crypt('ahalya-phone-' || p_phone, extensions.gen_salt('bf'))
+     where id = target and email = p_phone || '@phone.ahalyaorganics.app';
+  end if;
+end;
+$$;
+
+revoke all on function public.set_admin(text, boolean) from public, anon;
+grant execute on function public.set_admin(text, boolean) to authenticated;
 
 -- "Delete my account" button (required by Google Play).
 -- Removes the login, profile and order history.
@@ -126,14 +346,84 @@ $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
 
+-- Every new order is checked and completed here, never trusted from the app:
+-- items rebuilt from the products table (name, unit, price), quantities checked,
+-- delivery fee taken from the farm's own areas and settings.
+create or replace function public.orders_before_insert()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+declare
+  clean jsonb := '[]'::jsonb;
+  item  jsonb;
+  prod  public.products%rowtype;
+  qty   numeric;
+  zone_fee numeric;
+begin
+  if jsonb_typeof(new.items) is distinct from 'array' or jsonb_array_length(new.items) = 0 then
+    raise exception 'Your cart is empty.';
+  end if;
+
+  for item in select * from jsonb_array_elements(new.items) loop
+    select * into prod from public.products where id = (item ->> 'product_id')::bigint;
+    if not found or not prod.available then
+      raise exception 'Sorry, % is no longer available. Please check your cart.', coalesce(prod.name, item ->> 'name', 'an item');
+    end if;
+    qty := (item ->> 'qty')::numeric;
+    if qty is null or qty <= 0 then
+      raise exception 'Please check the quantity of %.', prod.name;
+    end if;
+    clean := clean || jsonb_build_object(
+      'product_id', prod.id, 'name', prod.name, 'emoji', prod.emoji,
+      'unit', prod.unit, 'qty', qty, 'price', prod.price);
+  end loop;
+
+  new.items := clean;
+  new.total_estimate := (select coalesce(sum((x ->> 'qty')::numeric * (x ->> 'price')::numeric), 0)
+                           from jsonb_array_elements(clean) x);
+  new.created_at := now();
+
+  select fee into zone_fee from public.delivery_zones where name = new.delivery_zone;
+  if not found then
+    raise exception 'Please choose a delivery area.';
+  end if;
+
+  if new.delivery_date is not null then
+    if new.delivery_date < (now() at time zone 'Asia/Kolkata')::date then
+      raise exception 'Please choose a delivery date from today onwards.';
+    end if;
+    new.delivery_fee := coalesce((select scheduled_delivery_fee from public.app_settings where id = 1), 0);
+  else
+    new.delivery_slot := null;
+    new.delivery_fee := zone_fee;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists orders_check on public.orders;
+create trigger orders_check before insert on public.orders
+  for each row execute function public.orders_before_insert();
+
 -- ─────────────────────────────────────────────────────────────
 -- Security: Row Level Security
 -- ─────────────────────────────────────────────────────────────
-alter table public.products enable row level security;
-alter table public.profiles enable row level security;
-alter table public.orders   enable row level security;
+alter table public.categories     enable row level security;
+alter table public.products       enable row level security;
+alter table public.profiles       enable row level security;
+alter table public.orders         enable row level security;
+alter table public.delivery_zones enable row level security;
 
--- Products: anyone can browse; only admins can change.
+-- Categories, products, delivery areas: anyone can read; only admins can change.
+drop policy if exists "categories: anyone can read" on public.categories;
+create policy "categories: anyone can read" on public.categories
+  for select to anon, authenticated using (true);
+
+drop policy if exists "categories: admin can write" on public.categories;
+create policy "categories: admin can write" on public.categories
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
 drop policy if exists "products: anyone can read" on public.products;
 create policy "products: anyone can read" on public.products
   for select to anon, authenticated using (true);
@@ -141,6 +431,16 @@ create policy "products: anyone can read" on public.products
 drop policy if exists "products: admin can write" on public.products;
 create policy "products: admin can write" on public.products
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "delivery zones: anyone can read" on public.delivery_zones;
+create policy "delivery zones: anyone can read" on public.delivery_zones
+  for select to anon, authenticated using (true);
+
+drop policy if exists "delivery zones: admin can write" on public.delivery_zones;
+create policy "delivery zones: admin can write" on public.delivery_zones
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+revoke insert, update, delete on public.categories, public.products, public.delivery_zones from anon;
 
 -- Profiles: customers see and edit only their own; admins see everyone.
 drop policy if exists "profiles: read own or admin" on public.profiles;
@@ -151,9 +451,9 @@ drop policy if exists "profiles: update own" on public.profiles;
 create policy "profiles: update own" on public.profiles
   for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 
--- Customers may only edit these columns (so nobody can make themselves admin).
+-- Customers may only edit these columns: not is_admin, not password_set, and not phone (it's their login).
 revoke insert, update, delete on public.profiles from anon, authenticated;
-grant update (full_name, phone, address, area) on public.profiles to authenticated;
+grant update (full_name, address, area) on public.profiles to authenticated;
 
 -- Orders: customers create and see their own; admins see all and update status.
 drop policy if exists "orders: insert own" on public.orders;
@@ -192,23 +492,8 @@ create policy "product-photos: admin delete" on storage.objects
   for delete to authenticated using (bucket_id = 'product-photos' and public.is_admin());
 
 -- ─────────────────────────────────────────────────────────────
--- App settings (one row): the farm's public contact details, editable by any admin
--- in the app's Farm → Settings. The app reads them live; the landing site reads them
--- when it is built (so its build fails, keeping the last good version live, if they're missing).
+-- App settings security
 -- ─────────────────────────────────────────────────────────────
-create table if not exists public.app_settings (
-  id               int primary key default 1 check (id = 1),
-  whatsapp_number  text,                      -- digits with country code, e.g. 919876543210
-  updated_at       timestamptz not null default now()
-);
-
-alter table public.app_settings add column if not exists contact_phone text;  -- as shown, e.g. +91 98765 43210
-alter table public.app_settings add column if not exists contact_email text;
-alter table public.app_settings add column if not exists location      text;  -- e.g. Channapatna, Karnataka
-alter table public.app_settings add column if not exists instagram     text;  -- handle without @
-
-insert into public.app_settings (id) values (1) on conflict (id) do nothing;
-
 alter table public.app_settings enable row level security;
 
 drop policy if exists "settings: anyone can read" on public.app_settings;
@@ -226,7 +511,7 @@ create trigger app_settings_touch before update on public.app_settings
   for each row execute function public.touch_updated_at();
 
 -- ─────────────────────────────────────────────────────────────
--- Realtime: customers see status changes instantly, Bharath sees new orders instantly.
+-- Realtime: customers see status changes instantly, admins see new orders instantly.
 -- (Row Level Security still applies to what each person receives.)
 -- ─────────────────────────────────────────────────────────────
 do $$
@@ -258,9 +543,9 @@ select * from (values
 where not exists (select 1 from public.products);
 
 -- ─────────────────────────────────────────────────────────────
--- After Bharath creates his account in the app, make him admin
--- (replace the email and run this line on its own):
+-- The first admin (after they've signed up in the app with their mobile number;
+-- replace the number and run this line on its own). They then set their password in
+-- the app's Farm tab, and from there can add other admins themselves (Farm → Settings → Admins).
 --
---   update public.profiles set is_admin = true
---   where id = (select id from auth.users where email = 'bharath@example.com');
+--   update public.profiles set is_admin = true where phone = '9876543210';
 -- ─────────────────────────────────────────────────────────────

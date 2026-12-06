@@ -30,7 +30,7 @@ export default function DeleteAccount() {
       </P>
 
       <Section title="How">
-        <Bullet>Sign in to the app or the website.</Bullet>
+        <Bullet>Sign in to the app or the website with your mobile number.</Bullet>
         <Bullet>
           Open the <B>Account</B> tab.
         </Bullet>
@@ -41,8 +41,8 @@ export default function DeleteAccount() {
 
       <Section title="What gets deleted">
         <P>
-          Your login (email and password), name, mobile number, delivery address and your whole order history. It’s deleted
-          permanently and straight away. Nothing is kept.
+          Your account (name and mobile number), your delivery address and your whole order history. It’s deleted permanently
+          and straight away. Nothing is kept.
         </P>
       </Section>
 
@@ -53,10 +53,10 @@ export default function DeleteAccount() {
             <Text style={link} onPress={() => Linking.openURL(`mailto:${email}?subject=Delete my account`)}>
               {email}
             </Text>{' '}
-            from the email address on your account, and we’ll delete it for you.
+            with the mobile number on your account, and we’ll delete it for you.
           </P>
         ) : phone ? (
-          <P>Call or WhatsApp {phone} with the email address on your account, and we’ll delete it for you.</P>
+          <P>Call or WhatsApp {phone} from the mobile number on your account, and we’ll delete it for you.</P>
         ) : null}
       </Section>
 

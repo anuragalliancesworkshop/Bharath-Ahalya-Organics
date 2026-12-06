@@ -80,10 +80,14 @@ export function shortDate(iso: string): string {
 /** Turn Supabase/auth errors into something a customer understands. */
 export function friendlyError(message: string | undefined): string {
   const m = (message ?? '').toLowerCase();
-  if (m.includes('invalid login')) return 'That email and password don’t match. Please try again.';
-  if (m.includes('already registered') || m.includes('already been registered')) return 'An account with this email already exists. Try signing in.';
-  if (m.includes('password') && m.includes('6')) return 'Password must be at least 6 characters.';
-  if (m.includes('email') && m.includes('invalid')) return 'Please enter a valid email address.';
+  if (m.includes('invalid login')) return 'That password isn’t right. Please try again.';
+  if (m.includes('already registered') || m.includes('already been registered')) return 'This number already has an account. Tap Continue to sign in.';
+  if (m.includes('rate limit') || m.includes('too many')) return 'Too many tries. Please wait a minute and try again.';
+  if (m.includes('should be different')) return 'That’s your current password. Choose a new one.';
+  if (m.includes('signups not allowed') || m.includes('signup is disabled')) return 'New accounts are switched off right now. Please contact the farm.';
+  if (m.includes('duplicate key') && m.includes('categories')) return 'There’s already a category with that name.';
+  if (m.includes('duplicate key') && m.includes('delivery_zones')) return 'Two delivery areas have the same name.';
+  if (m.includes('products_category_fkey')) return 'This category still has products. Move or delete them first.';
   if (m.includes('network') || m.includes('fetch')) return 'Can’t reach the farm right now. Check your internet and try again.';
   return message || 'Something went wrong. Please try again.';
 }

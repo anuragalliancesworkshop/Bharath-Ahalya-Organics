@@ -6,8 +6,8 @@ import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, Credit, Field, Header, Notice, Screen } from '@/components/ui';
-import { friendlyError } from '@/lib/format';
+import { Button, Card, Field, Header, Notice, Screen } from '@/components/ui';
+import { displayPhone, friendlyError } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
 import { useCart } from '@/providers/cart';
@@ -18,7 +18,6 @@ export default function Account() {
   const cart = useCart();
 
   const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [area, setArea] = useState('');
   const [saving, setSaving] = useState(false);
@@ -28,7 +27,6 @@ export default function Account() {
 
   useEffect(() => {
     setName(profile?.full_name ?? '');
-    setPhone(profile?.phone ?? '');
     setAddress(profile?.address ?? '');
     setArea(profile?.area ?? '');
   }, [profile]);
@@ -39,7 +37,7 @@ export default function Account() {
     setSaving(true);
     const { error } = await supabase
       .from('profiles')
-      .update({ full_name: name.trim(), phone: phone.replace(/\D/g, '').slice(-10) || null, address: address.trim() || null, area: area.trim() || null })
+      .update({ full_name: name.trim(), address: address.trim() || null, area: area.trim() || null })
       .eq('id', session.user.id);
     setSaving(false);
     if (error) setMsg({ tone: 'error', text: friendlyError(error.message) });
@@ -68,20 +66,32 @@ export default function Account() {
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled">
-          <Header subtitle={session?.user.email ?? ''} title="Account" />
+          <Header subtitle={profile?.phone ? displayPhone(profile.phone) : ''} title="Account" />
 
           <View style={st.body}>
             <Card style={{ gap: 14 }}>
               <Text style={st.section}>Delivery details</Text>
               <Field label="Name" value={name} onChangeText={setName} autoComplete="name" />
-              <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={14} />
+              <View style={{ gap: 6 }}>
+                <Text style={st.label}>Mobile number</Text>
+                <Text style={st.phone}>{profile?.phone ? displayPhone(profile.phone) : '–'}</Text>
+                <Text style={st.muted}>You sign in with this number, so it can’t be changed here.</Text>
+              </View>
               <Field label="Address" value={address} onChangeText={setAddress} multiline placeholder="House no., street, landmark" />
               <Field label="Area / locality" value={area} onChangeText={setArea} placeholder="e.g. Jayanagar" />
               {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
               <Button title="Save details" onPress={save} loading={saving} />
             </Card>
 
-            <Button title="Sign out" variant="ghost" icon="log-out-outline" onPress={signOut} />
+            <Button
+              title="Sign out"
+              variant="ghost"
+              icon="log-out-outline"
+              onPress={() => {
+                cart.clear();
+                signOut();
+              }}
+            />
 
             <Card style={{ gap: 10 }}>
               <Text style={st.section}>Delete account</Text>
@@ -103,7 +113,6 @@ export default function Account() {
               <Link href="/privacy" style={st.link}>
                 Privacy policy
               </Link>
-              <Credit />
             </View>
           </View>
         </ScrollView>
@@ -116,6 +125,8 @@ const st = StyleSheet.create({
   wrap: { paddingBottom: 40, maxWidth: 560, width: '100%', alignSelf: 'center' },
   body: { paddingHorizontal: 20, gap: 16 },
   section: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.forest900 },
+  label: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
+  phone: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
   muted: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },
   link: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest700, textDecorationLine: 'underline' },
 });

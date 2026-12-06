@@ -19,7 +19,9 @@ export const supabase = createClient(url, key, {
   auth: {
     storage,
     autoRefreshToken: true,
-    persistSession: true,
+    // Phone app: stay signed in until "Sign out". Website: the sign-in lives only in memory,
+    // so reloading or closing the page signs you out (handy on shared computers).
+    persistSession: Platform.OS !== 'web',
     detectSessionInUrl: false,
   },
 });

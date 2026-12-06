@@ -3,10 +3,10 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
+import { router, type Href } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -14,7 +14,6 @@ import {
   View,
   type StyleProp,
   type TextInputProps,
-  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
@@ -49,6 +48,25 @@ export function Header({ title, subtitle, right }: { title: string; subtitle?: s
         <Text style={s.h1}>{title}</Text>
       </View>
       {right}
+    </View>
+  );
+}
+
+/** Back arrow + title, for screens opened on top of the tabs. With nothing to go back to (a web link), goes to `fallback`. */
+export function BackBar({ title, fallback = '/', label = 'Back' }: { title: string; fallback?: Href; label?: string }) {
+  return (
+    <View style={s.backBar}>
+      <Pressable
+        onPress={() => (router.canGoBack() ? router.back() : router.replace(fallback))}
+        hitSlop={10}
+        style={s.backBtn}
+        accessibilityRole="button"
+        accessibilityLabel={label}>
+        <Ionicons name="arrow-back" size={22} color={colors.forest800} />
+      </Pressable>
+      <Text style={s.backTitle} numberOfLines={1}>
+        {title}
+      </Text>
     </View>
   );
 }
@@ -239,26 +257,13 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[s.card, style]}>{children}</View>;
 }
 
-/* ── Credit ───────────────────────────────────────────── */
-
-export function Credit({ style }: { style?: StyleProp<TextStyle> }) {
-  return (
-    <Text style={[s.credit, style]}>
-      Designed, developed & maintained by{' '}
-      <Text
-        accessibilityRole="link"
-        style={s.creditLink}
-        onPress={() => Linking.openURL('https://anuraggurumurthy.in')}>
-        Anurag Gurumurthy ↗
-      </Text>
-    </Text>
-  );
-}
-
 /* ── Styles ───────────────────────────────────────────── */
 
 export const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 },
+  backBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 10, maxWidth: 760, width: '100%', alignSelf: 'center' },
+  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.cream50, alignItems: 'center', justifyContent: 'center' },
+  backTitle: { flex: 1, fontFamily: fonts.display, fontSize: 24, color: colors.forest900 },
   eyebrow: { fontFamily: fonts.bodyBold, fontSize: 12, letterSpacing: 1.6, textTransform: 'uppercase', color: colors.forest600, marginBottom: 2 },
   h1: { fontFamily: fonts.display, fontSize: 30, color: colors.forest900, letterSpacing: -0.6 },
   h2: { fontFamily: fonts.displayBold, fontSize: 21, color: colors.forest900 },
@@ -283,6 +288,4 @@ export const s = StyleSheet.create({
   empty: { alignItems: 'center', gap: 10, paddingHorizontal: 32, paddingVertical: 56 },
   emptyIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.sage100, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   card: { backgroundColor: colors.cream50, borderRadius: radius.md, padding: 16, borderWidth: 1, borderColor: colors.cream200 },
-  credit: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft, textAlign: 'center' },
-  creditLink: { fontFamily: fonts.bodyBold, color: colors.forest700 },
 });

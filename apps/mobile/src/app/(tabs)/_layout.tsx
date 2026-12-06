@@ -19,7 +19,7 @@ const icon =
   );
 
 export default function TabsLayout() {
-  const { isAdmin } = useAuth();
+  const { isAdminAccount } = useAuth();
   const { count } = useCart();
 
   return (
@@ -31,7 +31,8 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: colors.cream50, borderTopColor: colors.cream200 },
         tabBarLabelStyle: { fontFamily: fonts.bodyBold, fontSize: 11 },
       }}>
-      <Tabs.Screen name="index" options={{ title: 'Shop', tabBarIcon: icon('leaf-outline', 'leaf') }} />
+      {/* Category tiles → a category's products (a stack inside this tab, see (shop)/_layout.tsx) */}
+      <Tabs.Screen name="(shop)" options={{ title: 'Shop', tabBarIcon: icon('leaf-outline', 'leaf') }} />
       <Tabs.Screen
         name="cart"
         options={{
@@ -44,7 +45,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="orders" options={{ title: 'Orders', tabBarIcon: icon('receipt-outline', 'receipt') }} />
       <Tabs.Screen
         name="admin"
-        options={{ title: 'Farm', tabBarIcon: icon('storefront-outline', 'storefront'), href: isAdmin ? undefined : null }}
+        options={{ title: 'Farm', tabBarIcon: icon('storefront-outline', 'storefront'), href: isAdminAccount ? undefined : null }}
       />
       <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: icon('person-circle-outline', 'person-circle') }} />
     </Tabs>

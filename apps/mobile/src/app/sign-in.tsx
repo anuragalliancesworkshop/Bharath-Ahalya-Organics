@@ -1,29 +1,69 @@
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
+// One screen for everyone: enter your mobile number. An existing account signs straight in,
+// a new number gets "Create your account" (just a name), and a farm admin is asked for their password.
+
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Credit, Field, Logo, Notice, Screen } from '@/components/ui';
-import { friendlyError } from '@/lib/format';
-import { supabase } from '@/lib/supabase';
+import { Button, Field, Logo, Notice, Screen } from '@/components/ui';
+import { displayPhone, friendlyError } from '@/lib/format';
+import { loginKind, signInWithPhone, signUpWithPhone, tenDigitPhone } from '@/lib/phoneAuth';
 import { colors, fonts } from '@/theme';
 
+type Step = 'phone' | 'new' | 'password';
+
 export default function SignIn() {
-  const [email, setEmail] = useState('');
+  const [step, setStep] = useState<Step>('phone');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function signIn() {
+  // On success the navigator switches to the shop by itself.
+  async function run(task: () => Promise<void>) {
     setError(null);
-    if (!email.trim() || !password) return setError('Enter your email and password.');
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
-    if (error) setError(friendlyError(error.message));
-    // On success the navigator switches to the shop automatically.
+    try {
+      await task();
+    } catch (e) {
+      setError(friendlyError((e as Error)?.message));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const next = () =>
+    run(async () => {
+      const ten = tenDigitPhone(phoneInput);
+      if (!ten) throw new Error('Please enter your 10-digit mobile number.');
+      const kind = await loginKind(ten);
+      setPhone(ten);
+      if (kind === 'invalid') throw new Error('Please enter your 10-digit mobile number.');
+      if (kind === 'phone') await signInWithPhone(ten);
+      else setStep(kind);
+    });
+
+  const create = () =>
+    run(async () => {
+      if (!name.trim()) throw new Error('Please tell us your name.');
+      await signUpWithPhone(phone, name.trim());
+    });
+
+  const signInAdmin = () =>
+    run(async () => {
+      if (!password) throw new Error('Please enter your password.');
+      await signInWithPhone(phone, password);
+    });
+
+  function changeNumber() {
+    setStep('phone');
+    setPassword('');
+    setError(null);
   }
 
   return (
@@ -31,44 +71,87 @@ export default function SignIn() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled">
           <View style={st.brand}>
-            <Logo size={112} />
-            <Text style={st.tag}>FARM TO FAMILY</Text>
-            <Text style={st.title}>
-              Welcome to{'\n'}
-              <Text style={st.titleEm}>Ahalya Organics</Text>
-            </Text>
-            <Text style={st.sub}>Naturally grown by Bharath, harvested for your family.</Text>
+            <Logo size={step === 'phone' ? 112 : 72} />
+            {step === 'phone' ? (
+              <>
+                <Text style={st.tag}>FARM TO FAMILY</Text>
+                <Text style={st.title}>
+                  Welcome to{'\n'}
+                  <Text style={st.titleEm}>Ahalya Organics</Text>
+                </Text>
+                <Text style={st.sub}>Naturally grown by Bharath, harvested for your family.</Text>
+              </>
+            ) : (
+              <>
+                <Text style={[st.title, { marginTop: 14 }]}>{step === 'new' ? 'Create your account' : 'Farm admin'}</Text>
+                <View style={st.numberRow}>
+                  <Text style={st.number}>{displayPhone(phone)}</Text>
+                  <Pressable onPress={changeNumber} hitSlop={8} accessibilityRole="button">
+                    <Text style={st.change}>Change</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
           </View>
 
           <View style={st.form}>
-            <Field
-              label="Email"
-              value={email}
-              onChangeText={setEmail}
-              placeholder="you@gmail.com"
-              autoCapitalize="none"
-              autoComplete="email"
-              keyboardType="email-address"
-              textContentType="emailAddress"
-            />
-            <Field
-              label="Password"
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Your password"
-              secureTextEntry
-              autoComplete="current-password"
-              textContentType="password"
-              onSubmitEditing={signIn}
-            />
-            {error ? <Notice text={error} /> : null}
-            <Button title="Sign in" onPress={signIn} loading={busy} />
-            <Link href="/sign-up" asChild>
-              <Button title="New here? Create an account" variant="ghost" />
-            </Link>
-          </View>
+            {step === 'phone' ? (
+              <>
+                <Field
+                  label="Mobile number"
+                  value={phoneInput}
+                  onChangeText={setPhoneInput}
+                  placeholder="10-digit number"
+                  keyboardType="phone-pad"
+                  autoComplete="tel"
+                  textContentType="telephoneNumber"
+                  maxLength={16}
+                  onSubmitEditing={next}
+                  hint="New here? We’ll create your account."
+                />
+                {error ? <Notice text={error} /> : null}
+                <Button title="Continue" onPress={next} loading={busy} />
+              </>
+            ) : step === 'new' ? (
+              <>
+                <Text style={st.lead}>This number is new to us. Tell us your name to create your account.</Text>
+                <Field
+                  label="Your name"
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Full name"
+                  autoComplete="name"
+                  textContentType="name"
+                  onSubmitEditing={create}
+                />
+                {error ? <Notice text={error} /> : null}
+                <Button title="Create account" variant="sun" onPress={create} loading={busy} />
+              </>
+            ) : (
+              <>
+                <Field
+                  label="Password"
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Your admin password"
+                  secureTextEntry
+                  autoComplete="current-password"
+                  textContentType="password"
+                  onSubmitEditing={signInAdmin}
+                  hint="Forgot it? Ask another farm admin to remove you and add you again in Farm → Settings. That clears it."
+                />
+                {error ? <Notice text={error} /> : null}
+                <Button title="Sign in" onPress={signInAdmin} loading={busy} />
+              </>
+            )}
 
-          <Credit style={{ marginTop: 28 }} />
+            <Text style={st.legal}>
+              How we use your details:{' '}
+              <Link href="/privacy" style={st.legalLink}>
+                Privacy policy
+              </Link>
+            </Text>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
@@ -82,5 +165,11 @@ const st = StyleSheet.create({
   title: { fontFamily: fonts.display, fontSize: 32, color: colors.forest900, textAlign: 'center', marginTop: 6, lineHeight: 36 },
   titleEm: { fontFamily: fonts.displayItalic, color: colors.forest600 },
   sub: { fontFamily: fonts.body, fontSize: 15, color: colors.inkSoft, textAlign: 'center', marginTop: 10 },
+  numberRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
+  number: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.forest800 },
+  change: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.forest700, textDecorationLine: 'underline' },
+  lead: { fontFamily: fonts.body, fontSize: 15, color: colors.inkSoft, lineHeight: 21 },
   form: { gap: 14 },
+  legal: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, textAlign: 'center', marginTop: 6 },
+  legalLink: { fontFamily: fonts.bodyBold, color: colors.forest700, textDecorationLine: 'underline' },
 });

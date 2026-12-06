@@ -6,22 +6,36 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import type { AppSettings } from './types';
 
-export const SETTINGS_FIELDS = 'whatsapp_number, contact_phone, contact_email, location, instagram';
+export const SETTINGS_FIELDS =
+  'whatsapp_number, contact_phone, contact_email, location, instagram, harvest_place, scheduled_delivery_fee';
 
-const empty: AppSettings = { whatsapp_number: null, contact_phone: null, contact_email: null, location: null, instagram: null };
+const empty: AppSettings = {
+  whatsapp_number: null,
+  contact_phone: null,
+  contact_email: null,
+  location: null,
+  instagram: null,
+  harvest_place: null,
+  scheduled_delivery_fee: 0,
+};
 
-/** The farm's contact details (WhatsApp, phone, email, location, Instagram), editable from the Farm tab. */
+/** The farm's contact details, harvest place and scheduled-delivery fee, editable from the Farm tab. */
 export function useSettings() {
   const [settings, setSettings] = useState<AppSettings>(empty);
+  const [loaded, setLoaded] = useState(false);
 
   const reload = useCallback(async () => {
     const { data } = await supabase.from('app_settings').select(SETTINGS_FIELDS).eq('id', 1).maybeSingle();
-    if (data) setSettings(data as AppSettings);
+    if (data) {
+      const row = data as AppSettings;
+      setSettings({ ...row, scheduled_delivery_fee: Number(row.scheduled_delivery_fee ?? 0) });
+    }
+    setLoaded(true);
   }, []);
 
   useEffect(() => {
     reload();
   }, [reload]);
 
-  return { settings, reload };
+  return { settings, loaded, reload };
 }

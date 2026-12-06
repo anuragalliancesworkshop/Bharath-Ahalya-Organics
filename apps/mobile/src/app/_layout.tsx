@@ -36,16 +36,17 @@ function RootNavigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream100 } }}>
-      {/* Signed in: the shop */}
-      <Stack.Protected guard={!!session}>
+      {/* Signed in: the shop. redirectTo is explicit: without it Expo Router picks the first
+          unguarded route file, which is the public privacy page, not sign-in. */}
+      <Stack.Protected guard={!!session} redirectTo="/sign-in">
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="checkout" />
+        <Stack.Screen name="edit-product" />
       </Stack.Protected>
 
-      {/* Signed out: sign in / create account */}
-      <Stack.Protected guard={!session}>
+      {/* Signed out: one screen to sign in or create an account by mobile number */}
+      <Stack.Protected guard={!session} redirectTo="/">
         <Stack.Screen name="sign-in" />
-        <Stack.Screen name="sign-up" />
       </Stack.Protected>
 
       {/* Anyone, signed in or not (Google Play links to these on the web) */}

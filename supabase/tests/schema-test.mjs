@@ -1,0 +1,164 @@
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+//
+// Local test for supabase/schema.sql: runs it (twice) on an in-memory Postgres with small
+// stand-ins for Supabase's auth/storage schemas, then checks sign-in, admin rules, RLS and orders.
+// Nothing touches the live database. PGlite isn't a project dependency, so run it from a scratch folder:
+//
+//   mkdir %TEMP%\pgtest && cd %TEMP%\pgtest && npm i @electric-sql/pglite@0.6
+//   copy <repo>\supabase\tests\schema-test.mjs . && node schema-test.mjs <repo>\supabase\schema.sql
+
+import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { readFileSync } from 'node:fs';
+
+const schema = readFileSync(process.argv[2], 'utf8');
+const db = new PGlite({ extensions: { pgcrypto } });
+let failures = 0;
+const ok = (cond, label) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${label}`); if (!cond) failures++; };
+const q = async (sql, params) => (await db.query(sql, params)).rows;
+async function throws(sql, label, match) {
+  try { await db.exec(sql); ok(false, `${label} (expected an error)`); }
+  catch (e) { ok(!match || String(e.message).includes(match), `${label} → "${e.message}"`); }
+  finally { await db.exec('reset role'); }
+}
+
+// ── Supabase stand-ins ──
+await db.exec(`
+  create role anon nologin; create role authenticated nologin;
+  grant usage on schema public to anon, authenticated;
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant all on sequences to anon, authenticated;
+  create schema extensions; create extension pgcrypto schema extensions;
+  create schema auth;
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text unique,
+    encrypted_password text, raw_user_meta_data jsonb default '{}'::jsonb);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth to anon, authenticated;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text);
+`);
+try { await db.exec('create publication supabase_realtime'); } catch (e) { console.log('note: publications unsupported here:', e.message); }
+
+// ── Run the schema twice ──
+await db.exec(schema); ok(true, 'schema.sql runs on an empty database');
+await db.exec(schema); ok(true, 'schema.sql runs a second time (safe to re-run)');
+
+const cats = await q('select name from public.categories order by sort_order');
+ok(cats.map((c) => c.name).join(',') === 'Vegetables,Fruits,Greens,Dry Goods', `categories seeded: ${cats.map((c) => c.name)}`);
+ok((await q('select count(*)::int n from public.products'))[0].n === 10, '10 products seeded once');
+const zones = await q('select name, fee::int fee from public.delivery_zones order by sort_order');
+ok(JSON.stringify(zones) === JSON.stringify([{ name: 'Channapatna', fee: 0 }, { name: 'Ramanagara', fee: 0 }, { name: 'Bangalore', fee: 200 }]), `zones: ${JSON.stringify(zones)}`);
+ok((await q('select scheduled_delivery_fee::int f from public.app_settings'))[0].f === 300, 'scheduled delivery fee defaults to 300');
+
+// ── Sign-up via a phone account ──
+const signUp = async (phone, name, metaPhone = phone) => (await q(
+  `insert into auth.users (email, encrypted_password, raw_user_meta_data)
+   values ($1, extensions.crypt($2, extensions.gen_salt('bf')), jsonb_build_object('full_name', $3::text, 'phone', $4::text)) returning id`,
+  [`${phone}@phone.ahalyaorganics.app`, `ahalya-phone-${phone}`, name, metaPhone]))[0].id;
+
+const farmer = await signUp('9741069739', 'Farmer');
+const customer = await signUp('9000000001', 'Customer', '9741069739' /* tries to claim the farmer's number */);
+const prof = await q('select id, phone, password_set from public.profiles order by created_at');
+ok(prof.find((p) => p.id === customer).phone === '9000000001', 'profile phone comes from the account, not app-supplied metadata');
+ok(prof.every((p) => p.password_set === false), 'new accounts have password_set = false');
+
+const kind = async (p) => (await q('select public.login_kind($1) k', [p]))[0].k;
+ok(await kind('9000000001') === 'phone', "login_kind(customer) = 'phone'");
+ok(await kind('9123456780') === 'new', "login_kind(unknown) = 'new'");
+ok(await kind('12345') === 'invalid' && await kind('5123456789') === 'invalid', "login_kind(bad number) = 'invalid'");
+
+const as = (uid) => `set role authenticated; select set_config('request.jwt.claim.sub', '${uid}', false);`;
+const isAdmin = async (uid) => { await db.exec(as(uid)); const r = (await q('select public.is_admin() a'))[0].a; await db.exec('reset role'); return r; };
+
+// Admin flag alone is not enough…
+await db.exec(`update public.profiles set is_admin = true where phone = '9741069739'`);
+ok(await isAdmin(farmer) === false, 'is_admin() false until the admin sets a password');
+// …until they set their own password.
+await db.exec(`update auth.users set encrypted_password = extensions.crypt('Farm#2026', extensions.gen_salt('bf')) where id = '${farmer}'`);
+ok((await q(`select password_set from public.profiles where id = '${farmer}'`))[0].password_set === true, 'setting own password → password_set = true');
+ok(await kind('9741069739') === 'password', "login_kind(admin with password) = 'password'");
+ok(await isAdmin(farmer) === true, 'is_admin() true once password is set');
+// A reset back to the phone-derived password switches it off again.
+await db.exec(`update auth.users set encrypted_password = extensions.crypt('ahalya-phone-9741069739', extensions.gen_salt('bf')) where id = '${farmer}'`);
+ok((await q(`select password_set from public.profiles where id = '${farmer}'`))[0].password_set === false, 'reset to phone-derived password → password_set = false');
+await db.exec(`update auth.users set encrypted_password = extensions.crypt('Farm#2026', extensions.gen_salt('bf')) where id = '${farmer}'`);
+
+// ── Customer permissions ──
+await throws(`${as(customer)} update public.profiles set is_admin = true where id = '${customer}'`, 'customer cannot make themselves admin', 'permission denied');
+await throws(`${as(customer)} update public.profiles set phone = '9741069739' where id = '${customer}'`, 'customer cannot change their login phone', 'permission denied');
+await throws(`${as(customer)} update public.profiles set password_set = true where id = '${customer}'`, 'customer cannot set password_set', 'permission denied');
+await db.exec(`${as(customer)} update public.profiles set full_name = 'C2', address = 'x', area = 'y' where id = '${customer}'`); await db.exec('reset role');
+ok((await q(`select full_name from public.profiles where id = '${customer}'`))[0].full_name === 'C2', 'customer can edit name/address/area');
+await throws(`${as(customer)} select public.set_admin('9000000001', true)`, 'customer cannot call set_admin', 'Only farm admins');
+await throws(`${as(customer)} insert into public.categories (name) values ('Hack')`, 'customer cannot add categories');
+await db.exec(`${as(customer)} update public.app_settings set scheduled_delivery_fee = 0; update public.delivery_zones set fee = 0; update public.products set price = 1`); await db.exec('reset role');
+ok((await q('select scheduled_delivery_fee::int f from public.app_settings'))[0].f === 300
+  && (await q(`select fee::int f from public.delivery_zones where name = 'Bangalore'`))[0].f === 200
+  && (await q(`select count(*)::int n from public.products where price = 1`))[0].n === 0, 'customer updates to fees, zones and prices change nothing');
+await db.exec(`set role anon; select set_config('request.jwt.claim.sub', '', false);`);
+ok((await q('select count(*)::int n from public.products'))[0].n === 10 && (await q('select count(*)::int n from public.delivery_zones'))[0].n === 3, 'signed-out visitors can read products and zones');
+await db.exec('reset role');
+await throws(`set role anon; update public.products set price = 1`, 'signed-out visitors cannot change products', 'permission denied');
+await throws(`set role anon; select public.set_admin('9000000001', true)`, 'signed-out visitors cannot call set_admin', 'permission denied');
+
+await throws(`update auth.users set encrypted_password = extensions.crypt('mine', extensions.gen_salt('bf')) where id = '${customer}'`,
+  'a customer account cannot be given its own password (no lock-out)', 'Only farm admins');
+ok(await kind('9000000001') === 'phone', 'customer still signs in with the number alone');
+
+// ── Admin powers ──
+const second = await signUp('9000000002', 'Second farmer');
+await db.exec(`${as(farmer)} select public.set_admin('9000000002', true)`); await db.exec('reset role');
+ok((await q(`select is_admin from public.profiles where id = '${second}'`))[0].is_admin === true, 'admin can make another account admin');
+await db.exec(`update auth.users set encrypted_password = extensions.crypt('Second#1', extensions.gen_salt('bf')) where id = '${second}'`);
+ok(await kind('9000000002') === 'password' && await isAdmin(second) === true, 'new admin sets a password → admin powers on');
+await db.exec(`${as(farmer)} select public.set_admin('9000000002', false)`); await db.exec('reset role');
+ok(await kind('9000000002') === 'phone' && await isAdmin(second) === false, 'removing an admin clears their password → number-only sign-in again');
+const resetOk = (await q(`select encrypted_password = extensions.crypt('ahalya-phone-9000000002', encrypted_password) ok from auth.users where id = '${second}'`))[0].ok;
+ok(resetOk === true, 'removed admin can sign in with the number-derived password');
+await throws(`${as(farmer)} select public.set_admin('9741069739', false)`, 'admin cannot remove themselves', 'yourself');
+await throws(`${as(farmer)} select public.set_admin('9999999999', true)`, 'set_admin on unknown number explains', 'Ask them to sign up');
+await db.exec(`${as(farmer)} insert into public.categories (name, emoji, sort_order) values ('Leaves', '🍃', 50)`); await db.exec('reset role');
+await db.exec(`${as(farmer)} update public.categories set name = 'Veggies' where name = 'Vegetables'`); await db.exec('reset role');
+ok((await q(`select count(*)::int n from public.products where category = 'Veggies'`))[0].n === 4, 'renaming a category renames it on its products');
+await throws(`${as(farmer)} delete from public.categories where name = 'Fruits'`, 'cannot delete a category that still has products', 'foreign key');
+await db.exec(`${as(farmer)} update public.products set price = 55, description = 'Harvested this morning.' where name = 'Banana'`); await db.exec('reset role');
+ok((await q(`select price::int p from public.products where name = 'Banana'`))[0].p === 55, 'admin can change a price and description');
+
+// ── Orders ──
+const banana = (await q(`select id from public.products where name = 'Banana'`))[0].id;
+const order = async (uid, extra) => {
+  await db.exec(as(uid));
+  try {
+    return (await q(`insert into public.orders (user_id, items, delivery_zone, delivery_date, delivery_slot)
+      values ($1, $2::jsonb, $3, $4, $5) returning items, total_estimate::numeric t, delivery_fee::int fee, delivery_slot, created_at`,
+      [uid, JSON.stringify(extra.items ?? [{ product_id: banana, qty: 1.5, price: 0, name: 'fake' }]), extra.zone ?? null, extra.date ?? null, extra.slot ?? null]))[0];
+  } finally { await db.exec('reset role'); }
+};
+const o1 = await order(customer, { zone: 'Bangalore' });
+ok(o1.fee === 200 && Number(o1.t) === 82.5 && o1.items[0].price === 55 && o1.items[0].name === 'Banana', `Bangalore order: fee ₹${o1.fee}, price rebuilt from products (₹${o1.items[0].price}), total ${o1.t}`);
+const o2 = await order(customer, { zone: 'Channapatna', slot: '9 – 11 am' });
+ok(o2.fee === 0 && o2.delivery_slot === null, 'Channapatna, no date: free, slot cleared');
+const today = (await q(`select (now() at time zone 'Asia/Kolkata')::date::text d`))[0].d;
+const o3 = await order(customer, { zone: 'Channapatna', date: today, slot: '9 – 11 am' });
+ok(o3.fee === 300 && o3.delivery_slot === '9 – 11 am', 'chosen date & time: ₹300 in any area');
+for (const [extra, label, match] of [
+  [{ zone: 'Mysore' }, 'unknown delivery area rejected', 'delivery area'],
+  [{ zone: null }, 'missing delivery area rejected', 'delivery area'],
+  [{ zone: 'Bangalore', items: {} }, 'items that are not a list rejected', 'cart is empty'],
+  [{ zone: 'Bangalore', items: [] }, 'empty cart rejected', 'cart is empty'],
+  [{ zone: 'Bangalore', items: [{ product_id: banana, qty: -1 }] }, 'negative quantity rejected', 'quantity'],
+  [{ zone: 'Bangalore', items: [{ product_id: 99999, qty: 1 }] }, 'unknown product rejected', 'no longer available'],
+  [{ zone: 'Bangalore', date: '2020-01-01' }, 'past delivery date rejected', 'from today'],
+]) {
+  try { await order(customer, extra); ok(false, `${label} (expected an error)`); }
+  catch (e) { ok(e.message.includes(match), `${label} → "${e.message}"`); }
+}
+await db.exec(`update public.products set available = false where id = ${banana}`);
+try { await order(customer, { zone: 'Bangalore' }); ok(false, 'out-of-stock product rejected'); }
+catch (e) { ok(e.message.includes('no longer available'), `out-of-stock product rejected → "${e.message}"`); }
+
+console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
+process.exit(failures ? 1 : 0);

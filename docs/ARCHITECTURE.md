@@ -11,15 +11,16 @@ Everything runs on free plans. There is one app and one database: the app talks 
  │ 1. apps/landing      │        │ 2. apps/mobile                   │
  │ Astro, static        │        │ Expo (React Native)              │
  │ Vercel CDN           │        │ Android app → Google Play        │
- │ the farm's story     │        │ (+ web version on Vercel later)  │
+ │ the farm's story     │        │ + web version on Vercel          │
  └──────────────────────┘        └────────────────┬─────────────────┘
                                                   │ sign in · browse · order
                                                   ▼
                                    ┌──────────────────────────────┐
                                    │ supabase/                    │
-                                   │ auth (email + password)      │
-                                   │ products · profiles · orders │
-                                   │ product-photos bucket        │
+                                   │ auth (mobile number)         │
+                                   │ categories · products        │
+                                   │ profiles · orders            │
+                                   │ delivery_zones · app_settings│
                                    └──────────────────────────────┘
 ```
 
@@ -32,10 +33,10 @@ Shared brand colours and farm facts live in `packages/brand`.
 ## 2. Ordering app (built, not yet published)
 
 - **Expo SDK 58 + Expo Router** in `apps/mobile`. The same code builds the Android app and a web version.
-- **Accounts:** Supabase email + password. A profile row (name, phone, address) is created automatically on sign-up. Customers can delete their account in the app, as Google Play requires.
-- **Shop and cart:** products read from Supabase; the cart is kept on the phone with per-product quantity steps (0.5 kg, 1 bunch…).
-- **Place order:** saved to the `orders` table. Customers follow its status in *My orders*.
-- **Farm tab (Bharath only):** all open orders with customer details and tap-to-call, status updates, stock toggles and price edits.
+- **Accounts:** sign in with a mobile number only (no email, password or SMS); admins add a password of their own. A profile row (name, phone, address) is created automatically on sign-up. Customers can delete their account in the app, as Google Play requires.
+- **Shop and cart:** category tiles, then each category's products with prices and an ⓘ description. Prices appear only there: the cart, checkout and orders show quantities. The cart is kept on the device with per-product quantity steps (0.5 kg, 1 bunch…).
+- **Place order:** the customer picks a delivery area (fee per area) and either the usual delivery or a day and time slot (flat fee). The database checks the order and rebuilds its items, prices and fee before saving it to `orders`. Customers follow its status in *My orders*.
+- **Farm tab (admins):** all open orders with customer details and tap-to-call, and status updates. Admins also manage products, categories, delivery fees, contact details and other admins.
 
 Details: [`apps/mobile/README.md`](../apps/mobile/README.md).
 

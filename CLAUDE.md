@@ -11,7 +11,7 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
    // Ahalya Organics · Farm to Family
    // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
    ```
-   Any UI gets a small footer credit linking to https://anuraggurumurthy.in.
+   The visible "Designed, developed & maintained by…" credit appears **only on the landing site**, never in the app (mobile or web): no credit line, name or link on any app screen.
 
 ## Decisions already made
 
@@ -25,24 +25,56 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - The landing site's project (root directory `apps/landing`) serves https://ahalyaorganics.vercel.app.
   - `ahalyaorganics-app` (root directory `apps/mobile`, build settings in `apps/mobile/vercel.json`) serves the web app at https://ahalyaorganics-app.vercel.app.
   - There's no custom domain. A real subdomain like `app.<domain>` needs a bought domain, which costs money (rule 1).
-- Backend: Supabase project `fagihltvubqoaigltrbe`, free plan, region **Sydney (`ap-southeast-2`)**. The original plan was Mumbai; moving region means a new project. The schema is in `supabase/schema.sql`, which can safely be run again.
-- Login: Supabase email + password, with email confirmation off so sign-up is instant. **No Google sign-in** (no Google Cloud setup).
-- The Farm tab shows only for accounts with `profiles.is_admin = true`. That flag is set by hand in SQL (see `supabase/README.md`); customers can't set it themselves.
+- Backend: Supabase project `fagihltvubqoaigltrbe`, free plan, region **Sydney (`ap-southeast-2`)**. The original plan was Mumbai; moving region means a new project. The schema is in `supabase/schema.sql`, which can safely be run again. Test changes to it locally before asking for it to be run (see "Testing the schema" below).
+- **Login is by mobile number only:** no email, no password for customers, no SMS/OTP (SMS costs money, rule 1). No Google sign-in.
+  - One screen: enter the number. If it has an account, the customer is signed straight in. If not, they enter a name to create the account.
+  - Under the hood, each number is a Supabase email account `<10 digits>@phone.ahalyaorganics.app` with a password derived from the number (`lib/phoneAuth.ts`). The `login_kind` database function tells the screen which case it is.
+  - Supabase → Authentication → Email must stay **enabled** with **Confirm email off**, or sign-in breaks.
+  - Trade-off, accepted by the owner: anyone who knows a customer's number can sign in as them.
+- **Sessions:** the phone app stays signed in until **Sign out**. The web app keeps the session in memory only, so a reload signs you out (`persistSession` in `lib/supabase.ts`).
+- **Admins** (the owner chose 3 farmer accounts): mobile number **plus a password of their own**.
+  - Admin powers need both `profiles.is_admin` and `profiles.password_set`; `is_admin()` checks both.
+  - A newly made admin sees the Farm tab, which first asks them to set a password.
+  - Only admins can have a password (a database trigger blocks it for anyone else). Removing an admin clears their password, which is also how to reset a forgotten one: remove them, then add them again.
+  - The first admin is made in SQL; after that, admins add and remove each other in Farm → Settings → Admins.
+- **Prices show only on the shop's product lists** (and the ⓘ info). Cart, checkout, My orders and the WhatsApp message show quantities only (owner's request).
+  - The Farm tab's order cards do show prices and the estimate, for the farm's own use.
+  - The delivery fee is shown at checkout.
+- **Shop home** is category tiles ("All" first), with no heading. Categories live in the `categories` table, and admins manage them in Farm → Categories. A category with no products is hidden from customers.
+- **Delivery fees** live in the `delivery_zones` table plus `app_settings.scheduled_delivery_fee`, and admins edit them in Farm → Settings → Delivery. Starting values from the owner:
+  - Channapatna and Ramanagara: free.
+  - Bangalore: ₹200.
+  - Customer picks the date and time: ₹300 in any area.
+  - The database computes the fee and rebuilds every order's items and prices from `products` (`orders_before_insert`); nothing money-related is trusted from the app.
+- **Products:** admins add, edit and delete them, including the ⓘ description, in Farm → Products. Photo upload was dropped by the owner; products show their emoji.
 - Mobile app: Expo (React Native) in `apps/mobile` → Google Play. The same code runs on the web (`npm run app:web`).
 
-## Status (as of 2026-12-05)
+## Status (as of 2026-12-06)
 
-- **Landing site:** live on Vercel. Its **Order Now** buttons (top nav and phone menu) now go to the web app. The hero's "Order on WhatsApp" button and the per-product links still open WhatsApp.
-- **Supabase:** live, schema applied.
-- **Web app:** live at https://ahalyaorganics-app.vercel.app, including the public `/privacy` and `/delete-account` pages that Google Play links to.
-- **Android app:** typecheck clean; the Android code bundle builds. **Not published yet**:
-  - EAS build settings are in `apps/mobile/eas.json`.
-  - Expo account: `bharathsogalapalya`.
-  - It will be published from the owner's existing Google account.
-  - Steps: `apps/mobile/README.md` → "Publish to Google Play".
-- **Admin:** one admin account so far (the owner's).
+- **Mobile-number login, categories, delivery fees, admin product editing:** written and checked locally. **Not live yet.** Order of go-live:
+  1. Run the updated `supabase/schema.sql` on the live project. Claude may not run changing SQL on the live database itself; the owner runs it.
+  2. The owner's one-off "clean start": delete all accounts and orders, keep the products, then fill in the contact details. The SQL was given in chat; it is deliberately not in the repo.
+  3. Push to `main`. Until the push, the live web app is the old email version, which breaks once the new schema is in.
+  4. The owner signs up with their number. Make them admin in SQL, then they set a password in the Farm tab and add the other two farmers.
+  5. A new EAS Android build.
+- **Landing site:** live on Vercel. Its **Order Now** buttons (top nav and phone menu) go to the web app. The hero's "Order on WhatsApp" button and the per-product links still open WhatsApp.
+- **Supabase:** live with the previous schema (email login). Contact details have not been filled in yet, so the landing site's build fails on purpose until they are.
+- **Web app:** live at https://ahalyaorganics-app.vercel.app (previous version), including the public `/privacy` and `/delete-account` pages that Google Play links to.
+- **Android app:** **not published yet**.
+  - EAS build settings are in `apps/mobile/eas.json`. Expo account: `bharathsogalapalya`.
+  - The first build (versionCode 2) is the old version with a routing bug: don't upload it.
+  - It will be published from the owner's existing Google account. Steps: `apps/mobile/README.md` → "Publish to Google Play".
+- **Harvest place:** the owner said produce is harvested at **Sogalapalya**. It's stored in `app_settings.harvest_place` and shown in each product's ⓘ.
 - **Landing copy:** the AppTeaser and Journey sections still say online ordering is "coming soon".
 - **Placeholders:** the produce list on the landing site (`packages/brand/src/produce.ts`) is still a sample.
+
+## Testing the schema
+
+`supabase/tests/schema-test.mjs` runs `supabase/schema.sql` on an in-memory Postgres (PGlite), with small stand-ins for Supabase's `auth` and `storage` schemas. It never touches the live database; how to run it is at the top of the file.
+
+- It runs the schema twice, then checks: sign-in kinds, the password rules, admin add/remove, the RLS column grants, category rename/delete, and order fees and validation.
+- Last run, 2026-12-06: all passed.
+- Add a check there for every schema change.
 
 ## Setting up on a new machine
 
@@ -60,29 +92,25 @@ Checks: `npm run app:typecheck`. Run the app with `npm run app` (Expo Go on an A
 
 ## Next up (rough priority order)
 
-1. **Validate orders in the database.** The insert policy checks only `user_id` and `status`, so a customer can submit any prices or total. If `items` isn't a list, it crashes Bharath's Farm tab. Fix: a `before insert` trigger on `orders` that rebuilds items and the total from `products`.
+1. **Go live with the 2026-12-06 changes** (see Status), then test the whole flow on a phone and on the web:
+   - sign up, order with each delivery option, accept the order in Farm;
+   - add a product and a category, change a fee, add and remove an admin.
 2. **Keep Supabase awake.** Free projects pause after 7 days with no activity. Add a daily ping as a free GitHub Action (promised in `supabase/README.md`, not done yet).
-3. **Password reset.** There's no "Forgot password", and Supabase's built-in email only delivers to the project's team members. Fixing this needs an email provider: ask Anurag before picking one (free tier only).
-4. **Google Play.**
+3. **Google Play.**
    - Build with EAS and submit, following `apps/mobile/README.md`.
    - New personal developer accounts need 12 testers for 14 days in closed testing before going to production.
-5. **Smaller app fixes:**
-   - Checkout silently charges the new price if a price changes after the cart was shown (`checkout.tsx`).
-   - A WhatsApp number typed with a leading 0 gives a broken link (`lib/whatsapp.ts`).
+4. **Smaller app fixes:**
    - The "Order sent" notice stays on the Orders tab.
-   - Editing a price saves it twice, on submit and again on blur (`admin.tsx`).
-   - Signing out doesn't clear the cart.
-6. **Stale docs:**
-   - The README status table still shows the app as "Next".
-   - `supabase/README.md` says 12 sample products, but the schema seeds 10.
+   - `npx expo lint` reports 5 errors, all older code: the fetch-on-load pattern in `useEffect` (`react-hooks/set-state-in-effect`), plus a missing display name for the tab icons. They aren't bugs, but they keep lint from passing.
+5. **Stale docs:**
    - `packages/brand/src/produce.ts` mentions `apps/web`, which doesn't exist.
    - The landing teaser (`AppTeaser.astro`) promises "Order and pay online", which conflicts with no payments. It's on the landing site, so ask before changing it.
-7. **Optional: redeploy the landing site automatically when contact details change.** A free Vercel deploy hook, called by a Supabase database webhook on `app_settings` updates, would do it. Until then, after editing contact details, redeploy the landing project in Vercel.
+6. **Optional: redeploy the landing site automatically when contact details change.** A free Vercel deploy hook, called by a Supabase database webhook on `app_settings` updates, would do it. Until then, after editing contact details, redeploy the landing project in Vercel.
 
 ## Layout
 
 - `apps/landing`: Astro static site (Vercel)
 - `apps/mobile`: Expo ordering app (Android + web)
 - `packages/brand`: shared colours and the landing site's farm facts
-- `supabase/`: database schema, config and setup notes
+- `supabase/`: database schema, its local test (`tests/`), config and setup notes
 - `docs/ARCHITECTURE.md`: how the pieces fit together; `apps/mobile/README.md`: screens and code map

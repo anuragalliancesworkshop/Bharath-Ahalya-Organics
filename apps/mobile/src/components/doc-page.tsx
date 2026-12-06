@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Credit, Screen } from '@/components/ui';
+import { Screen } from '@/components/ui';
 import { colors, fonts } from '@/theme';
 
 export function DocPage({ title, updated, children }: { title: string; updated?: string; children: ReactNode }) {
@@ -27,7 +27,6 @@ export function DocPage({ title, updated, children }: { title: string; updated?:
       <ScrollView contentContainerStyle={st.wrap}>
         {updated ? <Text style={st.updated}>Last updated {updated}</Text> : null}
         {children}
-        <Credit style={{ marginTop: 24 }} />
       </ScrollView>
     </Screen>
   );

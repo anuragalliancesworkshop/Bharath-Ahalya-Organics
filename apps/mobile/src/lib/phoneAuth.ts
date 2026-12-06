@@ -1,0 +1,46 @@
+// Ahalya Organics · Farm to Family
+// Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+
+// Sign-in by mobile number, with no SMS (SMS costs money). Each number is a Supabase email account
+// <10 digits>@phone.ahalyaorganics.app that nobody ever sees. Customers' password is derived from the
+// number, so the number alone signs them in; admins set a password of their own (see supabase/schema.sql).
+
+import { supabase } from './supabase';
+
+export type LoginKind = 'invalid' | 'new' | 'phone' | 'password';
+
+/** "+91 97410-69739", "09741069739" or "9741069739" → "9741069739". null unless it's a 10-digit Indian mobile number. */
+export function tenDigitPhone(input: string | null | undefined): string | null {
+  let d = (input ?? '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return /^[6-9]\d{9}$/.test(d) ? d : null;
+}
+
+const email = (phone: string) => `${phone}@phone.ahalyaorganics.app`;
+const phonePassword = (phone: string) => `ahalya-phone-${phone}`;
+
+/** What the sign-in screen should do next with this number. */
+export async function loginKind(phone: string): Promise<LoginKind> {
+  const { data, error } = await supabase.rpc('login_kind', { p_phone: phone });
+  if (error) throw error;
+  return data as LoginKind;
+}
+
+/** Signs in a customer (number only) or an admin (number + their own password). */
+export async function signInWithPhone(phone: string, password?: string) {
+  const { error } = await supabase.auth.signInWithPassword({ email: email(phone), password: password ?? phonePassword(phone) });
+  if (error) throw error;
+}
+
+/** Creates the account and signs it in. The database fills in the profile (name, phone). */
+export async function signUpWithPhone(phone: string, fullName: string) {
+  const { data, error } = await supabase.auth.signUp({
+    email: email(phone),
+    password: phonePassword(phone),
+    options: { data: { full_name: fullName } },
+  });
+  if (error) throw error;
+  // No session means Supabase → Authentication → "Confirm email" is on; it must be off.
+  if (!data.session) await signInWithPhone(phone);
+}

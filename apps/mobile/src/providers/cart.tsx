@@ -22,6 +22,8 @@ interface CartState {
   clear: () => void;
   /** Refresh prices/stock from the latest product list; drops items that are no longer available. Returns names dropped. */
   sync: (products: Product[]) => string[];
+  /** names the last sync dropped (out of stock or removed), to tell the customer */
+  dropped: string[];
 }
 
 const KEY = 'ahalya-cart-v1';
@@ -40,6 +42,7 @@ function load(): Record<number, CartLine> {
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Record<number, CartLine>>(load);
+  const [dropped, setDropped] = useState<string[]>([]);
 
   // The cart lives on the phone, so it survives closing the app.
   useEffect(() => {
@@ -51,6 +54,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items]);
 
   const add = useCallback((product: Product) => {
+    setDropped([]); // the "removed from your cart" notice has been seen
     setItems((prev) => {
       const qty = round((prev[product.id]?.qty ?? 0) + Number(product.step));
       return { ...prev, [product.id]: { product, qty } };
@@ -76,7 +80,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const clear = useCallback(() => setItems({}), []);
+  const clear = useCallback(() => {
+    setItems({});
+    setDropped([]);
+  }, []);
 
   const sync = useCallback(
     (products: Product[]) => {
@@ -92,6 +99,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         dropped.length > 0 ||
         Object.values(next).some((l) => l.product.price !== items[l.product.id]?.product.price);
       if (changed) setItems(next);
+      if (dropped.length) setDropped(dropped);
       return dropped;
     },
     [items],
@@ -109,8 +117,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       drop,
       clear,
       sync,
+      dropped,
     };
-  }, [items, add, remove, drop, clear, sync]);
+  }, [items, add, remove, drop, clear, sync, dropped]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

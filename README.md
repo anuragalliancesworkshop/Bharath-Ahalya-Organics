@@ -9,8 +9,8 @@ One repo, three products, built in phases:
 | # | Product | Folder | Status | Hosting |
 |---|---------|--------|--------|---------|
 | 1 | **Landing website**: tells the farm's story, takes orders via WhatsApp | [`apps/landing`](apps/landing) | ✅ Built | Vercel (static, free tier) |
-| 2 | **Ordering app**: accounts, browse produce, cart, place order via WhatsApp | [`apps/mobile`](apps/mobile) | 📝 Next | Google Play (Expo), web version on Vercel later |
-| – | **Backend**: products, customers, orders, photos | [`supabase`](supabase) | ✅ Schema ready | Supabase free plan |
+| 2 | **Ordering app**: sign in by mobile number, browse produce by category, cart, place order, follow it live | [`apps/mobile`](apps/mobile) | ✅ Built; web version live, Google Play pending | Google Play (Expo) + web on Vercel |
+| – | **Backend**: products, categories, customers, orders, delivery fees | [`supabase`](supabase) | ✅ Live | Supabase free plan |
 
 Shared code lives in [`packages/`](packages):
 
@@ -21,11 +21,12 @@ Shared code lives in [`packages/`](packages):
 .
 ├── apps/
 │   ├── landing/        # 1. Astro static site → Vercel
-│   └── mobile/         # 2. (next) Expo ordering app → Google Play
+│   └── mobile/         # 2. Expo ordering app → Google Play + web
 ├── packages/
 │   └── brand/          # shared tokens, farm facts, produce data
 ├── supabase/
-│   └── schema.sql      # database tables, security rules, sample products
+│   ├── schema.sql      # database tables, security rules, starting products
+│   └── tests/          # local test of schema.sql (never touches the live database)
 ├── docs/
 │   └── ARCHITECTURE.md # how the three pieces fit together
 └── package.json        # npm workspaces root

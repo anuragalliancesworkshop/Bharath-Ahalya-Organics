@@ -6,13 +6,15 @@ Android app (and web version) built with **Expo SDK 58 + Expo Router**. It talks
 
 | Screen | For | What |
 |---|---|---|
-| Sign in / Create account | Everyone | Email + password (Supabase Auth). Name and mobile are saved to the profile on sign-up |
-| Shop | Customers | Products from Supabase, category filters, + / − in each product's step (0.5 kg, 1 bunch…), out-of-stock items greyed |
-| Cart | Customers | Kept on the phone; prices and stock re-synced with the server |
-| Checkout | Customers | Delivery details (remembered for next time), then **Place order**, which saves to `orders`. Pay on delivery, no online payment |
-| My orders | Customers | Order history with **live** status (Supabase Realtime). Shows "Awaiting confirmation" until Bharath accepts; then a **Chat with Bharath on WhatsApp** button opens his chat with the order typed out |
-| Account | Customers | Edit details, sign out, **delete account** (Google Play requirement) |
-| Farm | Bharath only | **Orders:** new orders appear live; **Accept order**, then Start harvesting → Out for delivery → Mark delivered, or Cancel; tap-to-call. **Products:** stock on/off, prices. **Settings:** the WhatsApp number customers chat with |
+| Sign in | Everyone | One screen: enter your mobile number. A known number signs straight in; a new one asks for a name and creates the account; an admin's asks for their password. No email, no SMS (see [`lib/phoneAuth.ts`](src/lib/phoneAuth.ts)) |
+| Shop | Customers | Category tiles ("All" first, no heading). Tap one to see its products with **prices** (the only place prices show), + / − in each product's step (0.5 kg, 1 bunch…), out-of-stock items greyed, and an ⓘ with the farm's description and harvest place |
+| Cart | Customers | Quantities only. Kept on the device; stock re-synced with the server |
+| Checkout | Customers | Quantities only. Delivery area (each with its fee), then the usual delivery or a chosen day and two-hour slot (one flat fee), delivery details (remembered), **Place order**. Pay on delivery |
+| My orders | Customers | Order history with **live** status (Supabase Realtime), quantities and delivery, no prices. "Awaiting confirmation" until Bharath accepts; then a **Chat with Bharath on WhatsApp** button opens his chat with the order typed out |
+| Account | Customers | Edit name and address (the mobile number is the login, so it's fixed), sign out (also clears the cart), **delete account** (Google Play requirement) |
+| Farm | Admins | First time: set a password. **Orders:** live, with prices and estimate; **Accept order**, then Start harvesting → Out for delivery → Mark delivered, or Cancel; tap-to-call. **Products:** add / edit / delete, prices, stock, ⓘ description. **Categories:** add, rename, reorder, delete. **Settings:** contact details, harvest place, delivery areas and fees, admins, password |
+
+Sessions: the Android app stays signed in until **Sign out**; the web version signs out on reload.
 
 ## Order flow
 
@@ -22,7 +24,7 @@ Bharath:  Farm tab shows it instantly ──► Accept order
 Customer: status flips to "Confirmed" instantly ──► "Chat with Bharath on WhatsApp"
 ```
 
-The Farm tab only appears for accounts with `is_admin = true` (see [supabase/README.md](../../supabase/README.md)).
+The Farm tab only appears for admin accounts. Making the first admin, adding more, and resetting a password: [supabase/README.md](../../supabase/README.md) → Admins.
 
 ## Run it
 
@@ -61,6 +63,7 @@ Builds run on Expo's build service (EAS, free plan) using [`eas.json`](eas.json)
 
 **Before submitting**
 - Check the contact details in the app under **Farm → Settings**. The privacy and deletion pages show them.
+- Build only after the 2026-12-06 changes are pushed. The first build (versionCode 2) is the old version: don't upload it.
 - Google Play links to both pages:
   - Privacy policy: `https://ahalyaorganics-app.vercel.app/privacy`
   - Account deletion: `https://ahalyaorganics-app.vercel.app/delete-account`
@@ -85,12 +88,12 @@ npx eas-cli build -p android --profile preview          # optional: an .apk to i
    - at least 2 phone screenshots
 3. **App content:**
    - Privacy policy: the URL above.
-   - App access: sign-in required. Give Google's reviewers a test customer login.
+   - App access: sign-in required, by mobile number only (no password or OTP). Tell Google's reviewers to sign in with any 10-digit Indian mobile number, or give them a test number.
    - Ads: none.
    - Content rating questionnaire.
    - Target audience: adults.
    - Data safety:
-     - Collected: name, email, phone number, address and purchase history.
+     - Collected: name, phone number, address and purchase history (no email).
      - Purpose: app functionality and account management.
      - Not shared with anyone; encrypted in transit.
      - Users can delete their data: give the deletion URL above.
@@ -102,21 +105,28 @@ npx eas-cli build -p android --profile preview          # optional: an .apk to i
 ```bash
 npm run app:typecheck
 npx expo-doctor          # from apps/mobile
+npx expo lint            # from apps/mobile; 5 known errors in older code (see CLAUDE.md → Next up)
 ```
 
 ## Code map
 
 ```
 src/
-├── app/                 # screens (Expo Router: every file is a route)
-│   ├── _layout.tsx      # fonts, providers, signed-in / signed-out gating (Stack.Protected)
-│   ├── sign-in.tsx, sign-up.tsx, checkout.tsx
+├── app/                      # screens (Expo Router: every file is a route)
+│   ├── _layout.tsx           # fonts, providers, signed-in / signed-out gating (Stack.Protected)
+│   ├── sign-in.tsx           # mobile number → sign in / create account / admin password
+│   ├── checkout.tsx          # delivery area, usual or chosen date & slot, place order
+│   ├── edit-product.tsx      # admins: add / edit / delete a product (?id=)
 │   ├── privacy.tsx, delete-account.tsx   # public pages (no sign-in), linked from Google Play
-│   └── (tabs)/          # Shop (index), Cart, Orders, Farm (admin), Account
-├── components/          # ui.tsx (buttons, inputs, stepper…), order-card.tsx, doc-page.tsx
-├── lib/                 # supabase client, types, formatting, useProducts
-├── providers/           # auth (session + profile), cart (persisted on device)
-└── theme.ts             # brand colours + fonts (same palette as the landing site)
+│   └── (tabs)/
+│       ├── (shop)/           # Shop tab: index = category tiles, category/[name] = products + ⓘ
+│       ├── cart.tsx, orders.tsx, account.tsx
+│       └── admin.tsx         # Farm: Orders, Products, Categories, Settings (contact, delivery, admins, password)
+├── components/               # ui.tsx (buttons, inputs, stepper, BackBar…), cart-bar, order-card, doc-page
+├── lib/                      # supabase client, phoneAuth, delivery (days, slots, fees), types,
+│                             # formatting, useProducts (+ categories, zones), useSettings, whatsapp
+├── providers/                # auth (session + profile + admin flags), cart (persisted), shop (Shop tab data)
+└── theme.ts                  # brand colours + fonts (same palette as the landing site)
 ```
 
 ---

@@ -19,7 +19,7 @@ export default function Privacy() {
   const { contact_email: email, contact_phone: phone, location } = settings;
 
   return (
-    <DocPage title="Privacy policy" updated="5 December 2026">
+    <DocPage title="Privacy policy" updated="6 December 2026">
       <P>
         {farm.name} is {farm.farmer.name}’s natural farm{location ? ` in ${location}` : ''}. This app lets you order produce
         from the farm. This page explains what the app collects, why, who can see it, and how to delete it.
@@ -27,14 +27,16 @@ export default function Privacy() {
 
       <Section title="What we collect">
         <Bullet>
-          <B>Your account:</B> name, mobile number, email address and password. The password is stored securely (hashed) by
-          our sign-in provider, and nobody at the farm can see it.
+          <B>Your account:</B> your name and mobile number. You sign in with your mobile number alone; we don’t ask for an
+          email address, a password or an SMS code. (The farm’s own admins also set a password, which is stored securely,
+          hashed, by our sign-in provider.)
         </Bullet>
         <Bullet>
-          <B>Delivery details:</B> address, area and any note you add to an order.
+          <B>Delivery details:</B> address, area, the mobile number for delivery, and any note you add to an order.
         </Bullet>
         <Bullet>
-          <B>Your orders:</B> what you ordered, quantities, prices, status and when you ordered.
+          <B>Your orders:</B> what you ordered and how much, the delivery area and any date and time you chose, the delivery
+          fee, the prices at the time, the order’s status and when you ordered.
         </Bullet>
         <P>
           The app does not collect payment details, your location, contacts or photos. It has no ads, no analytics and no
@@ -63,7 +65,11 @@ export default function Privacy() {
       </Section>
 
       <Section title="On your device">
-        <P>The app keeps your cart and your sign-in on your phone (or in your browser), so they survive closing the app.</P>
+        <P>
+          The Android app keeps you signed in on your phone until you tap <B>Sign out</B>. On the website you stay signed in
+          only until you reload or close the page. Your cart is kept on your device (or in your browser) until you order or
+          sign out.
+        </P>
       </Section>
 
       <Section title="How long we keep it">
@@ -74,8 +80,8 @@ export default function Privacy() {
 
       <Section title="Deleting your account">
         <P>
-          In the app, open <B>Account</B> and tap <B>Delete my account</B>. This permanently deletes your login, delivery
-          details and order history straight away.{' '}
+          In the app, open <B>Account</B> and tap <B>Delete my account</B>. This permanently deletes your account (name and
+          mobile number), delivery details and order history straight away.{' '}
           <Link href="/delete-account" style={link}>
             More about deleting your account
           </Link>
