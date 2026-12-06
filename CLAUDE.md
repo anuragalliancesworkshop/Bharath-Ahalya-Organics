@@ -56,6 +56,7 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 - **Database moved to Mumbai (2026-12-06, owner's decision; in the code, not yet pushed):**
   - Measured from India first: about 0.8–1.5 s per request to Sydney, against 0.1–0.2 s to Mumbai.
+  - **Cost checked on 2026-12-06** through Supabase's management API: the organization "Ahalya Organics" is on the **free** plan, and neither project has a paid add-on. To check by hand: Supabase dashboard → organization → Billing. A free organization can run at most 2 projects at once (it now has 2), so pausing Sydney frees a slot.
   - Mumbai was set up with `schema.sql` and `config push` (Confirm email off). The products, categories, delivery areas and settings were copied over exactly, ids included. The owner's account ("Anurag") was created there and made admin; its password isn't set yet.
   - The e2e test passed on Mumbai; its waits went from 0.5–3.5 s to 0.1–0.9 s.
   - Accounts weren't copied: the two "Bharath P" accounts made on Sydney sign up again (number + name).
