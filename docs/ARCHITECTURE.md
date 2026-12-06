@@ -30,7 +30,7 @@ Shared brand colours, farm facts and the logo (vector, `packages/brand/logo`) li
 
 - **Astro, static output**, hosted on Vercel's free plan.
 - **Read from the database when it's built:** the contact details (`app_settings`) and the produce list (`products` and `categories`, the same list the app shows). An admin's change appears on the site after its next deploy; if the database can't be read, the build fails on purpose and Vercel keeps the last good version live.
-- **Neighbouring farmers:** the farmer section also shows Bharath's own number and two neighbouring farmers' cards (website only), from `apps/landing/src/data/farmers.ts`.
+- **Neighbouring farmers:** the farmer section also has a tile each for two neighbouring farmers, which opens a card about them (website only). The footer's "WhatsApp Bharath" and "Call Bharath" buttons use Bharath's own number without showing it. Both come from `apps/landing/src/data/farmers.ts`.
 - **Always light**, even on a phone in dark mode (`color-scheme: only light`); so is the web app.
 
 ## 2. Ordering app (built, not yet published)

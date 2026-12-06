@@ -5,6 +5,8 @@ import { farm } from "@ahalya/brand/farm";
 import { bharath, neighbours, showPhone, telLink } from "../data/farmers";
 const { name, yearsFarming } = farm.farmer;
 const first = name.split(" ")[0];
+/** "Prakash" → "farmer-prakash", the id of their card */
+const sheetId = (farmerName: string) => `farmer-${farmerName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
 // The animated picture: a field whose furrows fan out from the horizon (like the hero and the logo),
 // with sprouts along them. Nearer sprouts are bigger; every other one is skipped to keep it airy.
@@ -31,7 +33,7 @@ const sprouts = furrows.flatMap((f, i) =>
     <div class="farmer__portrait" data-reveal>
       <figure class="photo" data-tilt>
         <div class="photo__img">
-          <svg class="scene" viewBox="0 0 400 500" role="img" aria-label={`Illustration: ${first} waving from his fields, a basket of produce in hand`}>
+          <svg class="scene" viewBox="0 0 400 500" role="img" aria-label="Illustration: a little kid waving from the fields, a small basket of produce in hand">
             <defs>
               <linearGradient id="fm-sky" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" stop-color="#fcf8ef" />
@@ -123,64 +125,58 @@ const sprouts = furrows.flatMap((f, i) =>
               ))}
             </g>
 
-            <!-- the farmer: veshti, shirt, shoulder towel, turban; waves with one hand, basket in the other -->
-            <ellipse cx="158" cy="451" rx="40" ry="6" fill="#0f2416" opacity="0.35" />
+            <!-- a little kid (owner's request, 2026-12-06): big head, T-shirt and shorts; waves with one
+                 hand and carries a small basket of produce in the other. Feet at (0,0). -->
+            <ellipse cx="158" cy="451" rx="28" ry="5" fill="#0f2416" opacity="0.35" />
             <g transform="translate(156 450)">
               <g class="farmer">
-                <ellipse cx="-11" cy="-3" rx="8" ry="3.5" fill="#5e3d1f" />
-                <ellipse cx="11" cy="-3" rx="8" ry="3.5" fill="#5e3d1f" />
-                <rect x="-14" y="-17" width="7" height="14" fill="#9a5f35" />
-                <rect x="7" y="-17" width="7" height="14" fill="#9a5f35" />
+                <!-- shoes and legs -->
+                <ellipse cx="-8" cy="-2.5" rx="6.5" ry="3" fill="#5e3d1f" />
+                <ellipse cx="8" cy="-2.5" rx="6.5" ry="3" fill="#5e3d1f" />
+                <rect x="-10.5" y="-21" width="6" height="18" rx="3" fill="#9a5f35" />
+                <rect x="4.5" y="-21" width="6" height="18" rx="3" fill="#9a5f35" />
 
-                <path d="M-23 -64 L23 -64 L28 -14 Q0 -10 -28 -14 Z" fill="#f6eedd" />
-                <path d="M-27.4 -20 Q0 -16 27.4 -20" stroke="#356b40" stroke-width="3" fill="none" />
-                <path d="M2 -62 L5 -16" stroke="#dfcda6" stroke-width="1.5" />
+                <!-- shorts and a striped T-shirt -->
+                <path d="M-15 -40 H15 L16.5 -18 Q9 -16 2 -18 L0 -26 L-2 -18 Q-9 -16 -16.5 -18 Z" fill="#356b40" />
+                <path d="M-15 -70 Q-18 -56 -15.5 -38 L15.5 -38 Q18 -56 15 -70 Q8 -74 0 -74 Q-8 -74 -15 -70 Z" fill="#f0c46a" />
+                <path d="M-16.6 -58 H16.6 M-16.2 -48 H16.2" stroke="#e0a63a" stroke-width="3" />
+                <path d="M-6 -73.4 Q0 -68.5 6 -73.4" stroke="#d99a2b" stroke-width="2" fill="none" stroke-linecap="round" />
 
-                <path d="M-26 -118 Q-30 -90 -24 -62 L24 -62 Q30 -90 26 -118 Q14 -126 0 -126 Q-14 -126 -26 -118 Z" fill="#fcf8ef" />
-                <path d="M13 -123 Q27 -113 26 -92 Q27 -76 24 -62 L13 -62 Z" fill="#ede0c4" />
-                <path d="M-24 -64 H24" stroke="#dfcda6" stroke-width="2" />
-                <path d="M0 -114 V-68" stroke="#dfcda6" stroke-width="1.4" />
-                {[-104, -92, -80].map((y) => <circle cx="0" cy={y} r="1.6" fill="#dfcda6" />)}
-                <path d="M7 -126 Q19 -126 26 -118 L23 -82 L13 -82 L14 -115 Z" fill="#356b40" />
-                <path d="M14 -100 H24 M13.6 -92 H23.6 M13.4 -86 H23.4" stroke="#7fa66a" stroke-width="1.4" />
+                <!-- head: ears, face, messy hair with a tuft -->
+                <rect x="-3.5" y="-80" width="7" height="8" fill="#9a5f35" />
+                <circle cx="-19.5" cy="-96" r="4" fill="#9a5f35" />
+                <circle cx="19.5" cy="-96" r="4" fill="#9a5f35" />
+                <circle cx="0" cy="-97" r="20" fill="#a8683a" />
+                <path d="M-20.6 -98 Q-22 -120 0 -119.5 Q22 -120 20.6 -98 Q17 -106 9 -107 Q6 -102.5 0 -105 Q-6 -110 -12 -105 Q-17 -105 -20.6 -98 Z" fill="#15321e" />
+                <path d="M1 -118.5 Q3 -128 10.5 -126 Q5.5 -123 5 -117 Z" fill="#15321e" />
+                <circle cx="-7" cy="-94.5" r="2.7" fill="#15321e" />
+                <circle cx="7" cy="-94.5" r="2.7" fill="#15321e" />
+                <circle cx="-6.1" cy="-95.5" r="0.9" fill="#fcf8ef" />
+                <circle cx="7.9" cy="-95.5" r="0.9" fill="#fcf8ef" />
+                <circle cx="-12.5" cy="-88" r="3.2" fill="#c8553d" opacity="0.35" />
+                <circle cx="12.5" cy="-88" r="3.2" fill="#c8553d" opacity="0.35" />
+                <path d="M-1.2 -90.5 Q0 -89 1.2 -90.5" stroke="#7a4a26" stroke-width="1.2" fill="none" stroke-linecap="round" />
+                <path d="M-5.5 -86.5 Q0 -79.5 5.5 -86.5 Z" fill="#5e3d1f" />
 
-                <rect x="-6" y="-136" width="12" height="12" fill="#9a5f35" />
-                <path d="M-9 -126 L0 -113 L9 -126 Z" fill="#9a5f35" />
-                <circle cx="-17" cy="-149" r="4" fill="#9a5f35" />
-                <circle cx="17" cy="-149" r="4" fill="#9a5f35" />
-                <circle cx="0" cy="-150" r="17" fill="#a8683a" />
-                <circle cx="-6" cy="-151" r="1.9" fill="#15321e" />
-                <circle cx="6" cy="-151" r="1.9" fill="#15321e" />
-                <path d="M-10 -156 Q-6 -158 -2 -156 M2 -156 Q6 -158 10 -156" stroke="#15321e" stroke-width="1.4" fill="none" stroke-linecap="round" />
-                <path d="M-9 -142 Q-4 -146 0 -143 Q4 -146 9 -142 Q4 -139 0 -141 Q-4 -139 -9 -142 Z" fill="#15321e" />
-                <path d="M-5 -137 Q0 -133.5 5 -137" stroke="#5e3d1f" stroke-width="1.5" fill="none" stroke-linecap="round" />
-                <path d="M-19 -154 Q-21 -175 0 -177 Q21 -175 19 -154 Q10 -160 0 -160 Q-10 -160 -19 -154 Z" fill="#d99a2b" />
-                <path d="M-17 -162 Q0 -170 17 -162 M-13 -170 Q2 -176 13 -169" stroke="#b97f1c" stroke-width="2" fill="none" />
-                <path d="M17 -161 Q28 -158 25 -144 Q21 -151 16 -154 Z" fill="#b97f1c" />
-
-                <!-- basket of produce, held at the hip -->
-                <path d="M32 -74 C 30 -84, 40 -86, 42 -76 Z" fill="#7fa66a" />
-                <path d="M28 -72 C 22 -80, 30 -86, 35 -76 Z" fill="#9dbb88" />
-                <circle cx="39" cy="-72" r="6" fill="#c8553d" />
-                <path d="M39 -78 L40 -83" stroke="#7fa66a" stroke-width="1.6" stroke-linecap="round" />
-                <path d="M46 -70 Q52 -88 66 -86 Q58 -82 52 -70 Z" fill="#f0c46a" />
-                <circle cx="59" cy="-71" r="7" fill="#5e3d1f" />
-                <path d="M24 -66 H66 L60 -38 Q45 -34 30 -38 Z" fill="#8a5a2b" />
-                <path d="M26 -57 H64 M28 -47 H62" stroke="#5e3d1f" stroke-width="1.5" />
-                <path d="M34 -66 L36 -37 M45 -66 V-35 M56 -66 L54 -37" stroke="#5e3d1f" stroke-width="1.2" opacity="0.6" />
-                <rect x="22" y="-70" width="46" height="6" rx="3" fill="#5e3d1f" />
-
-                <path d="M24 -116 L32 -92" stroke="#fcf8ef" stroke-width="11" stroke-linecap="round" />
-                <path d="M32 -92 L30 -70" stroke="#a8683a" stroke-width="8" stroke-linecap="round" />
-                <circle cx="30" cy="-67" r="5.5" fill="#a8683a" />
+                <!-- a small basket of produce, hanging from one hand -->
+                <path d="M13 -40 Q23 -60 33 -40" stroke="#5e3d1f" stroke-width="2.2" fill="none" />
+                <path d="M25 -40 C 23 -49, 31 -51, 32 -42 Z" fill="#7fa66a" />
+                <circle cx="18.5" cy="-41" r="4.6" fill="#c8553d" />
+                <path d="M18.5 -45.6 L19.2 -48.5" stroke="#7fa66a" stroke-width="1.4" stroke-linecap="round" />
+                <path d="M11 -40 H35 L32 -25 Q23 -22.5 14 -25 Z" fill="#8a5a2b" />
+                <path d="M12.2 -34 H33.8 M13.4 -29 H32.6" stroke="#5e3d1f" stroke-width="1.2" />
+                <rect x="10" y="-42.5" width="26" height="4" rx="2" fill="#5e3d1f" />
+                <path d="M15 -67 L20 -60" stroke="#f0c46a" stroke-width="8" stroke-linecap="round" />
+                <path d="M20 -60 L22.6 -51.5" stroke="#a8683a" stroke-width="5.5" stroke-linecap="round" />
+                <circle cx="23" cy="-49" r="3.9" fill="#a8683a" />
 
                 <!-- the waving arm: drawn from the shoulder (0,0) so it can swing about it -->
-                <g transform="translate(-24 -116)">
+                <g transform="translate(-15 -68)">
                   <g class="wave">
-                    <path d="M0 0 L-20 -20" stroke="#fcf8ef" stroke-width="11" stroke-linecap="round" />
-                    <path d="M-20 -20 L-26 -46" stroke="#a8683a" stroke-width="8" stroke-linecap="round" />
-                    <circle cx="-27" cy="-50" r="6.5" fill="#a8683a" />
-                    <path d="M-31 -54 L-33 -61 M-28 -56 L-28.5 -63 M-24.5 -55 L-23.5 -62" stroke="#a8683a" stroke-width="3" stroke-linecap="round" />
+                    <path d="M0 0 L-8 -7" stroke="#f0c46a" stroke-width="8" stroke-linecap="round" />
+                    <path d="M-8 -7 L-12 -24" stroke="#a8683a" stroke-width="5.5" stroke-linecap="round" />
+                    <circle cx="-12.5" cy="-27" r="4.2" fill="#a8683a" />
+                    <path d="M-15.5 -30 L-17 -34.5 M-13 -31 L-13.3 -35.5 M-10.5 -30.5 L-9.8 -34.8" stroke="#a8683a" stroke-width="2.2" stroke-linecap="round" />
                   </g>
                 </g>
               </g>
@@ -198,7 +194,7 @@ const sprouts = furrows.flatMap((f, i) =>
             </g>
           </svg>
         </div>
-        <figcaption class="hand">{first}, out in the fields</figcaption>
+        <figcaption class="hand">Little farmer, out in the fields</figcaption>
       </figure>
       <div class="stamp" aria-label={`${yearsFarming} years of farming`}>
         <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -230,21 +226,10 @@ const sprouts = furrows.flatMap((f, i) =>
         <cite class="hand">— {name}</cite>
       </blockquote>
 
-      <!-- Bharath's own number and what he grows (data/farmers.ts) -->
-      <div class="farmer__reach" data-reveal style="--delay:.3s">
-        <a class="call" href={telLink(bharath.phone)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>
-          Call {bharath.name} <span>{showPhone(bharath.phone)}</span>
-        </a>
-        <p class="farmer__grows">
-          {bharath.name} grows
-          {bharath.grows.map((c) => <span class="crop">{c.emoji} {c.name}</span>)}
-        </p>
-      </div>
-
-      <!-- Two neighbouring farmers (website only; not part of Ahalya Organics). Tap a name to open
-           a short card about them; opening one closes the other. -->
-      <div class="neighbours" data-reveal style="--delay:.1s">
+      <!-- Two neighbouring farmers (website only; not part of Ahalya Organics), as tiles like the app's
+           category tiles: the tile shows only the name; tapping it opens a card with everything about them.
+           Bharath's own number is in the footer's buttons, not here (owner's request, 2026-12-06). -->
+      <div class="neighbours" data-reveal style="--delay:.3s">
         <p class="eyebrow">{bharath.name}'s neighbours</p>
         <h3 class="neighbours__title">Two more farmers, the same way of farming</h3>
         <p class="neighbours__intro">
@@ -252,40 +237,71 @@ const sprouts = furrows.flatMap((f, i) =>
           one; meet the other two. They run their own farms and take their own orders, so call them directly. They aren't part of
           Ahalya Organics: we're just helping good neighbours reach you.
         </p>
-        <div class="neighbours__list">
+        <div class="neighbours__tiles">
           {
-            neighbours.map((n) => (
-              <details class="neighbour" name="neighbour">
-                <summary>
-                  <span class="neighbour__badge" aria-hidden="true">{n.name[0]}</span>
-                  <span class="neighbour__who">
-                    <strong>{n.name}</strong>
-                    <small>{n.short}</small>
-                  </span>
-                  <span class="neighbour__chev" aria-hidden="true" />
-                </summary>
-                <div class="neighbour__body">
-                  <p>{n.about}</p>
-                  <ul class="neighbour__crops" aria-label={`What ${n.name} grows`}>
-                    {n.grows.map((c) => (
-                      <li class="crop">
-                        {c.emoji} {c.name}
-                      </li>
-                    ))}
-                  </ul>
-                  <a class="call" href={telLink(n.phone)}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>
-                    Call {n.name} <span>{showPhone(n.phone)}</span>
-                  </a>
-                </div>
-              </details>
+            neighbours.map((n, i) => (
+              <button type="button" class:list={["ntile", i === 0 && "ntile--dark"]} data-open={sheetId(n.name)} aria-haspopup="dialog">
+                <span class="ntile__emoji" aria-hidden="true">🧑‍🌾</span>
+                <span class="ntile__name">{n.name}</span>
+                <span class="ntile__sub">Neighbouring farmer</span>
+                <span class="ntile__go" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </span>
+              </button>
             ))
           }
         </div>
       </div>
     </div>
   </div>
+
+  <!-- The neighbours' cards: a bottom sheet on a phone, a centred card on a laptop. Outside the
+       animated blocks above, so nothing moves or fades them. -->
+  {
+    neighbours.map((n) => (
+      <dialog class="nsheet" id={sheetId(n.name)} aria-labelledby={`${sheetId(n.name)}-name`}>
+        <div class="nsheet__card">
+          <button type="button" class="nsheet__close" data-close aria-label="Close">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+          <span class="ntile__emoji nsheet__emoji" aria-hidden="true">🧑‍🌾</span>
+          <p class="nsheet__kicker">Neighbouring farmer</p>
+          <h3 class="nsheet__name" id={`${sheetId(n.name)}-name`}>{n.name}</h3>
+          <p class="nsheet__about">{n.about}</p>
+          <p class="nsheet__kicker">What {n.name} grows</p>
+          <ul class="nsheet__crops">
+            {n.grows.map((c) => (
+              <li class="crop">
+                {c.emoji} {c.name}
+              </li>
+            ))}
+          </ul>
+          <a class="call" href={telLink(n.phone)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>
+            Call {n.name} <span>{showPhone(n.phone)}</span>
+          </a>
+          <p class="nsheet__note">{n.name} takes orders directly and isn't part of Ahalya Organics.</p>
+        </div>
+      </dialog>
+    ))
+  }
 </section>
+
+<script>
+  // The neighbours' cards: a tile opens its card; the ×, Esc or a tap outside the card closes it.
+  document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach((tile) =>
+    tile.addEventListener("click", () => {
+      const sheet = document.getElementById(tile.dataset.open ?? "");
+      if (sheet instanceof HTMLDialogElement) sheet.showModal();
+    }),
+  );
+  document.querySelectorAll<HTMLDialogElement>("dialog.nsheet").forEach((sheet) =>
+    sheet.addEventListener("click", (e) => {
+      const target = e.target as Element;
+      if (target === sheet || target.closest("[data-close]")) sheet.close();
+    }),
+  );
+</script>
 
 <style>
   .farmer {
@@ -559,15 +575,7 @@ const sprouts = furrows.flatMap((f, i) =>
     color: var(--forest-600);
   }
 
-  /* Bharath's number, and the neighbouring farmers */
-  .farmer__reach {
-    display: grid;
-    justify-items: start;
-    gap: 0.9rem;
-    margin-top: 1.6rem;
-    max-width: 36rem;
-  }
-
+  /* The neighbouring farmers: tiles, and the card each one opens */
   .call {
     display: inline-flex;
     align-items: center;
@@ -611,15 +619,6 @@ const sprouts = furrows.flatMap((f, i) =>
     color: var(--turmeric-300);
   }
 
-  .farmer__grows {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-    color: var(--ink-soft);
-    font-size: 0.98rem;
-  }
-
   .crop {
     padding: 0.28rem 0.75rem;
     border-radius: 999px;
@@ -647,118 +646,251 @@ const sprouts = furrows.flatMap((f, i) =>
     color: var(--ink-soft);
   }
 
-  .neighbours__list {
+  /* Two tiles side by side, like the app's category tiles: emoji in a circle, name, a small line.
+     The first is dark green (like the app's "All" tile), the second cream. */
+  .neighbours__tiles {
     display: grid;
-    gap: 0.8rem;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
     margin-top: 1.4rem;
   }
 
-  .neighbour {
-    background: var(--cream-50);
-    border: 1.5px solid var(--cream-300);
+  .ntile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 4px;
+    min-height: 168px;
+    padding: 16px;
     border-radius: var(--radius-md);
-    transition: border-color 0.25s, box-shadow 0.25s;
+    border: 1px solid var(--cream-200);
+    background: var(--cream-50);
+    color: var(--forest-900);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1.4), box-shadow 0.3s, border-color 0.3s;
   }
 
-  .neighbour:hover {
+  .ntile:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-soft);
     border-color: var(--sage-400);
   }
 
-  .neighbour[open] {
-    border-color: var(--forest-700);
-    box-shadow: var(--shadow-soft);
+  .ntile:active {
+    transform: scale(0.97);
   }
 
-  .neighbour summary {
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-    padding: 0.95rem 1.1rem;
-    cursor: pointer;
-    list-style: none;
-    border-radius: var(--radius-md);
+  .ntile--dark {
+    background: var(--forest-800);
+    border-color: var(--forest-800);
   }
 
-  .neighbour summary::-webkit-details-marker {
-    display: none;
+  .ntile--dark:hover {
+    border-color: var(--forest-800);
   }
 
-  .neighbour__badge {
-    flex: none;
+  .ntile__emoji {
     display: grid;
     place-items: center;
-    width: 2.7rem;
-    height: 2.7rem;
+    width: 60px;
+    height: 60px;
+    margin-bottom: auto;
     border-radius: 50%;
     background: var(--sage-100);
-    color: var(--forest-800);
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    font-weight: 700;
-    transition: background 0.25s, color 0.25s;
+    font-size: 32px;
+    line-height: 1;
   }
 
-  .neighbour[open] .neighbour__badge {
-    background: var(--forest-800);
+  .ntile--dark .ntile__emoji {
+    background: var(--forest-700);
+  }
+
+  .ntile__name {
+    margin-top: 12px;
+    font-family: var(--font-display);
+    font-size: clamp(1.1rem, 4.2vw, 1.4rem);
+    font-weight: 700;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .ntile--dark .ntile__name {
     color: var(--cream-50);
   }
 
-  .neighbour__who {
-    flex: 1;
-    min-width: 0;
-    display: grid;
-    line-height: 1.3;
+  .ntile__sub {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--ink-soft);
   }
 
-  .neighbour__who strong {
-    font-family: var(--font-display);
-    font-size: 1.25rem;
+  .ntile--dark .ntile__sub {
+    color: var(--sage-300);
+  }
+
+  /* A small arrow in the corner: the tile opens something */
+  .ntile__go {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    color: var(--forest-700);
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1.4);
+  }
+
+  .ntile--dark .ntile__go {
+    color: var(--sage-300);
+  }
+
+  .ntile:hover .ntile__go {
+    transform: translateX(3px);
+  }
+
+  .ntile__go svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* The card a tile opens: centred on a laptop, a sheet from the bottom on a phone */
+  .nsheet {
+    width: min(30rem, calc(100% - 2rem));
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    overflow: visible;
+  }
+
+  .nsheet[open] {
+    animation: fm-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .nsheet::backdrop {
+    background: rgba(15, 36, 22, 0.55);
+    backdrop-filter: blur(3px);
+  }
+
+  :global(html:has(dialog.nsheet[open])) {
+    overflow: hidden;
+  }
+
+  .nsheet__card {
+    position: relative;
+    display: grid;
+    justify-items: start;
+    gap: 0.75rem;
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+    padding: 1.6rem 1.5rem 1.6rem;
+    border-radius: 24px;
+    background: var(--cream-50);
+    box-shadow: var(--shadow-lift);
+  }
+
+  .nsheet__close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--cream-200);
+    color: var(--forest-900);
+    cursor: pointer;
+  }
+
+  .nsheet__close svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+  }
+
+  .nsheet__emoji {
+    margin-bottom: 0.2rem;
+  }
+
+  .nsheet__kicker {
+    font-family: var(--font-label);
+    font-size: 0.8rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--forest-600);
+  }
+
+  .nsheet__name {
+    margin-top: -0.4rem;
+    font-size: clamp(1.8rem, 6vw, 2.3rem);
     color: var(--forest-900);
   }
 
-  .neighbour__who small {
+  .nsheet__about {
+    margin-bottom: 0.3rem;
     color: var(--ink-soft);
-    font-size: 0.92rem;
   }
 
-  /* A chevron that turns to point up when the card is open */
-  .neighbour__chev {
-    flex: none;
-    width: 0.65rem;
-    height: 0.65rem;
-    margin: 0 0.35rem 0.3rem;
-    border-right: 2.5px solid var(--forest-700);
-    border-bottom: 2.5px solid var(--forest-700);
-    transform: rotate(45deg);
-    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .neighbour[open] .neighbour__chev {
-    transform: translateY(0.3rem) rotate(-135deg);
-  }
-
-  .neighbour__body {
-    display: grid;
-    justify-items: start;
-    gap: 0.95rem;
-    padding: 0.1rem 1.1rem 1.25rem;
-    color: var(--ink-soft);
-    animation: fm-open 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .neighbour__crops {
+  .nsheet__crops {
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
-    margin: 0;
+    margin: 0 0 0.5rem;
     padding: 0;
     list-style: none;
   }
 
-  @keyframes fm-open {
+  .nsheet__note {
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+  }
+
+  @keyframes fm-pop {
     from {
       opacity: 0;
-      transform: translateY(-6px);
+      transform: translateY(16px) scale(0.97);
+    }
+  }
+
+  @keyframes fm-rise {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  @media (max-width: 560px) {
+    .nsheet {
+      width: 100%;
+      margin: auto 0 0;
+    }
+
+    .nsheet[open] {
+      animation: fm-rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .nsheet__card {
+      max-height: 88dvh;
+      border-radius: 24px 24px 0 0;
+      padding-bottom: calc(1.6rem + env(safe-area-inset-bottom));
     }
   }
 

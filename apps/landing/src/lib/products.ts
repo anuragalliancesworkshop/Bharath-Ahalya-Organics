@@ -7,7 +7,7 @@
 // on purpose, so Vercel keeps the last good version live.
 //
 // Stock and prices change too often for a page that's only rebuilt now and then, so the site shows
-// neither: each item links to WhatsApp to ask what's ready this week.
+// neither. The items are for show only (owner's request, 2026-12-06): ordering happens in the app.
 
 import { backend } from "@ahalya/brand/backend";
 

@@ -52,6 +52,7 @@ ok((await q('select count(*)::int n from public.products'))[0].n === 10, '10 pro
 const zones = await q('select name, fee::int fee from public.delivery_zones order by sort_order');
 ok(JSON.stringify(zones) === JSON.stringify([{ name: 'Channapatna', fee: 0 }, { name: 'Ramanagara', fee: 0 }, { name: 'Bangalore', fee: 200 }]), `zones: ${JSON.stringify(zones)}`);
 ok((await q('select scheduled_delivery_fee::int f from public.app_settings'))[0].f === 300, 'scheduled delivery fee defaults to 300');
+ok((await q(`select count(*)::int n from information_schema.columns where table_name = 'app_settings' and column_name = 'youtube'`))[0].n === 1, 'app_settings has a youtube column');
 
 // ── Sign-up via a phone account ──
 const signUp = async (phone, name, metaPhone = phone) => (await q(
@@ -126,6 +127,9 @@ ok((await q(`select count(*)::int n from public.products where category = 'Veggi
 await throws(`${as(farmer)} delete from public.categories where name = 'Fruits'`, 'cannot delete a category that still has products', 'foreign key');
 await db.exec(`${as(farmer)} update public.products set price = 55, description = 'Harvested this morning.' where name = 'Banana'`); await db.exec('reset role');
 ok((await q(`select price::int p from public.products where name = 'Banana'`))[0].p === 55, 'admin can change a price and description');
+await db.exec(`${as(farmer)} update public.app_settings set youtube = 'ahalyaorganics' where id = 1`); await db.exec('reset role');
+await db.exec(`${as(customer)} update public.app_settings set youtube = 'someone-else' where id = 1`); await db.exec('reset role');
+ok((await q('select youtube from public.app_settings'))[0].youtube === 'ahalyaorganics', 'admin can set the YouTube channel; a customer cannot');
 
 // ── Orders ──
 const banana = (await q(`select id from public.products where name = 'Banana'`))[0].id;

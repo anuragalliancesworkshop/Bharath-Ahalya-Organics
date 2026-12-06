@@ -152,6 +152,7 @@ alter table public.app_settings add column if not exists contact_phone text;  --
 alter table public.app_settings add column if not exists contact_email text;
 alter table public.app_settings add column if not exists location      text;  -- e.g. Channapatna, Karnataka
 alter table public.app_settings add column if not exists instagram     text;  -- handle without @
+alter table public.app_settings add column if not exists youtube       text;  -- channel handle without @, or a full youtube.com link
 -- Where the produce is grown, shown in each product's ⓘ info, e.g. "Sogalapalya, Channapatna".
 alter table public.app_settings add column if not exists harvest_place text;
 -- Delivery fee when the customer picks their own date and time, in place of the area's fee.

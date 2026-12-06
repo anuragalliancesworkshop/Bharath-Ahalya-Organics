@@ -93,6 +93,8 @@ export interface AppSettings {
   location: string | null;
   /** handle without @ */
   instagram: string | null;
+  /** YouTube channel: handle without @, or a full youtube.com link. Undefined until the database has the column. */
+  youtube?: string | null;
   /** where the produce is grown, shown in each product's ⓘ info */
   harvest_place: string | null;
   /** ₹ when the customer picks their own delivery date and time, in areas that charge for delivery (free areas stay free) */

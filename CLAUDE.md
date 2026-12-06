@@ -17,7 +17,8 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 - No payments in any app. Customers pay Bharath on delivery; he confirms the final amount after weighing.
 - Order flow: **Place order** saves the order in Supabase with status `placed` ("Awaiting confirmation"). Bharath accepts it in the app's Farm tab; only then does the customer get a **Chat with Bharath on WhatsApp** button with the order typed out. Status updates reach both sides live (Supabase Realtime).
-- **Contact details are never hard-coded.** The WhatsApp number, phone, email, location and Instagram handle live in the database's single `app_settings` row. Any admin edits them in the app's Farm → Settings.
+- **Contact details are never hard-coded.** The WhatsApp number, phone, email, location, Instagram handle and YouTube channel live in the database's single `app_settings` row. Any admin edits them in the app's Farm → Settings.
+  - Both the app and the landing site read that row with `select=*`, so a column that isn't on the live database yet (like `youtube`, see Status) is simply missing, never an error. The app's YouTube field appears only once the column exists.
   - The app reads them live.
   - The landing site reads them when it's built (`apps/landing/src/lib/contact.ts`), so it shows a change only after its next deploy. If they can't be read, its build fails on purpose and Vercel keeps the last good version live.
   - `packages/brand/src/farm.ts` holds only fixed facts: name, farmer, and `appUrl`, the web app address that the landing site's **Order Now** buttons link to.
@@ -63,10 +64,17 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - Landing site: the same in `Base.astro` and `global.css`.
   - Android: `userInterfaceStyle: light` in `app.json`, plus `plugins/with-light-only.js` against phones that force dark mode on apps.
 - **Account tab:** the mobile number is the account's ID. It's shown in a "Your ID" card, not above the title (owner's request, 2026-12-06).
-- **Neighbouring farmers (landing site only, owner's request 2026-12-06):** after Bharath's quote, the farmer section shows Bharath's own number and what he grows, then two neighbouring farmers, **Prakash** then **Shashikumar**, each in a card that opens on tap with a few lines, their crops and their number.
+- **Neighbouring farmers (landing site only, owner's requests 2026-12-06):** after Bharath's quote, the farmer section has a short intro, then a tile each for **Prakash** (dark green, left) and **Shashikumar** (cream, right), styled like the app's category tiles.
+  - A tile shows only the name and "Neighbouring farmer", never crops. Tapping it opens a card (a `<dialog>`, a bottom sheet on phones) with a few lines, their crops and a Call button with their number.
   - The data is in `apps/landing/src/data/farmers.ts`. It's an exception to "contact details live in `app_settings`": these are the farmers' own numbers, which the owner asked to show on the site.
   - The neighbours are not part of Ahalya Organics; the site says so and only helps them reach people. They're not in the app.
   - Shashikumar's list also said "Coco": left out until the owner confirms what it is.
+- **Bharath's own number (8431816924) is on the landing site only as the footer's "WhatsApp Bharath" and "Call Bharath" buttons**, which open WhatsApp or the phone's dialler. The number itself is never shown (owner's request, 2026-12-06). It's also in `farmers.ts`. The app's "Chat with Bharath on WhatsApp" still uses `app_settings.whatsapp_number`.
+- **No ordering on WhatsApp from the landing site** (owner, 2026-12-06): no "Order on WhatsApp" button, and the produce tiles are for show only (no link, no "Ask availability"). Orders go through the app (the nav's **Order Now**). What Bharath grows himself (naati onions, mushrooms) is in the app's product list, not written on the site.
+- **Landing site, other owner's choices (2026-12-06):**
+  - The farmer picture is a little kid waving from the fields with a small basket.
+  - The app section says the Android app is built (no "coming soon"); the phone picture stays.
+  - The footer has no "Channapatna, Karnataka". It has a row of Gmail, Instagram and YouTube logos in their own colours, in that order, each shown once it's set in `app_settings`.
 - **Products:** admins add, edit and delete them, including the ⓘ description, in Farm → Products. Photo upload was dropped by the owner; products show their emoji.
 - Mobile app: Expo (React Native) in `apps/mobile` → Google Play. The same code runs on the web (`npm run app:web`).
 
@@ -87,7 +95,7 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - Product rows now give the name the full width (ⓘ right after it), with price and Add / stepper on the line below.
   - The e2e test now checks that tiles and products are equal widths at 360 px, 412 px and 1366 px.
 - **Landing site and logo update (2026-12-06, owner's request), not yet pushed:**
-  - The "Bharath's photo goes here" placeholder is now an animated illustration (Bharath waving from his fields with a basket of produce; sun, clouds, birds, swaying sprouts, a butterfly). It's an inline SVG in `Farmer.astro`; all motion stops for visitors who ask for reduced motion.
+  - The "Bharath's photo goes here" placeholder is now an animated illustration (a little kid waving from the fields with a small basket of produce; sun, clouds, birds, swaying sprouts, a butterfly). It's an inline SVG in `Farmer.astro`; all motion stops for visitors who ask for reduced motion.
   - "Puttaswamy" removed everywhere (`farm.ts`, `humans.txt`, README). Checked: the database had no copies of it.
   - The farmer heading breaks after the name: "Hi, I'm Bharath." / "I grow your food."
   - The produce section, the hero sentence and the app teaser's preview now come from the app's products and categories. The old sample list (`packages/brand/src/produce.ts`) is deleted.
@@ -99,6 +107,10 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
     - The app still shown on the live website is the old one, which steps by 0.5 kg. Those orders still pass: 0.5 kg is a whole number of 250 g steps.
   - Checked locally: tsc, the web build, the customer test (19 steps), the Farm layout test, and the landing build. Also: under forced dark mode (Edge's automatic dark mode for websites), the live web app turns dark but the new build and landing site stay light. The neighbours' cards open one at a time on a laptop and a 390 px phone.
   - The Android plugin was checked with `npx expo config --type introspect`: the app theme gets `android:forceDarkAllowed=false`. It ships with build 5.
+- **Landing site, second round (2026-12-06, owner's requests), not yet pushed.** See Decisions: no WhatsApp ordering, display-only produce, neighbour tiles, Bharath's number only in the footer buttons, the kid picture, the app section, the footer logos and the credit alignment (the name now starts under "Designed" when it wraps on a phone).
+  - The "How it works" step 1 now says to order in the app (it said WhatsApp).
+  - Checked locally: the site builds; on a laptop and a 390 px phone every change renders, both tiles open their card and close with × or a tap outside, and the page logs no errors. App tsc passes.
+  - **`app_settings.youtube` is on the live database** (`schema.sql` re-run on Mumbai with the owner's explicit OK, 2026-12-06). Checked afterwards: the column exists, the website and signed-in users can read it, admins can update it, and the 10 products, 4 categories, 3 delivery areas, the one order and the contact details are untouched. No channel is set yet, so the YouTube logo stays hidden until an admin enters it in Farm → Settings → Contact details (and the landing site is redeployed).
 - **Order numbers:** a real order, #1, was placed and delivered on 2026-12-06. The customer test's two orders used #2 and #3, so the next real order is #4. (Setting the counter back needs changing SQL on live: only with the owner's OK.)
 - **Farm tab overlap fix (2026-12-06), not yet pushed:** the owner reported, with screenshots, that the section buttons (Orders, Products, Categories, Settings) were cut off and covered by the section below, on phone and web.
   - The heading and buttons no longer shrink when the section below is tall. On a laptop they sit in the same centred column as the cards; a desktop scrollbar no longer shifts the cards off it.
@@ -113,20 +125,19 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - Fixed a crash: placing a second order, or opening Farm → Orders a second time, could blank the whole app. Realtime channel names are now unique per screen visit (`liveTopic` in `lib/supabase.ts`).
   - The customer journey passed in a browser against the live database, both locally and on the deployed website (see "Testing the app"). The test accounts and orders were deleted, and the order counter was reset to start at #1 again.
 - **Admin:** one account so far, the owner's (name "Anurag"). Its own password is **not set yet**, so admin powers stay off until it is set in the Farm tab. The other two farmers still need to sign up and be added in Farm → Settings → Admins. Two "Bharath P" accounts were made on Sydney; if he's one of the farmers, he signs up again on Mumbai and an admin adds his number.
-- **Landing site:** live on Vercel. Its **Order Now** buttons (top nav and phone menu) go to the web app. The hero's "Order on WhatsApp" button and the per-product links still open WhatsApp. It needs a redeploy to pick up the contact details: its build fails on purpose without them, and they were only filled in on 2026-12-06.
+- **Landing site:** live on Vercel. Its **Order Now** buttons (top nav and phone menu) go to the web app. The live version still has the hero's "Order on WhatsApp" button and per-product WhatsApp links, removed in the unpushed second round. It needs a redeploy to pick up the contact details: its build fails on purpose without them, and they were only filled in on 2026-12-06.
 - **Web app:** live at https://ahalyaorganics-app.vercel.app (new version), including the public `/privacy` and `/delete-account` pages that Google Play links to.
 - **Android app:** **not published yet**.
   - EAS build settings are in `apps/mobile/eas.json`. Expo account: `bharathsogalapalya`.
   - **Next build: versionCode 5**, once the shop alignment, Farm tab, new-logo and checkout/quantity/light-mode changes are pushed (the Mumbai move already is). Upload that one. Builds 2–4 point at the old Sydney project: don't upload them. (Build 4, id `a7f84892-18f3-4871-8cfb-ffc38d1b0391`, finished 2026-12-06 but predates the move.) EAS numbers each production build by itself (`autoIncrement`).
   - It will be published from the owner's existing Google account. Steps: `apps/mobile/README.md` → "Publish to Google Play".
 - **Harvest place:** the owner said produce is harvested at **Sogalapalya**. It's stored in `app_settings.harvest_place` and shown in each product's ⓘ.
-- **Landing copy:** the AppTeaser and Journey sections still say online ordering is "coming soon". The teaser's list also still promises "Weekly veggie-box subscriptions".
 
 ## Testing the schema
 
 `supabase/tests/schema-test.mjs` runs `supabase/schema.sql` on an in-memory Postgres (PGlite), with small stand-ins for Supabase's `auth` and `storage` schemas. It never touches the live database; how to run it is at the top of the file.
 
-- It runs the schema twice, then checks: sign-in kinds, the password rules, admin add/remove, the RLS column grants, category rename/delete, order fees (free areas stay free with a chosen date & time; Bangalore ₹200 / ₹300) and validation, including whole quantity steps (no half bunch, no 300 g) and the step update.
+- It runs the schema twice, then checks: sign-in kinds, the password rules, admin add/remove, the RLS column grants, category rename/delete, order fees (free areas stay free with a chosen date & time; Bangalore ₹200 / ₹300) and validation, including whole quantity steps (no half bunch, no 300 g) and the step update, and that only an admin can set the YouTube channel.
 - Last run, 2026-12-06: all passed.
 - Add a check there for every schema change.
 
@@ -176,9 +187,7 @@ Checks: `npm run app:typecheck`. Run the app with `npm run app` (Expo Go on an A
 4. **Smaller app fixes:**
    - The "Order sent" notice stays on the Orders tab.
    - `npx expo lint` reports 5 errors, all older code: the fetch-on-load pattern in `useEffect` (`react-hooks/set-state-in-effect`), plus a missing display name for the tab icons. They aren't bugs, but they keep lint from passing.
-5. **Stale docs:**
-   - The landing teaser (`AppTeaser.astro`) promises "Order and pay online", which conflicts with no payments. It's on the landing site, so ask before changing it.
-6. **Optional: redeploy the landing site automatically when contact details change.** A free Vercel deploy hook, called by a Supabase database webhook on `app_settings` updates, would do it. Until then, after editing contact details, redeploy the landing project in Vercel.
+5. **Optional: redeploy the landing site automatically when contact details change.** A free Vercel deploy hook, called by a Supabase database webhook on `app_settings` updates, would do it. Until then, after editing contact details, redeploy the landing project in Vercel.
 
 ## Layout
 

@@ -15,7 +15,7 @@ One repo, three products, built in phases:
 Shared code lives in [`packages/`](packages):
 
 - [`packages/brand`](packages/brand): colours, fonts, fixed farm facts (name, farmer, app address), the database address and the logo. The produce list comes from the database, the same list the app shows.
-- **Contact details** (WhatsApp, phone, email, location, Instagram) are not in the code. They live in the database, and any admin edits them in the app under **Farm → Settings**. The landing site shows a change after its next deploy.
+- **Contact details** (WhatsApp, phone, email, location, Instagram, YouTube) are not in the code. They live in the database, and any admin edits them in the app under **Farm → Settings**. The landing site shows a change after its next deploy.
 
 ```
 .

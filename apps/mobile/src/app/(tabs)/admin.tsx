@@ -697,15 +697,27 @@ function SettingsAdmin() {
   );
 }
 
-type ContactForm = { whatsapp: string; phone: string; email: string; location: string; instagram: string; harvest: string };
+type ContactForm = { whatsapp: string; phone: string; email: string; location: string; instagram: string; youtube: string; harvest: string };
+
+/** "@handle", "handle" or a youtube.com/@handle link → "handle"; any other youtube.com link is kept whole. */
+function youtubeValue(input: string): string {
+  const v = input.trim();
+  const handle = v.match(/^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/@([^/?#]+)/i);
+  if (handle) return handle[1];
+  if (/^(https?:\/\/)?(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(v)) return v.startsWith('http') ? v : `https://${v}`;
+  return v.replace(/^@/, '');
+}
 
 function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: () => Promise<void> }) {
+  // The YouTube field shows once the database has its column (schema.sql, 2026-12-06).
+  const hasYoutube = settings.youtube !== undefined;
   const [form, setForm] = useState<ContactForm>(() => ({
     whatsapp: settings.whatsapp_number ?? '',
     phone: settings.contact_phone ?? '',
     email: settings.contact_email ?? '',
     location: settings.location ?? '',
     instagram: settings.instagram ?? '',
+    youtube: settings.youtube ?? '',
     harvest: settings.harvest_place ?? '',
   }));
   const [saving, setSaving] = useState(false);
@@ -736,6 +748,7 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
         contact_email: email || null,
         location: form.location.trim() || null,
         instagram: instagram || null,
+        ...(hasYoutube ? { youtube: youtubeValue(form.youtube) || null } : {}),
         harvest_place: form.harvest.trim() || null,
       })
       .eq('id', 1);
@@ -757,6 +770,16 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
       <Field label="Email" value={form.email} onChangeText={set('email')} placeholder="e.g. farm@gmail.com" keyboardType="email-address" autoCapitalize="none" />
       <Field label="Location" value={form.location} onChangeText={set('location')} placeholder="e.g. Channapatna, Karnataka" />
       <Field label="Instagram" value={form.instagram} onChangeText={set('instagram')} placeholder="e.g. @ahalyaorganics" autoCapitalize="none" />
+      {hasYoutube ? (
+        <Field
+          label="YouTube"
+          value={form.youtube}
+          onChangeText={set('youtube')}
+          placeholder="e.g. @ahalyaorganics"
+          autoCapitalize="none"
+          hint="The channel’s @handle or its link. Shown on the website."
+        />
+      ) : null}
       <Field
         label="Harvest place"
         value={form.harvest}

@@ -1,32 +1,30 @@
 ---
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
-import { whatsappLink } from "../lib/contact";
+import { farm } from "@ahalya/brand/farm";
 import { products } from "../lib/products";
 const preview = products.slice(0, 3);
 ---
 
+<!-- The app is built (owner, 2026-12-06): no "coming soon". The phone picture stays as it was. -->
 <section class="teaser" id="app">
   <div class="wrap teaser__grid">
     <div class="teaser__copy">
-      <p class="eyebrow" data-reveal>Coming soon</p>
+      <p class="eyebrow" data-reveal>The Ahalya Organics app</p>
       <h2 class="section-title" data-reveal style="--delay:.08s">
         The farm, <em>in your pocket.</em>
       </h2>
       <p class="teaser__lede" data-reveal style="--delay:.16s">
-        We're building online ordering and an Ahalya Organics app for Android, so you can see what's
-        harvest-ready, order in a couple of taps and track it from the field to your door. Until then,
-        WhatsApp works just fine.
+        We've built the Ahalya Organics app for Android. See what's ready to harvest, order in a couple of
+        taps and follow your order from the field to your door. The same app works in your browser too.
       </p>
       <ul class="teaser__list" data-reveal style="--delay:.22s">
         <li>Live list of what's ready to harvest</li>
-        <li>Order and pay online</li>
-        <li>Weekly veggie-box subscriptions</li>
+        <li>Order in a couple of taps, pay on delivery</li>
+        <li>Follow your order from the field to your door</li>
       </ul>
       <div data-reveal style="--delay:.28s">
-        <a class="btn btn--sun" href={whatsappLink("Hi Bharath! Please tell me when the Ahalya app launches.")} target="_blank" rel="noopener">
-          Tell me when it launches
-        </a>
+        <a class="btn btn--sun" href={farm.appUrl}>Order now</a>
       </div>
     </div>
 
@@ -52,7 +50,7 @@ const preview = products.slice(0, 3);
           <div class="ui__cta">Checkout</div>
         </div>
       </div>
-      <span class="phone-wrap__badge hand">Android app<br />on the way!</span>
+      <span class="phone-wrap__badge hand">Built for<br />Android!</span>
     </div>
   </div>
 </section>

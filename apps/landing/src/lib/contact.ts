@@ -21,12 +21,22 @@ export interface Contact {
   email: string;
   /** handle without @ */
   instagram: string;
+  /** the YouTube channel's full link, or "" */
+  youtube: string;
   location: string;
 }
 
+/** A handle ("ahalyaorganics") → its channel link; a full link stays as it is. */
+function youtubeUrl(value: string | null | undefined): string {
+  const v = (value ?? "").trim();
+  if (!v) return "";
+  return /^https?:\/\//i.test(v) ? v : `https://www.youtube.com/@${v.replace(/^@/, "")}`;
+}
+
 async function loadContact(): Promise<Contact> {
-  const fields = "whatsapp_number,contact_phone,contact_email,location,instagram";
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?id=eq.1&select=${fields}`, {
+  // Every column ("*"), so a column the database doesn't have yet (youtube, added 2026-12-06) just
+  // comes back missing instead of failing the build.
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?id=eq.1&select=*`, {
     headers: { apikey: SUPABASE_KEY },
   });
   if (!res.ok) {
@@ -41,12 +51,9 @@ async function loadContact(): Promise<Contact> {
     phone: row.contact_phone,
     email: row.contact_email ?? "",
     instagram: (row.instagram ?? "").replace(/^@/, ""),
+    youtube: youtubeUrl(row.youtube),
     location: row.location ?? "",
   };
 }
 
 export const contact = await loadContact();
-
-export function whatsappLink(message = "Hi Bharath! I'd like to order from Ahalya Organics.") {
-  return `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent(message)}`;
-}

@@ -1,8 +1,8 @@
 ---
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
-import { whatsappLink } from "../lib/contact";
 // The ordering app's own list (read from the database at build time), so the two always match.
+// The items are for show only: nothing to tap (owner's request, 2026-12-06).
 import { categories, products } from "../lib/products";
 const filters = ["All", ...categories];
 ---
@@ -17,8 +17,8 @@ const filters = ["All", ...categories];
         </h2>
       </div>
       <p class="produce__aside" data-reveal style="--delay:.16s">
-        Nature sets the menu, not a warehouse. Availability changes with the season, so tap any item to ask
-        Bharath what's ready this week.
+        Nature sets the menu, not a warehouse. Availability changes with the season; the app shows what's
+        ready this week.
       </p>
     </div>
 
@@ -33,16 +33,12 @@ const filters = ["All", ...categories];
     <ul class="produce__grid" data-grid>
       {products.map((p, i) => (
         <li class="item" data-cat={p.category} data-reveal style={`--delay:${(i % 4) * 0.06}s`}>
-          <a href={whatsappLink(`Hi Bharath! Is ${p.name} available this week?`)} target="_blank" rel="noopener">
+          <div class="item__card">
             <span class="item__emoji" aria-hidden="true" style={`--b:${(i % 5) * -0.6}s`}>{p.emoji}</span>
             <span class="item__season">{p.category}</span>
             <h3>{p.name}</h3>
             <p>{p.note}</p>
-            <span class="item__ask">
-              Ask availability
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-            </span>
-          </a>
+          </div>
         </li>
       ))}
     </ul>
@@ -111,7 +107,8 @@ const filters = ["All", ...categories];
     display: none;
   }
 
-  .item a {
+  /* Display only: no link, no hover lift (nothing here is meant to be tapped). */
+  .item__card {
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -119,13 +116,11 @@ const filters = ["All", ...categories];
     border-radius: var(--radius-md);
     background: var(--cream-100);
     border: 2px solid var(--cream-200);
-    text-decoration: none;
     position: relative;
     overflow: hidden;
-    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1.3), border-color 0.3s, background 0.3s;
   }
 
-  .item a::before {
+  .item__card::before {
     content: "";
     position: absolute;
     width: 160px;
@@ -134,17 +129,6 @@ const filters = ["All", ...categories];
     top: -50px;
     border-radius: 50%;
     background: var(--sage-100);
-    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .item a:hover {
-    transform: translateY(-6px) rotate(-0.6deg);
-    border-color: var(--forest-700);
-    background: var(--cream-50);
-  }
-
-  .item a:hover::before {
-    transform: scale(1.5);
   }
 
   .item__emoji {
@@ -153,7 +137,6 @@ const filters = ["All", ...categories];
     position: relative;
     width: fit-content;
     filter: drop-shadow(0 8px 6px rgba(21, 50, 30, 0.2));
-    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1.6);
     animation: bob 3s ease-in-out infinite;
     animation-delay: var(--b, 0s);
   }
@@ -162,10 +145,6 @@ const filters = ["All", ...categories];
     50% {
       translate: 0 -7px;
     }
-  }
-
-  .item a:hover .item__emoji {
-    transform: rotate(-14deg) scale(1.18);
   }
 
   .item__season {
@@ -197,27 +176,6 @@ const filters = ["All", ...categories];
     flex: 1;
   }
 
-  .item__ask {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-top: 1.1rem;
-    font-family: var(--font-label);
-    font-size: 0.82rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--forest-700);
-  }
-
-  .item__ask svg {
-    width: 16px;
-    transition: transform 0.3s;
-  }
-
-  .item a:hover .item__ask svg {
-    transform: translateX(5px);
-  }
-
   @media (max-width: 800px) {
     .produce__head {
       grid-template-columns: 1fr;
@@ -247,7 +205,7 @@ const filters = ["All", ...categories];
       gap: 0.7rem;
     }
 
-    .item a {
+    .item__card {
       padding: 1rem 0.9rem;
     }
 
@@ -280,12 +238,6 @@ const filters = ["All", ...categories];
       order: 3;
       font-size: 0.82rem;
       margin-top: 0.5rem;
-    }
-
-    .item__ask {
-      order: 4;
-      font-size: 0.7rem;
-      margin-top: 0.8rem;
     }
   }
 </style>

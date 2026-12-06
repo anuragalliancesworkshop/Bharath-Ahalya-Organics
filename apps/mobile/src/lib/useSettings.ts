@@ -6,8 +6,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import type { AppSettings } from './types';
 
-export const SETTINGS_FIELDS =
-  'whatsapp_number, contact_phone, contact_email, location, instagram, harvest_place, scheduled_delivery_fee';
+// Every column ("*"): a column the database doesn't have yet (e.g. youtube, added 2026-12-06)
+// then just comes back missing, instead of failing the whole read.
+export const SETTINGS_FIELDS = '*';
 
 const empty: AppSettings = {
   whatsapp_number: null,
