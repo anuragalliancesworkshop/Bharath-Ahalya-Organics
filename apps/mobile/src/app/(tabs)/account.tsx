@@ -9,7 +9,7 @@ import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, V
 
 import { Button, Card, Field, Header, Loading, Notice, Screen } from '@/components/ui';
 import { displayPhone, friendlyError } from '@/lib/format';
-import { cleanPincode, mapsLink } from '@/lib/location';
+import { cleanPincode, mapsLink, PIN_START } from '@/lib/location';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
 import { useCart } from '@/providers/cart';
@@ -73,7 +73,7 @@ export default function Account() {
     setName(profile?.full_name ?? '');
     setAddress(profile?.address ?? '');
     setArea(profile?.area ?? '');
-    setPincode(profile?.pincode ?? '');
+    setPincode(profile?.pincode || PIN_START);
     setMapUrl(profile?.location_url ?? '');
   }, [profile]);
 
@@ -82,7 +82,7 @@ export default function Account() {
     setMsg(null);
     // Mandatory for every customer (owner's rule, 2026-12-06); the map link is up to them.
     const pin = cleanPincode(pincode);
-    if (hasPin && !pin) return setMsg({ tone: 'error', text: 'Please enter your 6-digit pin code.' });
+    if (hasPin && !pin) return setMsg({ tone: 'error', text: 'Please enter your 6-digit pin code. It starts with 56.' });
     const link = mapsLink(mapUrl);
     if (hasMap && link === null) {
       return setMsg({ tone: 'error', text: 'That isn’t a Google Maps link. In Google Maps, tap your home, then Share → Copy link, and paste it here.' });
@@ -126,8 +126,10 @@ export default function Account() {
       return setMsg({ tone: 'error', text: friendlyError(error.message) });
     }
     cart.clear();
-    // The account no longer exists on the server, so just forget the session on this device.
-    await supabase.auth.signOut({ scope: 'local' });
+    // Signed out everywhere, including other phones and browsers; if that can't reach the server,
+    // at least here (the others sign out when they next load the account).
+    const { error: outError } = await supabase.auth.signOut({ scope: 'global' });
+    if (outError) await supabase.auth.signOut({ scope: 'local' });
   }
 
   return (
@@ -162,7 +164,7 @@ export default function Account() {
                       keyboardType="number-pad"
                       autoComplete="postal-code"
                       textContentType="postalCode"
-                      maxLength={7}
+                      maxLength={8}
                     />
                   ) : null}
                   {hasMap ? (
@@ -206,9 +208,10 @@ export default function Account() {
             <Card style={{ gap: 10 }}>
               <Text style={st.section}>Delete account</Text>
               <Text style={st.muted}>
-                Permanently removes your login, delivery details and order history. This can’t be undone.
+                Erases your name, delivery details and order history for good, and signs you out on every device. We keep only
+                your mobile number, marked as deleted, so you can come back: sign in with it again and you start afresh.
               </Text>
-              {confirmDelete ? <Notice text="Tap the button again to permanently delete your account." /> : null}
+              {confirmDelete ? <Notice text="Tap the button again to delete your account and erase your details." /> : null}
               <Button
                 title={confirmDelete ? 'Yes, delete my account' : 'Delete my account'}
                 variant="danger"

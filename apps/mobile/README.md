@@ -6,7 +6,7 @@ Android app (and web version) built with **Expo SDK 58 + Expo Router**. It talks
 
 | Screen | For | What |
 |---|---|---|
-| Sign in | Everyone | One screen: enter your mobile number. A known number signs straight in; a new one asks for a name and a 6-digit pin code and creates the account; an admin's asks for their password. No email, no SMS (see [`lib/phoneAuth.ts`](src/lib/phoneAuth.ts)) |
+| Sign in | Everyone | One screen: enter your mobile number. A known number signs straight in; a new one asks for a name and a 6-digit pin code (starting with 56, already filled in) and creates the account, or brings back a deleted one; an admin's asks for their password. No email, no SMS (see [`lib/phoneAuth.ts`](src/lib/phoneAuth.ts)) |
 | Shop | Customers | Category tiles ("All" first, no page heading), then "Everything we have": every product with its **price** (the only place prices show), + / − in steps fixed by the unit (250 g at a time by the kilo, whole bunches; `UNIT_STEP` in `lib/types.ts`), out-of-stock items greyed, and an ⓘ with exactly three bullet points about the product and the harvest place (tap it to open Google Maps, once the map link is set). Products an admin has hidden (out of season) don't appear at all. Tap a tile to see just that category. On a laptop the tiles share one row across the full width and products go two to a row; on a phone "All" is one big tile across the screen, and the other categories go two to a row below it |
 | Cart | Customers | Quantities only. Kept on the device; stock re-synced with the server |
 | Checkout | Customers | Quantities only. Delivery area (same-size tiles, each with its fee), then the usual delivery or a chosen day and two-hour slot (each area has its own fee for each, e.g. Channapatna free / ₹25, Bangalore ₹200 / ₹300). Both must be picked: nothing is preselected. Delivery details (remembered; the pin code is required), the fee (₹0 when free), **Place order**. Pay on delivery |
@@ -112,7 +112,7 @@ npx expo lint            # from apps/mobile; 5 known errors in older code (see C
 npm run app:e2e         # whole customer journey in headless Edge, against the LIVE database (Node 22+)
 ```
 
-`npm run app:e2e` builds the web app into `dist/` and runs `e2e/customer.mjs`. It signs up a throwaway number (9000000301), places two orders, then deletes the account; screenshots go to a temp folder it prints. Details and the order-number caveat: CLAUDE.md → "Testing the app".
+`npm run app:e2e` builds the web app into `dist/` and runs `e2e/customer.mjs`. It signs up a throwaway number (9000000301), places two orders, deletes the account and brings it back with the same number, then deletes it again; screenshots go to a temp folder it prints. Details and the order-number caveat: CLAUDE.md → "Testing the app".
 
 `node e2e/farm-layout.mjs` (after a web build) checks the Farm tab's layout at 360 px, 412 px and 1366 px wide: section buttons never covered, product rows on two tidy lines with the "shown in the shop" switch below, one aligned column on a laptop, Users' two tabs side by side, and partial delivery on both sides (with two made-up orders added in the test browser only). It shows the admin screens to a throwaway customer (9000000302) by rewriting the profile reply in the test browser only; the server still refuses that account any admin data or save. Then it uses Users → Create account to make a real second throwaway account (9000000304) with an order, checks both through the API, and deletes both accounts at the end.
 

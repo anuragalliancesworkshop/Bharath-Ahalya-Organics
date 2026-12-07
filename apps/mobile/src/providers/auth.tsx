@@ -46,6 +46,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Every column ("*"), so the app still loads on a database without the newer ones (pin code and
     // map link, 2026-12-06): they're simply missing, and the screens leave those fields out.
     const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+    // Deleted on another phone or browser while still signed in here: sign out here too.
+    if ((data as Profile | null)?.deleted === 1) {
+      await supabase.auth.signOut({ scope: 'local' });
+      setProfile(null);
+      return;
+    }
     setProfile(data as Profile | null);
   }, [userId]);
 

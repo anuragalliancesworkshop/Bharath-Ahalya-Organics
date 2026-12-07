@@ -86,6 +86,8 @@ export interface Profile {
   pincode?: string | null;
   /** a Google Maps link to their home, if they added one. Undefined until the database has the column. */
   location_url?: string | null;
+  /** 1 once its owner deleted it with "Delete my account" (owner's rule, 2026-12-07), else 0. Set by the database only. */
+  deleted?: number;
   created_at?: string;
 }
 

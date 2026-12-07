@@ -47,7 +47,7 @@ Before applying a schema change, run the local test (it never touches the live d
 | `products` | Everyone, even logged out, but only products that are shown; admins see hidden ones too | Admins (Farm → Products) |
 | `delivery_zones` | Everyone | Admins (Farm → Settings → Delivery) |
 | `app_settings` (one row) | Everyone | Admins (Farm → Settings) |
-| `profiles` | The customer themselves, and admins | The customer: name, address, area, pin code (6 digits) and their home's Google Maps link (https Google Maps links only) only. Not the phone (it's their login), and not the admin flags |
+| `profiles` | The customer themselves, and admins | The customer: name, address, area, pin code (6 digits, starting with 56) and their home's Google Maps link (https Google Maps links only) only. Not the phone (it's their login), not the admin flags, and not `deleted` (0 = in use, 1 = deleted with "Delete my account": everything but the number erased; signing up again with the number brings it back; set only by `delete_my_account` and `restore_account`) |
 | `orders` | The customer themselves, and admins | Customers create (the database rebuilds items, prices and the delivery fee, and copies the pin code and map link from the profile); admins update the status, and while harvesting can keep part of an item for a later delivery (`items[].later`; the database checks it and works out `done` and "partly delivered") |
 | `territories` | Admins only | Admins (Farm → Users → Territories). Groups accounts by pin code; seeded once with Sogalapalya, Channapatna, Ramanagara and Bangalore |
 

@@ -17,7 +17,7 @@ import { Button, Chip, Field, Loading, Notice } from '@/components/ui';
 import { feeLabel } from '@/lib/delivery';
 import { createCustomer } from '@/lib/farmAccounts';
 import { displayPhone, friendlyError, money, perUnit, qtyLabel } from '@/lib/format';
-import { byTerritory, cleanPincode, parsePincodes, territoryOf } from '@/lib/location';
+import { byTerritory, cleanPincode, parsePincodes, PIN_START, territoryOf } from '@/lib/location';
 import { tenDigitPhone } from '@/lib/phoneAuth';
 import { supabase } from '@/lib/supabase';
 import { UNIT_STEP, type Product, type Profile, type Territory } from '@/lib/types';
@@ -42,7 +42,8 @@ function usePeople() {
     ]);
     const failed = p.error ?? t.error;
     setError(failed ? friendlyError(failed.message) : null);
-    if (!p.error) setPeople((p.data ?? []) as Profile[]);
+    // Deleted accounts hold only a number (owner's rule, 2026-12-07): not someone to deliver to.
+    if (!p.error) setPeople(((p.data ?? []) as Profile[]).filter((person) => person.deleted !== 1));
     if (!t.error) setTerritories((t.data ?? []) as Territory[]);
     setLoaded(true);
   }, []);
@@ -363,7 +364,7 @@ function CreateAccount({ territories, onCreated }: { territories: Territory[]; o
   const { zones } = useZones();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [pin, setPin] = useState('');
+  const [pin, setPin] = useState(PIN_START);
   const [qty, setQty] = useState<Record<number, number>>({});
   const [zone, setZone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -392,7 +393,7 @@ function CreateAccount({ territories, onCreated }: { territories: Territory[]; o
     const ten = tenDigitPhone(phone);
     if (!name.trim()) return setMsg({ tone: 'error', text: 'Enter their name.' });
     if (!ten) return setMsg({ tone: 'error', text: 'Enter their 10-digit mobile number.' });
-    if (!pincode) return setMsg({ tone: 'error', text: 'Enter their 6-digit pin code.' });
+    if (!pincode) return setMsg({ tone: 'error', text: 'Enter their 6-digit pin code. It starts with 56.' });
     if (chosen.length && !area) return setMsg({ tone: 'error', text: 'Choose the delivery area for their order.' });
     setBusy(true);
     const who = `${name.trim()} (${displayPhone(ten)})`;
@@ -407,7 +408,7 @@ function CreateAccount({ territories, onCreated }: { territories: Territory[]; o
       });
       setName('');
       setPhone('');
-      setPin('');
+      setPin(PIN_START);
       setQty({});
       setZone(null);
       setMsg({
@@ -442,7 +443,7 @@ function CreateAccount({ territories, onCreated }: { territories: Territory[]; o
         onChangeText={setPin}
         placeholder="6 digits, e.g. 562160"
         keyboardType="number-pad"
-        maxLength={7}
+        maxLength={8}
         hint={pincode ? (territory ? `In ${territory.name}` : 'Not in any territory yet') : undefined}
       />
 

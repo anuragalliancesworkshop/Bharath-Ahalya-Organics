@@ -48,10 +48,14 @@ export async function signInWithPhone(phone: string, password?: string, client: 
 
 /**
  * Creates the account and signs it in. The database fills in the profile (name, phone, and the pin
- * code if it's 6 digits). `client`: the farm's helper (lib/farmAccounts.ts) when an admin creates
- * an account for someone, so the admin stays signed in.
+ * code if it's a valid one). A number whose account was deleted gets that same account back instead
+ * (restore_account, owner's rule 2026-12-07). `client`: the farm's helper (lib/farmAccounts.ts) when
+ * an admin creates an account for someone, so the admin stays signed in.
  */
 export async function signUpWithPhone(phone: string, fullName: string, pincode: string, client: SupabaseClient = supabase) {
+  const restored = await client.rpc('restore_account', { p_phone: phone, p_full_name: fullName, p_pincode: pincode });
+  if (restored.error) throw restored.error;
+  if (restored.data) return signInWithPhone(phone, undefined, client);
   const { data, error } = await client.auth.signUp({
     email: email(phone),
     password: phonePassword(phone),

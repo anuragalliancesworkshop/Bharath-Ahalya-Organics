@@ -25,7 +25,7 @@ export default function DeleteAccount() {
   return (
     <DocPage title="Delete your account">
       <P>
-        You can delete your {farm.name} account and all its data at any time, from the Android app or from this website (
+        You can delete your {farm.name} account at any time, from the Android app or from this website (
         {farm.appUrl.replace('https://', '')}).
       </P>
 
@@ -41,8 +41,15 @@ export default function DeleteAccount() {
 
       <Section title="What gets deleted">
         <P>
-          Your account (name and mobile number), your delivery address and your whole order history. It’s deleted permanently
-          and straight away. Nothing is kept.
+          Your name, delivery address, pin code, Google Maps link and your whole order history. They’re erased permanently and
+          straight away, and you’re signed out on every device.
+        </P>
+      </Section>
+
+      <Section title="What we keep">
+        <P>
+          Only your mobile number, marked as a deleted account, so you can come back: sign in with the same number and your
+          account starts afresh, with nothing from before.
         </P>
       </Section>
 

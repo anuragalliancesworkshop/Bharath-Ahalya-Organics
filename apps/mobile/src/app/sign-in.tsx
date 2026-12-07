@@ -10,7 +10,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 
 import { Button, Field, Logo, Notice, Screen } from '@/components/ui';
 import { displayPhone, friendlyError } from '@/lib/format';
-import { cleanPincode } from '@/lib/location';
+import { cleanPincode, PIN_START } from '@/lib/location';
 import { loginKind, signInWithPhone, signUpWithPhone, tenDigitPhone, trySignInWithPhone } from '@/lib/phoneAuth';
 import { colors, fonts, themed } from '@/theme';
 
@@ -21,7 +21,7 @@ export default function SignIn() {
   const [phoneInput, setPhoneInput] = useState('');
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
-  const [pincode, setPincode] = useState('');
+  const [pincode, setPincode] = useState(PIN_START);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +64,7 @@ export default function SignIn() {
       if (!name.trim()) throw new Error('Please tell us your name.');
       // Every customer needs a pin code, so the farm knows which area they're in (owner's rule, 2026-12-06).
       const pin = cleanPincode(pincode);
-      if (!pin) throw new Error('Please enter your 6-digit pin code.');
+      if (!pin) throw new Error('Please enter your 6-digit pin code. It starts with 56.');
       await signUpWithPhone(phone, name.trim(), pin);
       return true;
     });
@@ -147,7 +147,7 @@ export default function SignIn() {
                   keyboardType="number-pad"
                   autoComplete="postal-code"
                   textContentType="postalCode"
-                  maxLength={7}
+                  maxLength={8}
                   onSubmitEditing={create}
                   hint="Where we deliver to. You can add your address later."
                 />

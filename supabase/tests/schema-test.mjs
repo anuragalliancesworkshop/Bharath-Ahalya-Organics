@@ -241,9 +241,12 @@ const pinned = await signUpWith('9000000003', { full_name: 'Pin person', pincode
 ok(await pinOf(pinned) === '562160', 'sign-up keeps the pin code from the form');
 const badPin = await signUpWith('9000000004', { full_name: 'Bad pin', pincode: '12ab' });
 ok(await pinOf(badPin) === null, 'a bad pin code at sign-up is left out (the account is still made)');
+// Pin codes start with 56 (owner's rule, 2026-12-07).
+const farPin = await signUpWith('9000000007', { full_name: 'Far away', pincode: '400001' });
+ok(await pinOf(farPin) === null, 'a pin code not starting with 56 at sign-up is left out (the account is still made)');
 await db.exec(`${as(customer)} update public.profiles set pincode = '562138', location_url = 'https://maps.app.goo.gl/AbC123' where id = '${customer}'`); await db.exec('reset role');
 ok(await pinOf(customer) === '562138', 'a customer can set their own pin code and map link');
-for (const [pin, label] of [['12345', 'five digits'], ['0562160', 'seven digits'], ['062160', 'a leading 0'], ['56216a', 'a letter']]) {
+for (const [pin, label] of [['12345', 'five digits'], ['0562160', 'seven digits'], ['062160', 'a leading 0'], ['56216a', 'a letter'], ['123456', 'a start other than 56'], ['570001', '57 (Mysuru)']]) {
   await throws(`${as(customer)} update public.profiles set pincode = '${pin}' where id = '${customer}'`, `pin code with ${label} rejected`, 'check constraint');
 }
 for (const url of ['https://www.google.com/maps/place/Sogala/@12.6,77.2,15z', 'https://maps.google.co.in/?q=12.6,77.2', 'https://goo.gl/maps/xyz', 'https://google.com/maps?q=1,2', 'https://maps.app.goo.gl/AbC123']) {
@@ -272,6 +275,10 @@ ok(po3.pincode === null && po3.location_url === null, 'an older account without 
 await db.exec(as(customer));
 try { await q(`insert into public.orders (user_id, items, delivery_zone, pincode) values ($1, $2::jsonb, 'Channapatna', '123')`, [customer, JSON.stringify([{ product_id: banana, qty: 1 }])]); ok(false, 'a bad pin code on an order rejected (expected an error)'); }
 catch (e) { ok(e.message.includes('check constraint'), `a bad pin code on an order rejected → "${e.message}"`); }
+finally { await db.exec('reset role'); }
+await db.exec(as(customer));
+try { await q(`insert into public.orders (user_id, items, delivery_zone, pincode) values ($1, $2::jsonb, 'Channapatna', '400001')`, [customer, JSON.stringify([{ product_id: banana, qty: 1 }])]); ok(false, 'an order with a pin code not starting with 56 rejected (expected an error)'); }
+catch (e) { ok(e.message.includes('check constraint'), `an order with a pin code not starting with 56 rejected → "${e.message}"`); }
 finally { await db.exec('reset role'); }
 
 // ── Territories (Farm → Users) ──
@@ -368,6 +375,80 @@ const p4 = await newOrder([{ product_id: banana, qty: 1 }]);
 await asAdmin(`${setStatus(p4, 'confirmed', 'harvesting')} update public.orders set items = ${keep((await got(p4)).items, [0.5])} where id = ${p4};`);
 await asAdmin(setStatus(p4, 'cancelled'));
 ok((await got(p4)).status === 'cancelled', 'an order being harvested can still be cancelled');
+
+// ── Deleted accounts (owner's rule, 2026-12-07): switched off, everything but the number erased ──
+const profileOf = async (uid) => (await q(`select full_name, phone, address, area, pincode, location_url, is_admin, password_set, deleted from public.profiles where id = '${uid}'`))[0];
+const ordersOf = async (uid) => (await q(`select count(*)::int n from public.orders where user_id = '${uid}'`))[0].n;
+const orderAs = async (uid) => {
+  await db.exec(as(uid));
+  try { return (await q(`insert into public.orders (user_id, items, delivery_zone) values ($1, $2::jsonb, 'Channapatna') returning id::int id`, [uid, JSON.stringify([{ product_id: banana, qty: 1 }])]))[0].id; }
+  finally { await db.exec('reset role'); }
+};
+const restore = async (phone, name, pin) => {
+  await db.exec(`set role anon; select set_config('request.jwt.claim.sub', '', false);`);
+  try { return (await q('select public.restore_account($1, $2, $3) r', [phone, name, pin]))[0].r; }
+  finally { await db.exec('reset role'); }
+};
+
+const leaver = await signUpWith('9000000005', { full_name: 'Leaver', pincode: '562160' });
+ok((await profileOf(leaver)).deleted === 0, 'a new account is in use (deleted = 0)');
+await db.exec(`${as(leaver)} update public.profiles set address = '1 Farm Road', area = 'Sogala', location_url = 'https://maps.app.goo.gl/Leaver' where id = '${leaver}'`); await db.exec('reset role');
+await orderAs(leaver); await orderAs(leaver);
+const othersBefore = (await q(`select count(*)::int n from public.orders where user_id <> '${leaver}'`))[0].n;
+await throws(`${as(leaver)} update public.profiles set deleted = 1 where id = '${leaver}'`, "a customer can't set deleted themselves", 'permission denied');
+await throws(`set role anon; select public.delete_my_account()`, "signed-out visitors can't call delete_my_account", 'permission denied');
+
+await db.exec(`${as(leaver)} select public.delete_my_account()`); await db.exec('reset role');
+const gone = await profileOf(leaver);
+ok(gone.deleted === 1 && gone.phone === '9000000005', 'Delete my account: deleted = 1, the mobile number kept');
+ok(gone.full_name === '' && gone.address === null && gone.area === null && gone.pincode === null && gone.location_url === null,
+  `…name, address, area, pin code and map link erased: ${JSON.stringify(gone)}`);
+ok(await ordersOf(leaver) === 0, '…their orders deleted');
+ok((await q(`select count(*)::int n from public.orders where user_id <> '${leaver}'`))[0].n === othersBefore, "…everyone else's orders untouched");
+const goneAuth = (await q(`select encrypted_password pw, raw_user_meta_data meta from auth.users where id = '${leaver}'`))[0];
+ok(goneAuth.pw === '' && JSON.stringify(goneAuth.meta) === '{}' && gone.password_set === false, '…no password left, and nothing kept from the sign-up form');
+ok(await kind('9000000005') === 'new', "login_kind(deleted account) = 'new' (they sign up again)");
+await db.exec(as(leaver));
+try { await q(`insert into public.orders (user_id, items, delivery_zone) values ($1, $2::jsonb, 'Channapatna')`, [leaver, JSON.stringify([{ product_id: banana, qty: 1 }])]); ok(false, "a deleted account can't order (expected an error)"); }
+catch (e) { ok(e.message.includes('account was deleted'), `a deleted account can't order (a phone still signed in) → "${e.message}"`); }
+finally { await db.exec('reset role'); }
+await throws(`${as(farmer)} select public.set_admin('9000000005', true)`, "a deleted account can't be made an admin", 'No account with mobile number');
+
+// Coming back: signing up again with the number brings back the same account.
+const inUse = await profileOf(customer);
+ok(await restore('9000000001', 'Taken over', '562160') === false && JSON.stringify(await profileOf(customer)) === JSON.stringify(inUse) && await kind('9000000001') === 'phone',
+  'restore_account leaves an account in use alone');
+ok(await restore('9123456780', 'Nobody', '562160') === false, 'restore_account: an unknown number → false (sign up instead)');
+for (const [name, pin, label, match] of [['  ', '562160', 'without a name', 'tell us your name'], ['Back', '123456', 'with a pin code not starting with 56', 'starts with 56']]) {
+  try { await restore('9000000005', name, pin); ok(false, `restore_account ${label} refused (expected an error)`); }
+  catch (e) { ok(e.message.includes(match), `restore_account ${label} refused → "${e.message}"`); }
+}
+ok((await profileOf(leaver)).deleted === 1, '…and the account stays deleted');
+ok(await restore('9000000005', '  Back again ', '562138') === true, 'restore_account (signed out) brings a deleted account back');
+const back = await profileOf(leaver);
+ok(back.deleted === 0 && back.full_name === 'Back again' && back.pincode === '562138' && back.phone === '9000000005' && back.address === null,
+  `…the same account, with the new name and pin code and nothing from before: ${JSON.stringify(back)}`);
+ok((await q(`select extensions.crypt('ahalya-phone-9000000005', encrypted_password) = encrypted_password ok from auth.users where id = '${leaver}'`))[0].ok === true
+  && await kind('9000000005') === 'phone', '…it signs in with the number alone again');
+ok(await ordersOf(leaver) === 0 && (await orderAs(leaver)) > 0, '…no old orders, and it can order again');
+
+// An admin who deletes their account loses admin rights and their password.
+const leavingAdmin = await signUp('9000000006', 'Leaving farmer');
+await db.exec(`${as(farmer)} select public.set_admin('9000000006', true)`); await db.exec('reset role');
+await db.exec(`update auth.users set encrypted_password = extensions.crypt('Leave#1', extensions.gen_salt('bf')) where id = '${leavingAdmin}'`);
+ok(await isAdmin(leavingAdmin) === true, 'a second admin, with a password');
+await db.exec(`${as(leavingAdmin)} select public.delete_my_account()`); await db.exec('reset role');
+const goneAdmin = await profileOf(leavingAdmin);
+ok(goneAdmin.deleted === 1 && goneAdmin.is_admin === false && goneAdmin.password_set === false && await isAdmin(leavingAdmin) === false,
+  'an admin who deletes their account loses admin rights and their password');
+ok(await restore('9000000006', 'Farmer again', '562160') === true && await kind('9000000006') === 'phone' && (await profileOf(leavingAdmin)).is_admin === false,
+  '…and comes back as a customer (an admin can add them again)');
+
+// Re-running the schema keeps deleted accounts deleted, restored ones in use, and the 56 rule.
+await db.exec(`${as(farPin)} select public.delete_my_account()`); await db.exec('reset role');
+await db.exec(schema);
+ok((await profileOf(farPin)).deleted === 1 && (await profileOf(leaver)).deleted === 0, 're-running schema.sql keeps deleted accounts deleted and restored ones in use');
+await throws(`${as(customer)} update public.profiles set pincode = '123456' where id = '${customer}'`, 'after a re-run, a pin code not starting with 56 is still rejected', 'check constraint');
 
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

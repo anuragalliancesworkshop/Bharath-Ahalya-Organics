@@ -77,14 +77,16 @@ export default function Privacy() {
 
       <Section title="How long we keep it">
         <P>
-          For as long as you have an account. You can change your details at any time in the <B>Account</B> tab.
+          For as long as you have an account. You can change your details at any time in the <B>Account</B> tab. After you
+          delete your account, we keep only your mobile number, marked as deleted, so you can come back.
         </P>
       </Section>
 
       <Section title="Deleting your account">
         <P>
-          In the app, open <B>Account</B> and tap <B>Delete my account</B>. This permanently deletes your account (name and
-          mobile number), delivery details and order history straight away.{' '}
+          In the app, open <B>Account</B> and tap <B>Delete my account</B>. This permanently erases your name, delivery details
+          and order history straight away. Only your mobile number is kept, marked as deleted: sign in with it again to start
+          afresh.{' '}
           <Link href="/delete-account" style={st.link}>
             More about deleting your account
           </Link>

@@ -109,10 +109,18 @@ alter table public.profiles add column if not exists password_set boolean not nu
 -- Pin code (owner's rule, 2026-12-06: every customer needs one; the app asks for it at sign-up,
 -- in Account and at checkout) and, if the customer adds it, a Google Maps link to their home so
 -- Bharath can find it. Admins see both in Farm → Users and on each order.
-alter table public.profiles add column if not exists pincode text check (pincode ~ '^[1-9][0-9]{5}$');
+-- A pin code is 6 digits starting with 56 (owner's rule, 2026-12-07: Bangalore to Channapatna);
+-- the drop/add puts that rule on databases made before it (the first rule took any 6 digits).
+alter table public.profiles add column if not exists pincode text check (pincode ~ '^56[0-9]{4}$');
+alter table public.profiles drop constraint if exists profiles_pincode_check;
+alter table public.profiles add constraint profiles_pincode_check check (pincode ~ '^56[0-9]{4}$');
 alter table public.profiles add column if not exists location_url text check (
   char_length(location_url) <= 1000
   and location_url ~* '^https://(maps\.app\.goo\.gl|goo\.gl/maps|maps\.google\.[a-z.]+|(www\.)?google\.[a-z.]+/maps)[/?][^[:space:]]*$');
+
+-- Deleted accounts (owner's rule, 2026-12-07): 0 = in use, 1 = deleted by its owner with "Delete my
+-- account". Only the database sets it (delete_my_account, restore_account), never the app.
+alter table public.profiles add column if not exists deleted smallint not null default 0 check (deleted in (0, 1));
 
 -- ─────────────────────────────────────────────────────────────
 -- 4. Delivery areas and fees
@@ -190,7 +198,9 @@ alter table public.orders add column if not exists delivery_slot text;   -- e.g.
 -- The delivery pin code (sent by the app; else the customer's own) and the customer's Google Maps
 -- link, copied from their profile when the order is placed (orders_before_insert), so Bharath has
 -- both on the order.
-alter table public.orders add column if not exists pincode text check (pincode ~ '^[1-9][0-9]{5}$');
+alter table public.orders add column if not exists pincode text check (pincode ~ '^56[0-9]{4}$');
+alter table public.orders drop constraint if exists orders_pincode_check;
+alter table public.orders add constraint orders_pincode_check check (pincode ~ '^56[0-9]{4}$');
 alter table public.orders add column if not exists location_url text;
 -- partly_delivered (Bharath's request, 2026-12-07): part of the order has been delivered and the
 -- rest comes later, in the same order (see orders_before_update).
@@ -286,7 +296,7 @@ create trigger products_touch before update on public.products
 
 -- Create a profile automatically when someone signs up. The phone number comes from the
 -- account itself (not from what the app sends), so nobody can claim someone else's number.
--- The pin code comes from the sign-up form (kept only if it's 6 digits).
+-- The pin code comes from the sign-up form (kept only if it's a valid one: 6 digits, starting with 56).
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer set search_path = public
@@ -299,7 +309,7 @@ begin
     case when new.email like '%@phone.ahalyaorganics.app'
          then split_part(new.email, '@', 1)
          else new.raw_user_meta_data ->> 'phone' end,
-    case when new.raw_user_meta_data ->> 'pincode' ~ '^[1-9][0-9]{5}$'
+    case when new.raw_user_meta_data ->> 'pincode' ~ '^56[0-9]{4}$'
          then new.raw_user_meta_data ->> 'pincode' end
   )
   on conflict (id) do nothing;
@@ -371,7 +381,7 @@ create trigger on_auth_password_change after update of encrypted_password on aut
 
 -- Sign-in screen: what to do with a mobile number.
 --   'invalid'  not a 10-digit Indian mobile number
---   'new'      no account yet → create one
+--   'new'      no account yet, or a deleted one → create one (signing up brings a deleted one back)
 --   'phone'    customer → signs in with the number alone
 --   'password' has its own password (admin) → ask for it
 create or replace function public.login_kind(p_phone text)
@@ -381,15 +391,16 @@ as $$
 declare
   uid uuid;
   has_password boolean;
+  gone boolean;
 begin
   if p_phone is null or p_phone !~ '^[6-9][0-9]{9}$' then
     return 'invalid';
   end if;
-  select u.id, coalesce(p.password_set, false) into uid, has_password
+  select u.id, coalesce(p.password_set, false), coalesce(p.deleted, 0) = 1 into uid, has_password, gone
     from auth.users u
     left join public.profiles p on p.id = u.id
    where u.email = p_phone || '@phone.ahalyaorganics.app';
-  if uid is null then
+  if uid is null or gone then
     return 'new';
   end if;
   return case when has_password then 'password' else 'phone' end;
@@ -412,7 +423,7 @@ begin
   if not public.is_admin() then
     raise exception 'Only farm admins can do this.';
   end if;
-  select id into target from public.profiles where phone = p_phone;
+  select id into target from public.profiles where phone = p_phone and deleted = 0;
   if target is null then
     raise exception 'No account with mobile number %. Ask them to sign up in the app first.', p_phone;
   end if;
@@ -431,22 +442,68 @@ $$;
 revoke all on function public.set_admin(text, boolean) from public, anon;
 grant execute on function public.set_admin(text, boolean) to authenticated;
 
--- "Delete my account" button (required by Google Play).
--- Removes the login, profile and order history.
+-- "Delete my account" button (required by Google Play). Owner's rule, 2026-12-07: the account is
+-- switched off (deleted = 1), not removed. Everything but the mobile number is erased: name, address,
+-- area, pin code, map link, what was given at sign-up, admin rights, the password and every order.
+-- With no password nobody can sign in to it; signing up again with the number brings it back
+-- (restore_account).
 create or replace function public.delete_my_account()
 returns void
 language plpgsql security definer set search_path = public
 as $$
+declare
+  me uuid := auth.uid();
 begin
-  if auth.uid() is null then
+  if me is null then
     raise exception 'Not signed in';
   end if;
-  delete from auth.users where id = auth.uid();
+  delete from public.orders where user_id = me;
+  update public.profiles
+     set deleted = 1, full_name = '', address = null, area = null, pincode = null, location_url = null, is_admin = false
+   where id = me;
+  update auth.users set encrypted_password = '', raw_user_meta_data = '{}'::jsonb where id = me;
 end;
 $$;
 
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- Signing up with the number of a deleted account brings that same account back (deleted = 0), with
+-- the name and pin code just given and the password derived from the number, so it then signs in
+-- like any customer. It never touches an account in use. Returns whether it brought one back.
+create or replace function public.restore_account(p_phone text, p_full_name text, p_pincode text)
+returns boolean
+language plpgsql security definer set search_path = public
+as $$
+declare
+  uid uuid;
+begin
+  if p_phone is null or p_phone !~ '^[6-9][0-9]{9}$' then
+    return false;
+  end if;
+  select p.id into uid
+    from public.profiles p
+    join auth.users u on u.id = p.id
+   where u.email = p_phone || '@phone.ahalyaorganics.app' and p.deleted = 1;
+  if uid is null then
+    return false;
+  end if;
+  if coalesce(btrim(p_full_name), '') = '' then
+    raise exception 'Please tell us your name.';
+  end if;
+  if p_pincode is null or p_pincode !~ '^56[0-9]{4}$' then
+    raise exception 'Please enter your 6-digit pin code. It starts with 56.';
+  end if;
+  update public.profiles set deleted = 0, full_name = btrim(p_full_name), pincode = p_pincode where id = uid;
+  update auth.users
+     set encrypted_password = extensions.crypt('ahalya-phone-' || p_phone, extensions.gen_salt('bf'))
+   where id = uid;
+  return true;
+end;
+$$;
+
+revoke all on function public.restore_account(text, text, text) from public;
+grant execute on function public.restore_account(text, text, text) to anon, authenticated;
 
 -- Every new order is checked and completed here, never trusted from the app:
 -- items rebuilt from the products table (name, unit, price), quantities checked (whole
@@ -465,6 +522,11 @@ declare
   prof_pin text;
   prof_loc text;
 begin
+  -- A deleted account can't order, e.g. from a phone still signed in after it was deleted on another.
+  if exists (select 1 from public.profiles where id = new.user_id and deleted = 1) then
+    raise exception 'This account was deleted. Sign in again with your number to bring it back.';
+  end if;
+
   if jsonb_typeof(new.items) is distinct from 'array' or jsonb_array_length(new.items) = 0 then
     raise exception 'Your cart is empty.';
   end if;

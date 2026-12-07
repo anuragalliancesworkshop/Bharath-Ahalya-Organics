@@ -6,10 +6,17 @@
 
 import type { Profile, Territory } from './types';
 
-/** "562 160", "562160 " → "562160". null unless it's a 6-digit Indian pin code. */
+/** Every pin code starts with this (owner's rule, 2026-12-07), so the pin code boxes start with it filled in. */
+export const PIN_START = '56';
+
+/**
+ * "562 160", "562160 " → "562160". null unless it's 6 digits starting with 56. Someone who types the
+ * whole pin code after the 56 already in the box ("56562160") gets the pin code they meant.
+ */
 export function cleanPincode(input: string | null | undefined): string | null {
-  const d = (input ?? '').replace(/\D/g, '');
-  return /^[1-9]\d{5}$/.test(d) ? d : null;
+  let d = (input ?? '').replace(/\D/g, '');
+  if (d.length === 8 && d.startsWith(PIN_START + PIN_START)) d = d.slice(PIN_START.length);
+  return /^56\d{4}$/.test(d) ? d : null;
 }
 
 // Google Maps' own addresses only, so a link Bharath taps always opens Google Maps.

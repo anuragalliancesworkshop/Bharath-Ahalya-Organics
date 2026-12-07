@@ -41,6 +41,7 @@ import {
   type Order,
   type OrderStatus,
   type Product,
+  type Unit,
 } from '@/lib/types';
 import { useCategories, useProducts, useZones } from '@/lib/useProducts';
 import { useSettings } from '@/lib/useSettings';
@@ -171,7 +172,7 @@ function PasswordForm({ intro, button }: { intro: string; button: string }) {
 
 /* ── Orders ───────────────────────────────────────────── */
 
-type OrderFilter = 'open' | 'all' | OrderStatus;
+type OrderFilter = 'open' | 'all' | Extract<OrderStatus, 'placed' | 'confirmed' | 'harvesting' | 'out_for_delivery' | 'delivered'>;
 
 const ORDER_FILTERS: { key: OrderFilter; label: string }[] = [
   { key: 'open', label: 'Open' },
@@ -205,6 +206,9 @@ function OrdersAdmin() {
   const [fetching, setFetching] = useState(false);
   // Closing a partly delivered order without the rest takes two taps.
   const [confirmClose, setConfirmClose] = useState<number | null>(null);
+  // Delivered orders stay on the open list until "Completed" is tapped, so the customer can be
+  // told on WhatsApp first. A ref, so reloads (pull-down, live updates) keep them.
+  const awaitingDone = useRef(new Map<number, Order>());
 
   const load = useCallback(async () => {
     setFetching(true);
@@ -216,7 +220,14 @@ function OrdersAdmin() {
     if (error) setError(friendlyError(error.message));
     else {
       setError(null);
-      setOrders((data ?? []) as Order[]);
+      const fresh = (data ?? []) as Order[];
+      if (filter === 'open') {
+        // Back in the open list (undone on another phone): no longer waiting for "Completed".
+        for (const o of fresh) awaitingDone.current.delete(o.id);
+        fresh.push(...awaitingDone.current.values());
+        fresh.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+      }
+      setOrders(fresh);
     }
   }, [filter]);
 
@@ -247,12 +258,19 @@ function OrdersAdmin() {
     setBusyId(null);
     if (error) return setError(friendlyError(error.message));
     const saved = data as Order;
-    const closed = saved.status === 'delivered' || saved.status === 'cancelled';
-    setOrders((os) => (closed && filter === 'open' ? os.filter((o) => o.id !== saved.id) : os.map((o) => (o.id === saved.id ? saved : o))));
+    if (saved.status === 'delivered') awaitingDone.current.set(saved.id, saved);
+    else awaitingDone.current.delete(saved.id);
+    // Cancelled leaves the open list at once; delivered waits for "Completed".
+    const gone = saved.status === 'cancelled' && filter === 'open';
+    setOrders((os) => (gone ? os.filter((o) => o.id !== saved.id) : os.map((o) => (o.id === saved.id ? saved : o))));
   }
   const setStatus = (order: Order, status: OrderStatus) => {
     setConfirmClose(null);
     return save(order, { status });
+  };
+  const complete = (id: number) => {
+    awaitingDone.current.delete(id);
+    setOrders((os) => os.filter((o) => o.id !== id));
   };
   // Partial delivery: keep `later` of one item back for another day (the database checks it).
   const keepForLater = (order: Order, index: number, later: number) => save(order, { items: withLater(order.items, index, later) });
@@ -301,7 +319,11 @@ function OrdersAdmin() {
         loading || fetching ? (
           <Loading label="Loading orders…" />
         ) : (
-          <Empty icon="sunny-outline" title="All caught up" text="No open orders right now. Pull down to refresh." />
+          <Empty
+            icon="sunny-outline"
+            title="All caught up"
+            text={filter === 'open' ? 'No open orders right now. Pull down to refresh.' : 'No orders here. Pull down to refresh.'}
+          />
         )
       }
       renderItem={({ item }) => {
@@ -398,6 +420,30 @@ function OrdersAdmin() {
                     )}
                   </View>
                 ) : null}
+                {/* Delivered: tell the customer on WhatsApp, then "Completed" takes it off the open list */}
+                {item.status === 'delivered' ? (
+                  <View style={st.actions}>
+                    {filter === 'open' ? (
+                      <Button
+                        title="Completed"
+                        icon="checkmark-done"
+                        onPress={() => complete(item.id)}
+                        disabled={busyId === item.id}
+                        style={{ flex: 1, minHeight: 44 }}
+                      />
+                    ) : null}
+                    {item.phone ? (
+                      <Pressable
+                        style={st.waBtn}
+                        onPress={() => openCustomerUpdate(item, item.status)}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Notify customer on WhatsApp">
+                        <Ionicons name="logo-whatsapp" size={22} color={colors.forest800} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
                 {/* Undo: move back to the previous state if Bharath tapped the wrong button */}
                 {prev ? (
                   <Pressable
@@ -488,7 +534,7 @@ function DeliveryAdmin() {
         </View>
       }
       ListEmptyComponent={
-        isSummary ? null : loading ? <Loading label="Loading…" /> : <Empty icon="bicycle-outline" title="No deliveries" text="No orders out for delivery right now." />
+        isSummary ? undefined : loading ? <Loading label="Loading…" /> : <Empty icon="bicycle-outline" title="No deliveries" text="No orders out for delivery right now." />
       }
       renderItem={({ item }) => (
         <OrderCard order={item} showPrices>
@@ -528,7 +574,7 @@ function DeliveryAdmin() {
 /* ── Delivery summary ─────────────────────────────────── */
 
 function DeliverySummary({ orders }: { orders: Order[] }) {
-  type TotalRow = { name: string; unit: string; emoji: string | null; total: number };
+  type TotalRow = { name: string; unit: Unit; emoji: string | null; total: number };
   const totals = new Map<string, TotalRow>();
   for (const order of orders) {
     for (const it of order.items) {

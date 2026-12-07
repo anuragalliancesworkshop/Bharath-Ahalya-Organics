@@ -5,19 +5,20 @@
 // sign up with a throwaway number (and a pin code), browse (the tile layout on a phone and a laptop),
 // ⓘ info (three points), cart, two orders (area fee and chosen-time fee; the pin code is required),
 // account details (pin code, Google Maps link), the Dark mode switch, sign out and back in, the
-// privacy page, and deleting the account.
+// privacy page, deleting the account, and coming back with the same number.
 // It also checks that each wait shows its loading label, and reports how long each took.
 //
 //   npm run app:e2e        (from the repo root: builds the web app into dist/, then runs this)
 //
 // Needs Edge (or Chrome: set E2E_BROWSER to its path). The throwaway account (E2E_PHONE, default
-// 9000000301) is deleted at the end, which deletes its orders too. Test orders still use up order
-// numbers: see "Testing the app" in CLAUDE.md for resetting the counter.
+// 9000000301) is deleted at the end, which deletes its orders too; only its number stays, marked
+// deleted. Test orders still use up order numbers: see "Testing the app" in CLAUDE.md for resetting
+// the counter.
 
 import { join } from 'node:path';
 
 import { launch, sleep } from './cdp.mjs';
-import { APP, apiDelete, apiToken, expect, runDir, serveDist, step } from './common.mjs';
+import { APP, KEY, SB, apiDelete, apiToken, expect, runDir, serveDist, step } from './common.mjs';
 
 const PHONE = process.env.E2E_PHONE ?? '9000000301';
 const run = runDir('customer');
@@ -354,6 +355,31 @@ try {
     await page.click({ text: 'Yes, delete my account' });
     await page.waitText('Mobile number', 20000);
     expect((await apiToken(PHONE)) === null, 'the deleted account can still sign in');
+  });
+
+  // Owner's rule (2026-12-07): a deleted account keeps only its number, and signing up again with it
+  // brings the same account back, emptied. The pin code box starts with 56.
+  await step('Coming back: the same number signs up again and gets its account back, emptied', async () => {
+    await page.type('10-digit number', PHONE);
+    await page.click({ text: 'Continue' });
+    await page.waitText('Create your account');
+    await page.type('Full name', 'E2E Back');
+    const box = `document.querySelector('input[placeholder="6 digits, e.g. 562160"]')`;
+    const start = await page.eval(`${box}.value`);
+    expect(start === '56', `the pin code box starts with "${start}", not 56`);
+    // Just the last four digits, after the 56 already there.
+    await page.eval(`(() => { const el = ${box}; el.focus(); el.setSelectionRange(el.value.length, el.value.length); })()`);
+    await page.send('Input.insertText', { text: '2160' });
+    const w = await page.clickAndWatch({ text: 'Create account' }, 'Creating your account…', '19-back');
+    await page.waitFor(() => allTile(page), 20000, 'the All tile');
+    const token = await apiToken(PHONE);
+    expect(token, 'the account that came back cannot sign in with the number');
+    const get = async (path) => (await fetch(`${SB}/rest/v1/${path}`, { headers: { apikey: KEY, authorization: `Bearer ${token}` } })).json();
+    const [prof] = await get('profiles?select=full_name,pincode,address,deleted');
+    expect(prof?.full_name === 'E2E Back' && prof.pincode === '562160' && prof.address === null && prof.deleted === 0, `the account that came back: ${JSON.stringify(prof)}`);
+    const orders = await get('orders?select=id');
+    expect(Array.isArray(orders) && orders.length === 0, `its old orders are still there: ${JSON.stringify(orders)}`);
+    return spin('Coming back → shop', w);
   });
 } catch {
   failed = true;

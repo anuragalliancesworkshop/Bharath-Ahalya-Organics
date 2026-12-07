@@ -14,7 +14,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 import { BackBar, Button, Card, Chip, Field, Loading, Notice, Screen } from '@/components/ui';
 import { deliveryDays, deliveryFee, feeLabel, slotsFor } from '@/lib/delivery';
 import { friendlyError, money, qtyLabel } from '@/lib/format';
-import { cleanPincode } from '@/lib/location';
+import { cleanPincode, PIN_START } from '@/lib/location';
 import { tenDigitPhone } from '@/lib/phoneAuth';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_FIELDS, type DeliveryZone, type Product } from '@/lib/types';
@@ -35,7 +35,7 @@ export default function Checkout() {
   const [phone, setPhone] = useState(profile?.phone ?? '');
   const [address, setAddress] = useState(profile?.address ?? '');
   const [area, setArea] = useState(profile?.area ?? '');
-  const [pincode, setPincode] = useState(profile?.pincode ?? '');
+  const [pincode, setPincode] = useState(profile?.pincode || PIN_START);
   // The pin code box shows once the database has its column (schema.sql, 2026-12-06).
   const hasPin = profile?.pincode !== undefined;
   const [note, setNote] = useState('');
@@ -67,7 +67,7 @@ export default function Checkout() {
     if (address.trim().length < 6) return setError('Please enter your full delivery address.');
     // Mandatory (owner's rule, 2026-12-06): the farm needs it to plan the delivery.
     const pin = cleanPincode(pincode);
-    if (hasPin && !pin) return setError('Please enter the 6-digit pin code for delivery.');
+    if (hasPin && !pin) return setError('Please enter the 6-digit pin code for delivery. It starts with 56.');
     if (!session) return setError('Please sign in again.');
 
     setBusy(true);
@@ -201,7 +201,7 @@ export default function Checkout() {
               keyboardType="number-pad"
               autoComplete="postal-code"
               textContentType="postalCode"
-              maxLength={7}
+              maxLength={8}
             />
           ) : null}
           <Field label="Note for Bharath (optional)" value={note} onChangeText={setNote} placeholder="Ripeness preference, gate code…" multiline />
