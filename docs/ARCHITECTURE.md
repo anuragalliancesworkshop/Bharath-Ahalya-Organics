@@ -21,6 +21,7 @@ Everything runs on free plans. There is one app and one database: the app talks 
                                    │ categories · products        │
                                    │ profiles · orders            │
                                    │ delivery_zones · app_settings│
+                                   │ territories                  │
                                    └──────────────────────────────┘
 ```
 
@@ -37,11 +38,11 @@ Shared brand colours, farm facts and the logo (vector, `packages/brand/logo`) li
 ## 2. Ordering app (built, not yet published)
 
 - **Expo SDK 58 + Expo Router** in `apps/mobile`. The same code builds the Android app and a web version.
-- **Accounts:** sign in with a mobile number only (no email, password or SMS); admins add a password of their own. A profile row (name, phone, address) is created automatically on sign-up. Customers can delete their account in the app, as Google Play requires.
+- **Accounts:** sign in with a mobile number only (no email, password or SMS); admins add a password of their own. A profile row (name, phone, pin code, later the address) is created automatically on sign-up. The pin code is required; a Google Maps link to the customer's home is optional (pasted in, never read from the phone). Customers can delete their account in the app, as Google Play requires.
 - **Look:** light by default, whatever the phone's setting; the Account tab has a switch for the app's own dark mode, remembered on the device.
 - **Shop and cart:** category tiles, then every product with prices and an ⓘ with three bullet points (a tile shows just its category). Products an admin has hidden (out of season) aren't shown, and the database won't take orders for them. Prices appear only there: the cart, checkout and orders show quantities. The cart is kept on the device, in quantity steps fixed by the unit (250 g, 1 bunch…).
-- **Place order:** the customer must pick a delivery area (fee per area) and either the usual delivery or a day and time slot (its own fee, but only in areas that charge for delivery). The database checks the order and rebuilds its items, prices and fee before saving it to `orders`. Customers follow its status in *My orders*.
-- **Farm tab (admins):** all open orders with customer details and tap-to-call, and status updates. Admins also manage products, categories, delivery fees, contact details and other admins.
+- **Place order:** the customer must pick a delivery area (fee per area) and either the usual delivery or a day and time slot (each area has a fee for each). The database checks the order and rebuilds its items, prices and fee before saving it to `orders`. Customers follow its status in *My orders*.
+- **Farm tab (admins):** all open orders with customer details, tap-to-call and the customer's home on Google Maps, and status updates. Admins also manage products, categories, delivery fees, contact details and other admins. **Users** groups every account into territories by pin code, and lets an admin create an account (and its first order) for someone met in person, without signing out.
 
 Details: [`apps/mobile/README.md`](../apps/mobile/README.md).
 

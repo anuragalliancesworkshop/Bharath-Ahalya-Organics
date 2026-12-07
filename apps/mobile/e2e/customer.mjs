@@ -2,9 +2,10 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 // End-to-end test of the customer side, in a real (headless) browser against the LIVE database:
-// sign up with a throwaway number, browse (the tile layout on a phone and a laptop), ⓘ info (three
-// points), cart, two orders (area fee and chosen-time fee), account details, the Dark mode switch,
-// sign out and back in, the privacy page, and deleting the account.
+// sign up with a throwaway number (and a pin code), browse (the tile layout on a phone and a laptop),
+// ⓘ info (three points), cart, two orders (area fee and chosen-time fee; the pin code is required),
+// account details (pin code, Google Maps link), the Dark mode switch, sign out and back in, the
+// privacy page, and deleting the account.
 // It also checks that each wait shows its loading label, and reports how long each took.
 //
 //   npm run app:e2e        (from the repo root: builds the web app into dist/, then runs this)
@@ -65,8 +66,11 @@ try {
     return spin('Sign-in: new number', w);
   });
 
-  await step('Create account: "Creating your account…", then the shop', async () => {
+  await step('Create account: a pin code is needed; "Creating your account…", then the shop', async () => {
     await page.type('Full name', 'E2E Test');
+    await page.click({ text: 'Create account' });
+    await page.waitText('Please enter your 6-digit pin code.');
+    await page.type('6 digits, e.g. 562160', '560 060'); // Kengeri, Bangalore; the space is dropped
     const w = await page.clickAndWatch({ text: 'Create account' }, 'Creating your account…', '03-creating');
     await page.waitFor(() => allTile(page), 20000, 'the All tile');
     await sleep(300);
@@ -203,6 +207,13 @@ try {
     await page.waitText('Please choose when you’d like it');
     await page.shot('09c-needs-when');
     await page.click({ text: 'Usual delivery' });
+    // The pin code from sign-up is filled in, and an order can't go without one (owner's rule, 2026-12-06).
+    const pin = await page.eval(`document.querySelector('input[placeholder="6 digits, e.g. 562160"]')?.value`);
+    expect(pin === '560060', `the pin code from sign-up isn't filled in at checkout: "${pin}"`);
+    await page.type('6 digits, e.g. 562160', ' ');
+    await page.click({ text: 'Place order' });
+    await page.waitText('Please enter the 6-digit pin code for delivery.');
+    await page.type('6 digits, e.g. 562160', '560060');
   });
 
   await step('Place order: "Placing order…", then My orders', async () => {
@@ -256,6 +267,25 @@ try {
     const w = await page.clickAndWatch({ text: 'Save details' }, 'Saving…', '14-saving');
     await page.waitText('Saved.');
     return spin('Account: save', w);
+  });
+
+  // Owner's requests (2026-12-06): a pin code box, and the customer's own Google Maps link.
+  await step('Account: the pin code from sign-up; a Google Maps link saves, anything else is refused', async () => {
+    const MAP = 'Paste the link, e.g. https://maps.app.goo.gl/…';
+    const value = (placeholder) => page.eval(`document.querySelector('input[placeholder="${placeholder}"]')?.value`);
+    expect((await value('6 digits, e.g. 562160')) === '560060', `the pin code reads "${await value('6 digits, e.g. 562160')}"`);
+    await page.type(MAP, 'https://example.com/my-house');
+    await page.click({ text: 'Save details' });
+    await page.waitText('That isn’t a Google Maps link');
+    // As copied from Google Maps' Share, with the place's name in front.
+    await page.type(MAP, 'E2E home https://maps.app.goo.gl/e2eTestLink123');
+    await page.click({ text: 'Save details' });
+    await page.waitText('Saved.');
+    await page.waitText('Check it in Google Maps');
+    const saved = await value(MAP);
+    expect(saved === 'https://maps.app.goo.gl/e2eTestLink123', `the map link was saved as "${saved}"`);
+    await page.shot('14b-location');
+    return saved;
   });
 
   // The owner's request (2026-12-06): a light / dark switch at the top right of the Account tab.

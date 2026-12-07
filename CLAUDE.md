@@ -83,9 +83,38 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - **Shown in the shop** (owner's request, 2026-12-06): besides "in stock", each product has a switch to hide it, e.g. a fruit out of season until next year. `products.shown`: the database's read rule gives hidden products to admins only, so they vanish from the app and the website (after its next deploy), and it refuses orders for them. Out of stock = greyed out; hidden = not there at all.
   - **The ⓘ is exactly three bullet points, never a paragraph** (owner's rule, 2026-12-06): `products.points`, a text array that the database insists has 3 non-blank points of at most 140 characters each. Admins edit them as Point 1 / 2 / 3. Claude wrote the starter points for the 10 products (from what they are); Bharath should check them. `products.description` is no longer used.
 - **Harvest place on Google Maps** (owner's link, 2026-12-06): https://maps.app.goo.gl/RJaq5qXMZ8BmVdaw6 (Sogalapalya), in `app_settings.harvest_map_url` (https:// only), editable in Farm → Settings. The ⓘ's "Grown and harvested at Sogalapalya" opens it, and the landing site's farmer section shows a "See it on Google Maps" card (plus `hasMap` in its search-engine data).
+- **Pin code for every customer** (Bharath's request, 2026-12-07): a separate 6-digit Pin code box at sign-up, in Account and at checkout, which refuse to go on without it. Kept in `profiles.pincode` and, per order, in `orders.pincode`.
+  - The database checks the format only (6 digits, not starting with 0) and leaves the column optional, so the app version that's live until the push keeps working. It can be made required after the push (changing SQL on live: only with the owner's OK).
+- **The customer's home on Google Maps** (same request): in Account a customer can paste a Google Maps link to their home pin. It's optional, and kept in `profiles.location_url`.
+  - The app picks the link out of whatever is pasted. The database accepts only https Google Maps links (maps.app.goo.gl, goo.gl/maps, google.…/maps, maps.google.…), at most 1000 characters.
+  - Each order copies it from the profile when it's placed (never from the app).
+  - The Farm tab shows only a location button that opens Google Maps, never the link. The app never reads the phone's location.
+- **Farm → Users** (same request), next to Orders, Products and Categories. Two parts:
+  - **Territories:** every account, grouped by pin code.
+    - Territories live in the `territories` table (name, pin codes, order), which only admins can read or change. Admins add, edit and delete them there.
+    - It was seeded, in this order, with Sogalapalya (562138, the harvest point), Channapatna (562160, 562108), Ramanagara (562159, 562109) and Bangalore (560, meaning every 560xxx pin).
+    - A pin entry has 3 to 6 digits; the longest match wins. Accounts whose pin isn't in any territory, or that have no pin yet, are under "Not in a territory".
+    - Each person shows name, address and pin, a call button and, if they added one, the location button.
+    - Pin sources: villageinfo.in/pincode/562138 (Sogala; the same pin covers nearby villages such as Honganur, Akkur and Neralur), /562160, /562159, /562109, and getswipe.in/pincode/562108.
+  - **Create account,** for someone Bharath meets in person (a neighbour on a delivery round): name, mobile number and pin code, plus an optional "What do they want?".
+    - "What do they want?" is a compact list of every product, by category, with −/+ buttons, and a delivery area.
+    - It makes a real account, the same as signing up with that number in the app. They later sign in with the number alone and add their address.
+    - If products are picked, it places their order as them (usual delivery, the chosen area; the database checks and prices it like any order) and accepts it, so it's in Orders straight away. That's the only way to record "what they want", since the cart lives on the customer's own device.
+    - A number that already has an account is refused: that customer signs in and orders in the app.
+    - How it works: `lib/farmAccounts.ts` signs the new customer up on a second Supabase client that never saves its session, so the admin stays signed in. It uses the publishable key only.
 - Mobile app: Expo (React Native) in `apps/mobile` → Google Play. The same code runs on the web (`npm run app:web`).
 
-## Status (as of 2026-12-06)
+## Status (as of 2026-12-07)
+
+- **Pin codes, the customer's map link and Farm → Users (2026-12-07, Bharath's request): app changes not yet pushed. The database side is live** (`schema.sql` re-run on Mumbai with the owner's explicit OK, 2026-12-07). See Decisions for what each does.
+  - It added `profiles.pincode` and `location_url`, `orders.pincode` and `location_url`, the `territories` table (seeded with the four territories), the sign-up trigger keeping the pin, and the order trigger copying pin and map link.
+  - Checked afterwards (read-only): the columns, their checks, the four territories in order, RLS "admins only" with no access for anon, the column grants and both triggers. The products, categories, delivery areas, settings, the 6 orders and 5 accounts are byte-for-byte unchanged (compared with a snapshot taken just before), and the order counter was still at 18.
+  - The live app (until the push) ignores the new columns. The accounts made before this have no pin yet: Account and checkout will ask them for one after the push. In the meantime they're under "Not in a territory → No pin code yet".
+  - The new app, against a database without the change, hides the pin and map fields (it checks whether the profile has the column), and Farm → Users → Territories says it needs the database update.
+  - Checked locally before the change: the schema test (all passed, with new checks for pins, map links, orders and territories); app tsc; the web build.
+  - Then, against the changed database: the customer test (all 22 steps) and the Farm layout test (with Users → Create account making a real throwaway account and order) passed. Both cleaned up after themselves: no test accounts are left, and the 6 orders and 5 accounts are unchanged.
+  - Their first run found a real bug, now fixed: Account's form reset itself from the profile whenever it was refreshed, so a refresh landing just after a save could wipe what the customer was typing. The form now follows the profile only while it has no unsaved edits.
+  - Still to tell Bharath: Create account refuses numbers that already have an account; there's no "order for an existing customer" yet.
 
 - **Database moved to Mumbai (2026-12-06, owner's decision; pushed and live the same day):**
   - Measured from India first: about 0.8–1.5 s per request to Sydney, against 0.1–0.2 s to Mumbai.
@@ -128,7 +157,7 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
   - Measured on the live site: 152 requests in 5 s on an idle shop home (products and categories, about 15 a second each). Every open shop page does this until the push, which also wears on the free plan's limits.
   - Fixed with `useCallback`/`useMemo`: 0 requests in 5 s. The customer test now checks this ("Shop home sits still").
 - **Landing credit space (2026-12-06), not yet pushed:** the footer read "maintained byAnurag" on a laptop: Astro drops the line break before the link, and the margin that hid it was removed for the phone alignment. Now an explicit space (`{" "}`). Checked: "by Anurag" on a laptop; at 390 and 360 px the wrapped name still starts under "Designed".
-- **Order numbers:** a real order, #1, was placed and delivered on 2026-12-06. The customer test's runs used #2 to #5 and #7 to #14. Order #6 (Channapatna, a chosen date & time, placed 22:47 IST) is real and was saved with the new ₹25 fee, while the live app's checkout still showed ₹0 (the accepted gap until the push); it was cancelled afterwards. The next real order is #15. (Setting the counter back needs changing SQL on live: only with the owner's OK.)
+- **Order numbers:** a real order, #1, was placed and delivered on 2026-12-06. The customer test's runs used #2 to #5 and #7 to #14. Order #6 (Channapatna, a chosen date & time, placed 22:47 IST) is real and was saved with the new ₹25 fee, while the live app's checkout still showed ₹0 (the accepted gap until the push); it was cancelled afterwards. Orders #15 to #18 are real (placed on live on 2026-12-06/07; #16 confirmed, the others cancelled). The test runs on 2026-12-07 used #19 to #23. The next real order is #24. (Setting the counter back needs changing SQL on live: only with the owner's OK.)
 - **Farm tab overlap fix (2026-12-06), not yet pushed:** the owner reported, with screenshots, that the section buttons (Orders, Products, Categories, Settings) were cut off and covered by the section below, on phone and web.
   - The heading and buttons no longer shrink when the section below is tall. On a laptop they sit in the same centred column as the cards; a desktop scrollbar no longer shifts the cards off it.
   - Farm → Products rows now use two lines: photo and name on top, then price and stock switch across the card. On a 360 px phone the name was squeezed and "Vegetables" broke mid-word.
@@ -161,31 +190,34 @@ Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurth
 
 `supabase/tests/schema-test.mjs` runs `supabase/schema.sql` on an in-memory Postgres (PGlite), with small stand-ins for Supabase's `auth` and `storage` schemas. It never touches the live database; how to run it is at the top of the file.
 
-- It runs the schema twice, then checks: sign-in kinds, the password rules, admin add/remove, the RLS column grants, category rename/delete, order fees (each area's own date-and-time fee: Channapatna and Ramanagara ₹25, Bangalore ₹300; filled in once and kept on re-runs) and validation, including whole quantity steps (no half bunch, no 300 g) and the step update, and that only an admin can set the YouTube channel. Also hidden products (customers and visitors don't get them, can't order them, can't unhide them), the ⓘ points (exactly three, none blank, at most 140 characters; an admin's points and hidden products survive a re-run) and the map link (https only).
-- Last run, 2026-12-06: all passed.
+- It runs the schema twice, then checks: sign-in kinds, the password rules, admin add/remove, the RLS column grants, category rename/delete, order fees (each area's own date-and-time fee: Channapatna and Ramanagara ₹25, Bangalore ₹300; filled in once and kept on re-runs) and validation, including whole quantity steps (no half bunch, no 300 g) and the step update, and that only an admin can set the YouTube channel. Also hidden products (customers and visitors don't get them, can't order them, can't unhide them), the ⓘ points (exactly three, none blank, at most 140 characters; an admin's points and hidden products survive a re-run) and the map link (https only). Also pin codes (kept from sign-up, 6 digits only, nobody can change another's), the customer's map link (Google Maps https links only; `javascript:`, http, other sites and look-alike hosts refused), orders copying pin and map link (never the link from the app; old accounts without a pin can still order), and territories (seeded once, admins only; anon gets "permission denied"; bad pins, duplicate and blank names refused; an admin's edits and deletions survive a re-run).
+- Last run, 2026-12-07: all passed.
 - Add a check there for every schema change.
 
 ## Testing the app
 
 `npm run app:e2e` (Node 22+) builds the web app and runs `apps/mobile/e2e/customer.mjs` in headless Edge. It runs against the **live** database.
 
-- **What it covers:** sign-up with a throwaway number (9000000301), the shop home (tiles, every product listed; left alone for 5 s it makes no requests, i.e. no reload loop; on a laptop width, tiles in one row and products in two columns; at 360 and 412 px, a big All tile alone, then the other tiles two to a row, all one width), prices and ⓘ (the harvest place and exactly three points), the cart (250 g steps), checkout (area tiles one size, nothing preselected, ₹0 before an area, Place order refused without an area or a "When"), two orders (Bangalore ₹200 usual delivery; Bangalore with a chosen time shows ₹300, the area tiles then read ₹25 / ₹25 / ₹300, and Channapatna with a chosen day and slot shows ₹25), the Account tab's "Your ID", saving account details, the Dark mode switch (dark, then light again), sign out and back in, the reload sign-out on the web, the privacy page and deleting the account.
+- **What it covers:** sign-up with a throwaway number (9000000301; refused without a pin code), the shop home (tiles, every product listed; left alone for 5 s it makes no requests, i.e. no reload loop; on a laptop width, tiles in one row and products in two columns; at 360 and 412 px, a big All tile alone, then the other tiles two to a row, all one width), prices and ⓘ (the harvest place and exactly three points), the cart (250 g steps), checkout (area tiles one size, nothing preselected, ₹0 before an area, Place order refused without an area or a "When"), two orders (Bangalore ₹200 usual delivery; Bangalore with a chosen time shows ₹300, the area tiles then read ₹25 / ₹25 / ₹300, and Channapatna with a chosen day and slot shows ₹25; the pin code is filled in from sign-up and refused when blank), the Account tab's "Your ID", saving account details, the pin code and the home's map link (a non-Google link refused; a pasted "text + link" saved as the bare link), the Dark mode switch (dark, then light again), sign out and back in, the reload sign-out on the web, the privacy page and deleting the account.
 - **What it checks besides that:** that every wait shows its loading label, how long each wait took, and that the page logs no errors.
 - **Cleanup:** it deletes the account at the end, which deletes its orders. The orders still use up order numbers, so if no real orders exist yet, reset the counter afterwards (changing SQL on live: only with the owner's OK):
   ```sql
   select setval('public.orders_id_seq', 1, false) where not exists (select 1 from public.orders);
   ```
 - **Testing the deployed website instead:** set `E2E_URL=https://ahalyaorganics-app.vercel.app`, then run `node e2e/customer.mjs` from `apps/mobile` (no local build needed).
-- **Last run, 2026-12-06, locally against Mumbai, with the phone tiles, three ⓘ points and Dark mode switch, after their database change went live:** all 21 steps passed (the idle shop home: 0 requests in 5 s). Typical waits from India: 0.1–1 s (0.5–3.5 s on Sydney). The counter wasn't reset: real orders exist (see Status).
+- **Last run, 2026-12-07, locally against Mumbai, with pin codes and the home's map link, after their database change went live:** all 22 steps passed (the idle shop home: 0 requests in 5 s). Typical waits from India: 0.1–1 s (0.5–3.5 s on Sydney). The counter wasn't reset: real orders exist (see Status).
 - The test checks only what checkout shows; what the database charges is checked by the schema test.
 - **Farm tab layout:** `node e2e/farm-layout.mjs` from `apps/mobile`, after a web build (or with `E2E_URL`).
   - It checks at 360 px, 412 px and 1366 px:
     - every section button can be clicked and is never covered;
     - each product's price and stock switch sit on one line, on screen, with its "shown in the shop" switch on screen below;
     - in Settings → Delivery, each area's two fee boxes (usual delivery, chosen date & time) sit side by side, on screen;
-    - on a laptop, heading and cards line up.
-  - It signs up a throwaway customer (9000000302) and, **in the test browser only**, rewrites the profile reply to "admin with a password". The server still treats it as a customer, so security rules hide other people's data and refuse saves. No admin is created on live. The account is deleted at the end; it places no orders.
-  - Last run, 2026-12-06: passed locally (10 product rows tidy; Delivery read ₹0 / ₹25, ₹0 / ₹25, ₹200 / ₹300).
+    - on a laptop, heading and cards line up;
+    - Users' two tabs (Territories, Create account) sit side by side, on screen.
+  - It signs up a throwaway customer (9000000302) and, **in the test browser only**, rewrites the profile reply to "admin with a password". The server still treats it as a customer, so security rules hide other people's data and refuse saves. No admin is created on live.
+  - Then, on a 412 px phone, Users → Create account makes a real second throwaway account (9000000304, "E2E Neighbour", pin 562160) with an order (250 g Banana, Channapatna), checks both through the API as that customer, and checks the admin is still signed in. The fake admin can't accept the order (the server knows it isn't one), so the order stays "placed". That order uses up an order number.
+  - Both accounts are deleted at the end (and before the run, in case an earlier run stopped halfway), which deletes the order.
+  - Last run, 2026-12-07: passed locally (9 product rows tidy, since a hidden product doesn't show for the fake admin; Users' tabs side by side; Delivery read ₹0 / ₹25, ₹0 / ₹25, ₹200 / ₹300; the neighbour's account and order #23 checked, then deleted). The fake admin can't read territories (admins only), so its Territories list shows only "Not in a territory".
 - Shared setup for both tests (which app, the local `dist/` server, the live project, PASS / FAIL steps) is in `e2e/common.mjs`; the browser driver is `e2e/cdp.mjs`.
 - **Not covered yet:** the Farm (admin) side's actions (accepting orders, saving products, settings, admins). Those need a real admin account with a password, and creating a test admin on live needs the owner's explicit OK.
 

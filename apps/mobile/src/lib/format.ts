@@ -91,6 +91,11 @@ export function friendlyError(message: string | undefined): string {
   if (m.includes('duplicate key') && m.includes('categories')) return 'There’s already a category with that name.';
   if (m.includes('duplicate key') && m.includes('delivery_zones')) return 'Two delivery areas have the same name.';
   if (m.includes('products_category_fkey')) return 'This category still has products. Move or delete them first.';
+  if (m.includes('pincode_check')) return 'Please enter a 6-digit pin code.';
+  if (m.includes('location_url_check')) return 'That isn’t a Google Maps link. In Google Maps: Share → Copy link, then paste it here.';
+  if (m.includes('territories_name_key')) return 'There’s already a territory with that name.';
+  if (m.includes('territories_pincodes_check')) return 'Pin codes are 3 to 6 digits each, e.g. 562160, or 560 for all of Bangalore.';
+  if (m.includes('territories') && m.includes('does not exist')) return 'Territories need the latest database update (supabase/schema.sql).';
   if (m.includes('network') || m.includes('fetch')) return 'Can’t reach the farm right now. Check your internet and try again.';
   return message || 'Something went wrong. Please try again.';
 }

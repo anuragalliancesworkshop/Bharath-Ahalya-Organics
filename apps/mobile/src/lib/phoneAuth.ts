@@ -5,6 +5,8 @@
 // <10 digits>@phone.ahalyaorganics.app that nobody ever sees. Customers' password is derived from the
 // number, so the number alone signs them in; admins set a password of their own (see supabase/schema.sql).
 
+import type { SupabaseClient } from '@supabase/supabase-js';
+
 import { supabase } from './supabase';
 
 export type LoginKind = 'invalid' | 'new' | 'phone' | 'password';
@@ -39,19 +41,23 @@ export async function trySignInWithPhone(phone: string): Promise<boolean> {
 }
 
 /** Signs in a customer (number only) or an admin (number + their own password). */
-export async function signInWithPhone(phone: string, password?: string) {
-  const { error } = await supabase.auth.signInWithPassword({ email: email(phone), password: password ?? phonePassword(phone) });
+export async function signInWithPhone(phone: string, password?: string, client: SupabaseClient = supabase) {
+  const { error } = await client.auth.signInWithPassword({ email: email(phone), password: password ?? phonePassword(phone) });
   if (error) throw error;
 }
 
-/** Creates the account and signs it in. The database fills in the profile (name, phone). */
-export async function signUpWithPhone(phone: string, fullName: string) {
-  const { data, error } = await supabase.auth.signUp({
+/**
+ * Creates the account and signs it in. The database fills in the profile (name, phone, and the pin
+ * code if it's 6 digits). `client`: the farm's helper (lib/farmAccounts.ts) when an admin creates
+ * an account for someone, so the admin stays signed in.
+ */
+export async function signUpWithPhone(phone: string, fullName: string, pincode: string, client: SupabaseClient = supabase) {
+  const { data, error } = await client.auth.signUp({
     email: email(phone),
     password: phonePassword(phone),
-    options: { data: { full_name: fullName } },
+    options: { data: { full_name: fullName, pincode } },
   });
   if (error) throw error;
   // No session means Supabase → Authentication → "Confirm email" is on; it must be off.
-  if (!data.session) await signInWithPhone(phone);
+  if (!data.session) await signInWithPhone(phone, undefined, client);
 }

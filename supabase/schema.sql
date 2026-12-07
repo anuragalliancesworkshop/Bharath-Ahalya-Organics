@@ -12,6 +12,7 @@
 --   profiles        – one row per account, created automatically on sign-up
 --   orders          – every order placed in the app
 --   delivery_zones  – delivery areas and their fees (usual delivery, and a chosen date & time); admins edit them in the app
+--   territories     – groups of pin codes (Sogalapalya, Channapatna…); Farm → Users groups customers by them; admins only
 --   app_settings    – one row: contact details and harvest place
 --
 -- Sign-in: by mobile number only (no SMS, which would cost money). Each number is an internal
@@ -101,6 +102,14 @@ create table if not exists public.profiles (
 -- Admin powers only work when this is true.
 alter table public.profiles add column if not exists password_set boolean not null default false;
 
+-- Pin code (owner's rule, 2026-12-06: every customer needs one; the app asks for it at sign-up,
+-- in Account and at checkout) and, if the customer adds it, a Google Maps link to their home so
+-- Bharath can find it. Admins see both in Farm → Users and on each order.
+alter table public.profiles add column if not exists pincode text check (pincode ~ '^[1-9][0-9]{5}$');
+alter table public.profiles add column if not exists location_url text check (
+  char_length(location_url) <= 1000
+  and location_url ~* '^https://(maps\.app\.goo\.gl|goo\.gl/maps|maps\.google\.[a-z.]+|(www\.)?google\.[a-z.]+/maps)[/?][^[:space:]]*$');
+
 -- ─────────────────────────────────────────────────────────────
 -- 4. Delivery areas and fees
 -- ─────────────────────────────────────────────────────────────
@@ -125,6 +134,35 @@ where not exists (select 1 from public.delivery_zones);
 alter table public.delivery_zones add column if not exists scheduled_fee numeric(10,2) check (scheduled_fee >= 0);
 
 -- ─────────────────────────────────────────────────────────────
+-- 4b. Territories (owner's request, 2026-12-06): Farm → Users groups customers by these.
+-- A customer belongs to the territory with the longest pin code that theirs starts with, so a full
+-- pin code (562160) is one area and a short one (560) covers every pin code that starts with it
+-- (all of Bangalore). Admins add territories and change their pin codes in the app; admins only.
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.territories (
+  id          bigint generated always as identity primary key,
+  name        text not null unique check (name ~ '\S' and char_length(name) <= 40),
+  pincodes    text[] not null default '{}'
+              check (array_position(pincodes, null) is null
+                     and array_to_string(pincodes, ',') ~ '^([1-9][0-9]{2,5}(,[1-9][0-9]{2,5})*)?$'),
+  sort_order  int  not null default 0,
+  created_at  timestamptz not null default now()
+);
+
+-- The owner's four (2026-12-06), first time only: the harvest place first. Pin codes from India Post's
+-- directory: 562138 is Sogala post office (Sogalapalya, with Honganur, Akkur and the villages
+-- around); 562160 Channapatna town, 562108 the rest of Channapatna taluk (Bevur, Makali…);
+-- 562159 Ramanagara town, 562109 Bidadi; every Bengaluru pin code starts with 560.
+insert into public.territories (name, pincodes, sort_order)
+select * from (values
+  ('Sogalapalya', array['562138'],           10),
+  ('Channapatna', array['562160', '562108'], 20),
+  ('Ramanagara',  array['562159', '562109'], 30),
+  ('Bangalore',   array['560'],              40)
+) as v(name, pincodes, sort_order)
+where not exists (select 1 from public.territories);
+
+-- ─────────────────────────────────────────────────────────────
 -- 5. Orders (snapshot of the cart at the moment "Place order" is tapped)
 -- ─────────────────────────────────────────────────────────────
 create table if not exists public.orders (
@@ -145,6 +183,11 @@ alter table public.orders add column if not exists delivery_zone text;
 alter table public.orders add column if not exists delivery_fee  numeric(10,2) not null default 0;
 alter table public.orders add column if not exists delivery_date date;   -- set = customer chose date & time
 alter table public.orders add column if not exists delivery_slot text;   -- e.g. "9 – 11 am"
+-- The delivery pin code (sent by the app; else the customer's own) and the customer's Google Maps
+-- link, copied from their profile when the order is placed (orders_before_insert), so Bharath has
+-- both on the order.
+alter table public.orders add column if not exists pincode text check (pincode ~ '^[1-9][0-9]{5}$');
+alter table public.orders add column if not exists location_url text;
 
 create index if not exists orders_user_id_idx on public.orders (user_id, created_at desc);
 
@@ -234,18 +277,21 @@ create trigger products_touch before update on public.products
 
 -- Create a profile automatically when someone signs up. The phone number comes from the
 -- account itself (not from what the app sends), so nobody can claim someone else's number.
+-- The pin code comes from the sign-up form (kept only if it's 6 digits).
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, full_name, phone)
+  insert into public.profiles (id, full_name, phone, pincode)
   values (
     new.id,
     coalesce(new.raw_user_meta_data ->> 'full_name', ''),
     case when new.email like '%@phone.ahalyaorganics.app'
          then split_part(new.email, '@', 1)
-         else new.raw_user_meta_data ->> 'phone' end
+         else new.raw_user_meta_data ->> 'phone' end,
+    case when new.raw_user_meta_data ->> 'pincode' ~ '^[1-9][0-9]{5}$'
+         then new.raw_user_meta_data ->> 'pincode' end
   )
   on conflict (id) do nothing;
   return new;
@@ -407,6 +453,8 @@ declare
   qty   numeric;
   zone_fee numeric;
   zone_scheduled_fee numeric;
+  prof_pin text;
+  prof_loc text;
 begin
   if jsonb_typeof(new.items) is distinct from 'array' or jsonb_array_length(new.items) = 0 then
     raise exception 'Your cart is empty.';
@@ -448,6 +496,12 @@ begin
     new.delivery_slot := null;
     new.delivery_fee := zone_fee;
   end if;
+
+  -- Pin code: the one given at checkout, else the customer's own; their map link, always from
+  -- their profile (never from the app).
+  select p.pincode, p.location_url into prof_pin, prof_loc from public.profiles p where p.id = new.user_id;
+  new.pincode := coalesce(nullif(new.pincode, ''), prof_pin);
+  new.location_url := prof_loc;
 
   return new;
 end;
@@ -506,7 +560,16 @@ create policy "profiles: update own" on public.profiles
 
 -- Customers may only edit these columns: not is_admin, not password_set, and not phone (it's their login).
 revoke insert, update, delete on public.profiles from anon, authenticated;
-grant update (full_name, address, area) on public.profiles to authenticated;
+grant update (full_name, address, area, pincode, location_url) on public.profiles to authenticated;
+
+-- Territories: admins only (customers never need them).
+alter table public.territories enable row level security;
+
+drop policy if exists "territories: admins only" on public.territories;
+create policy "territories: admins only" on public.territories
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+revoke all on public.territories from anon;
 
 -- Orders: customers create and see their own; admins see all and update status.
 drop policy if exists "orders: insert own" on public.orders;

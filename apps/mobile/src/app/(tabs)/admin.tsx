@@ -2,7 +2,8 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 // The Farm tab, for admin accounts only. An admin must first set a password of their own
-// (the database switches admin powers on only then). Sections: Orders, Products, Categories, Settings.
+// (the database switches admin powers on only then). Sections: Orders, Products, Categories, Users
+// (components/farm-users.tsx), Settings.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
@@ -23,6 +24,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { UsersAdmin } from '@/components/farm-users';
 import { OrderCard } from '@/components/order-card';
 import { Button, Card, Chip, Empty, Field, Header, Loading, Notice, ProductThumb, Screen } from '@/components/ui';
 import { actionLabel, displayPhone, friendlyError, nextStatus, perUnit } from '@/lib/format';
@@ -44,11 +46,12 @@ import { normaliseWhatsApp } from '@/lib/whatsapp';
 import { useAuth } from '@/providers/auth';
 import { colors, fonts, radius, themed } from '@/theme';
 
-type Tab = 'orders' | 'products' | 'categories' | 'settings';
+type Tab = 'orders' | 'products' | 'categories' | 'users' | 'settings';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'orders', label: 'Orders' },
   { key: 'products', label: 'Products' },
   { key: 'categories', label: 'Categories' },
+  { key: 'users', label: 'Users' },
   { key: 'settings', label: 'Settings' },
 ];
 
@@ -114,6 +117,8 @@ export default function Admin() {
         <ProductsAdmin />
       ) : tab === 'categories' ? (
         <CategoriesAdmin />
+      ) : tab === 'users' ? (
+        <UsersSection />
       ) : (
         <SettingsAdmin />
       )}
@@ -257,14 +262,29 @@ function OrdersAdmin() {
           <OrderCard order={item} showPrices>
             <View style={st.customer}>
               <Text style={st.custName}>{item.delivery_name ?? 'Customer'}</Text>
-              {item.address ? <Text style={st.muted}>{item.address}</Text> : null}
-              {item.note ? <Text style={st.note}>“{item.note}”</Text> : null}
-              {item.phone ? (
-                <Pressable style={st.call} onPress={() => Linking.openURL(`tel:${item.phone}`)}>
-                  <Ionicons name="call" size={15} color={colors.forest800} />
-                  <Text style={st.callText}>{displayPhone(item.phone)}</Text>
-                </Pressable>
+              {item.address || item.pincode ? (
+                <Text style={st.muted}>{[item.address, item.pincode ? `PIN ${item.pincode}` : null].filter(Boolean).join(' · ')}</Text>
               ) : null}
+              {item.note ? <Text style={st.note}>“{item.note}”</Text> : null}
+              <View style={st.contactRow}>
+                {item.phone ? (
+                  <Pressable style={st.call} onPress={() => Linking.openURL(`tel:${item.phone}`)}>
+                    <Ionicons name="call" size={15} color={colors.forest800} />
+                    <Text style={st.callText}>{displayPhone(item.phone)}</Text>
+                  </Pressable>
+                ) : null}
+                {/* The customer's own Google Maps link (Account), copied onto the order */}
+                {item.location_url ? (
+                  <Pressable
+                    style={st.call}
+                    onPress={() => Linking.openURL(item.location_url!)}
+                    accessibilityRole="link"
+                    accessibilityLabel={`${item.delivery_name ?? 'Customer'}'s home in Google Maps`}>
+                    <Ionicons name="location" size={15} color={colors.forest800} />
+                    <Text style={st.callText}>Map</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
             {!closed ? (
               <View style={st.actions}>
@@ -700,6 +720,12 @@ function CategoryRow({
   );
 }
 
+/* ── Users (components/farm-users.tsx) ────────────────── */
+
+function UsersSection() {
+  return <UsersAdmin scrollStyle={useScrollArea()} />;
+}
+
 /* ── Settings ─────────────────────────────────────────── */
 
 function SettingsAdmin() {
@@ -1131,7 +1157,8 @@ const st = themed(() => ({
   customer: { gap: 4, backgroundColor: colors.cream100, borderRadius: radius.sm, padding: 12 },
   custName: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest900 },
   note: { fontFamily: fonts.body, fontStyle: 'italic', fontSize: 13, color: colors.soil500 },
-  call: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 4, backgroundColor: colors.sage100, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill },
+  call: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: colors.sage100, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill },
+  contactRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   callText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
   actions: { flexDirection: 'row', gap: 10 },
   prodRow: { gap: 10, padding: 12, backgroundColor: colors.cream50, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream200 },

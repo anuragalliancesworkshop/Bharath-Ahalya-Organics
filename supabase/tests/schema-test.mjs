@@ -231,5 +231,68 @@ await db.exec(schema);
 ok((await q(`select points from public.products where name = 'Banana'`))[0].points[0] === 'Picked this morning.'
   && (await q(`select shown from public.products where id = ${woodApple}`))[0].shown === false, 're-running schema.sql keeps admins’ points and hidden products');
 
+// ── Pin codes and map links (owner's rules, 2026-12-06) ──
+const signUpWith = async (phone, meta) => (await q(
+  `insert into auth.users (email, encrypted_password, raw_user_meta_data)
+   values ($1, extensions.crypt($2, extensions.gen_salt('bf')), $3::jsonb) returning id`,
+  [`${phone}@phone.ahalyaorganics.app`, `ahalya-phone-${phone}`, JSON.stringify(meta)]))[0].id;
+const pinOf = async (uid) => (await q(`select pincode from public.profiles where id = '${uid}'`))[0].pincode;
+const pinned = await signUpWith('9000000003', { full_name: 'Pin person', pincode: '562160' });
+ok(await pinOf(pinned) === '562160', 'sign-up keeps the pin code from the form');
+const badPin = await signUpWith('9000000004', { full_name: 'Bad pin', pincode: '12ab' });
+ok(await pinOf(badPin) === null, 'a bad pin code at sign-up is left out (the account is still made)');
+await db.exec(`${as(customer)} update public.profiles set pincode = '562138', location_url = 'https://maps.app.goo.gl/AbC123' where id = '${customer}'`); await db.exec('reset role');
+ok(await pinOf(customer) === '562138', 'a customer can set their own pin code and map link');
+for (const [pin, label] of [['12345', 'five digits'], ['0562160', 'seven digits'], ['062160', 'a leading 0'], ['56216a', 'a letter']]) {
+  await throws(`${as(customer)} update public.profiles set pincode = '${pin}' where id = '${customer}'`, `pin code with ${label} rejected`, 'check constraint');
+}
+for (const url of ['https://www.google.com/maps/place/Sogala/@12.6,77.2,15z', 'https://maps.google.co.in/?q=12.6,77.2', 'https://goo.gl/maps/xyz', 'https://google.com/maps?q=1,2', 'https://maps.app.goo.gl/AbC123']) {
+  await db.exec(`${as(customer)} update public.profiles set location_url = '${url}' where id = '${customer}'`); await db.exec('reset role');
+  ok((await q(`select location_url u from public.profiles where id = '${customer}'`))[0].u === url, `Google Maps link accepted: ${url}`);
+}
+for (const [url, label] of [['javascript:alert(1)', 'a script'], ['http://maps.app.goo.gl/AbC', 'plain http'], ['https://evil.example.com/maps/x', 'another site'], ['https://maps.app.goo.gl.evil.com/x', 'a look-alike host'], ['https://maps.app.goo.gl/a b', 'a space']]) {
+  await throws(`${as(customer)} update public.profiles set location_url = '${url}' where id = '${customer}'`, `map link rejected: ${label}`, 'check constraint');
+}
+await db.exec(`${as(customer)} update public.profiles set pincode = '560001' where id = '${pinned}'`); await db.exec('reset role');
+ok(await pinOf(pinned) === '562160', "a customer can't change someone else's pin code");
+// Orders: the pin code given at checkout, else the customer's own; the map link always from the profile.
+const pinOrder = async (uid, pincode, loc) => {
+  await db.exec(as(uid));
+  try {
+    return (await q(`insert into public.orders (user_id, items, delivery_zone, pincode, location_url) values ($1, $2::jsonb, 'Channapatna', $3, $4) returning pincode, location_url`,
+      [uid, JSON.stringify([{ product_id: banana, qty: 1 }]), pincode, loc]))[0];
+  } finally { await db.exec('reset role'); }
+};
+const po1 = await pinOrder(customer, null, null);
+ok(po1.pincode === '562138' && po1.location_url === 'https://maps.app.goo.gl/AbC123', `an order gets the customer's pin code and map link (${po1.pincode}, ${po1.location_url})`);
+const po2 = await pinOrder(customer, '560001', 'https://maps.app.goo.gl/Other');
+ok(po2.pincode === '560001' && po2.location_url === 'https://maps.app.goo.gl/AbC123', 'the pin code from checkout wins; the map link never comes from the app');
+const po3 = await pinOrder(badPin, null, null);
+ok(po3.pincode === null && po3.location_url === null, 'an older account without a pin code can still order (until the app makes it required)');
+await db.exec(as(customer));
+try { await q(`insert into public.orders (user_id, items, delivery_zone, pincode) values ($1, $2::jsonb, 'Channapatna', '123')`, [customer, JSON.stringify([{ product_id: banana, qty: 1 }])]); ok(false, 'a bad pin code on an order rejected (expected an error)'); }
+catch (e) { ok(e.message.includes('check constraint'), `a bad pin code on an order rejected → "${e.message}"`); }
+finally { await db.exec('reset role'); }
+
+// ── Territories (Farm → Users) ──
+const terr = async () => (await q(`select name, pincodes from public.territories order by sort_order, id`)).map((t) => `${t.name}:${t.pincodes.join('+')}`).join(', ');
+ok(await terr() === 'Sogalapalya:562138, Channapatna:562160+562108, Ramanagara:562159+562109, Bangalore:560', `the four territories start with their pin codes: ${await terr()}`);
+await db.exec(as(customer));
+const custTerr = await q(`select * from public.territories`); await db.exec('reset role');
+ok(custTerr.length === 0, "customers can't see territories");
+await throws(`${as(customer)} insert into public.territories (name) values ('Mine')`, "customers can't add territories", 'row-level security');
+await throws(`set role anon; select * from public.territories`, "signed-out visitors can't read territories", 'permission denied');
+await db.exec('reset role');
+await db.exec(`${as(farmer)} insert into public.territories (name, pincodes, sort_order) values ('Kanakapura', array['562117', '5621'], 50)`); await db.exec('reset role');
+ok((await terr()).endsWith('Kanakapura:562117+5621'), 'an admin can add a territory (a full pin code and a short one)');
+for (const [pins, label] of [[`array['56']`, 'two digits'], [`array['0562']`, 'a leading 0'], [`array['5621601']`, 'seven digits'], [`array['56a']`, 'a letter'], [`array['562160', null]`, 'a missing one']]) {
+  await throws(`${as(farmer)} update public.territories set pincodes = ${pins} where name = 'Kanakapura'`, `territory pin code with ${label} rejected`, 'check constraint');
+}
+await throws(`${as(farmer)} insert into public.territories (name) values ('Bangalore')`, 'two territories with one name rejected', 'duplicate key');
+await throws(`${as(farmer)} insert into public.territories (name) values ('  ')`, 'a territory needs a name', 'check constraint');
+await db.exec(`${as(farmer)} update public.territories set pincodes = array['560', '562157'] where name = 'Bangalore'; delete from public.territories where name = 'Ramanagara'`); await db.exec('reset role');
+await db.exec(schema);
+ok(await terr() === 'Sogalapalya:562138, Channapatna:562160+562108, Bangalore:560+562157, Kanakapura:562117+5621', `re-running schema.sql keeps the admins' territories: ${await terr()}`);
+
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

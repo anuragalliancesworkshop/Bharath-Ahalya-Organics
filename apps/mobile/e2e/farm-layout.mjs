@@ -6,7 +6,9 @@
 // each product's price box and stock switch must sit on one line, on screen, with its "shown in the
 // shop" switch on screen below them; each delivery area's two
 // fee boxes (usual delivery, chosen date & time) side by side, on screen; and on a laptop the
-// heading, buttons and cards must line up in one column.
+// heading, buttons and cards must line up in one column. Users shows its two parts side by side.
+// Then Users → Create account makes a real throwaway account with an order (E2E_NEIGHBOUR_PHONE,
+// default 9000000304), checked through the API and deleted at the end.
 //
 //   node e2e/farm-layout.mjs        (from apps/mobile, after a web build into dist/; or set E2E_URL)
 //
@@ -18,13 +20,15 @@
 import { join } from 'node:path';
 
 import { launch, sleep } from './cdp.mjs';
-import { APP, apiDelete, expect, runDir, serveDist, step } from './common.mjs';
+import { APP, KEY, SB, apiDelete, apiToken, expect, runDir, serveDist, step } from './common.mjs';
 
 const PHONE = process.env.E2E_FARM_PHONE ?? '9000000302';
+// The neighbour the throwaway admin makes an account for in Users → Create account (deleted at the end).
+const NEIGHBOUR = process.env.E2E_NEIGHBOUR_PHONE ?? '9000000304';
 const run = runDir('farm-layout');
 const SHOTS = join(run, 'shots');
 const server = serveDist();
-const SECTIONS = ['Orders', 'Products', 'Categories', 'Settings'];
+const SECTIONS = ['Orders', 'Products', 'Categories', 'Users', 'Settings'];
 
 /** Where each section button is, whether its centre and bottom edge can really be seen, and the column edges. */
 const measure = (page) =>
@@ -92,7 +96,7 @@ const contentLeft = (page, text) =>
   })()`);
 
 console.log(`Screenshots: ${SHOTS}`);
-console.log('Before:', await apiDelete(PHONE));
+console.log('Before:', await apiDelete(PHONE), '/', await apiDelete(NEIGHBOUR));
 const page = await launch({ profile: join(run, 'profile'), shots: SHOTS });
 const admin = (p) => (p && typeof p === 'object' && 'is_admin' in p ? { ...p, is_admin: true, password_set: true } : p);
 await page.rewriteJson('/rest/v1/profiles', (j) => (Array.isArray(j) ? j.map(admin) : admin(j)));
@@ -106,6 +110,7 @@ try {
     await page.click({ text: 'Continue' });
     await page.waitText('Create your account');
     await page.type('Full name', 'E2E Farm Layout');
+    await page.type('6 digits, e.g. 562160', '562160');
     await page.click({ text: 'Create account' });
     await page.click({ text: 'Farm' }, 20000);
     await page.waitText('Settings');
@@ -147,8 +152,16 @@ try {
           await sleep(300);
           await page.shot(`${width}-settings-delivery`);
         }
+        if (section === 'Users') {
+          // Its two parts, side by side and on screen.
+          const tabs = await page.eval(`[...document.querySelectorAll('[role="tablist"][aria-label="Users"] [role="tab"]')].map((e) => { const r = e.getBoundingClientRect();
+            return { text: e.innerText.replace(/[^\\x20-\\x7e]/g, '').trim(), top: Math.round(r.top), left: r.left, right: r.right }; })`);
+          expect(tabs.map((t) => t.text).join(' | ') === 'Territories | Create account', `Users: its parts read ${JSON.stringify(tabs)}`);
+          expect(tabs[0].top === tabs[1].top && tabs.every((t) => t.left >= 0 && t.right <= width), `Users: its parts aren't side by side on screen: ${JSON.stringify(tabs)}`);
+          notes.push('Users: Territories | Create account');
+        }
         if (width === 1366) {
-          const first = { Orders: null, Products: 'Add a product', Categories: null, Settings: 'Contact details' }[section];
+          const first = { Orders: null, Products: 'Add a product', Categories: null, Users: 'Territories', Settings: 'Contact details' }[section];
           if (first) {
             const left = await contentLeft(page, first);
             expect(left !== null && Math.abs(left - (m.headingLeft ?? -999)) <= 2,
@@ -157,14 +170,53 @@ try {
           }
         }
       }
-      return notes.join('; ') || 'all 4 sections';
+      return notes.join('; ') || `all ${SECTIONS.length} sections`;
     });
   }
+
+  // Owner's request (2026-12-06): out delivering, Bharath makes an account for a neighbour and adds
+  // what they want. A real account and order on the live database (both deleted at the end). This
+  // test admin isn't a real one, so the database won't let it accept the order: that's expected.
+  await step('Users → Create account: a real account, with its pin code and an order; the admin stays signed in', async () => {
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 412, height: 900, deviceScaleFactor: 1, mobile: false });
+    await page.click({ text: 'Users', role: 'button' });
+    await page.click({ text: 'Create account', role: 'tab', contains: true });
+    await page.waitText('Create an account');
+    await page.type('Their name', 'E2E Neighbour');
+    await page.type('10-digit number', NEIGHBOUR);
+    await page.click({ text: 'Create account', role: 'button', contains: true });
+    await page.waitText('Enter their 6-digit pin code.');
+    await page.type('6 digits, e.g. 562160', '562160');
+    await page.click({ label: 'More Banana' });
+    await page.click({ text: 'Create account and order', role: 'button', contains: true });
+    await page.waitText('Choose the delivery area for their order.');
+    await page.click({ text: 'Channapatna · Free' });
+    await page.shot('412-create-account');
+    await page.click({ text: 'Create account and order', role: 'button', contains: true });
+    await page.waitFor(async () => /has an account now\. Order #\d+ is placed/.test(await page.text()), 20000, 'the account and order to be made');
+    await page.shot('412-created');
+    const said = (await page.text()).match(/E2E Neighbour[^\n]*/)?.[0];
+    // Through the API, as the new customer: the account, its pin code, the order.
+    const token = await apiToken(NEIGHBOUR);
+    expect(token, 'the new account cannot sign in with its number');
+    const get = async (path) => (await fetch(`${SB}/rest/v1/${path}`, { headers: { apikey: KEY, authorization: `Bearer ${token}` } })).json();
+    const [prof] = await get('profiles?select=full_name,phone,pincode');
+    expect(prof?.full_name === 'E2E Neighbour' && prof.phone === NEIGHBOUR && prof.pincode === '562160', `the new profile: ${JSON.stringify(prof)}`);
+    const orders = await get('orders?select=id,items,delivery_zone,pincode,status');
+    expect(orders.length === 1 && orders[0].items[0].name === 'Banana' && orders[0].items[0].qty === 0.25
+      && orders[0].delivery_zone === 'Channapatna' && orders[0].pincode === '562160', `their order: ${JSON.stringify(orders)}`);
+    // The admin is still themselves on this device (the account was made on the side).
+    await page.click({ text: 'Account' });
+    await page.waitText('Your ID');
+    const lines = (await page.text()).split('\n').map((s) => s.trim());
+    expect(lines[lines.indexOf('Your ID') + 1] === `+91 ${PHONE.slice(0, 5)} ${PHONE.slice(5)}`, 'the admin was signed out or swapped');
+    return `${said}; order #${orders[0].id}: 250 g banana, Channapatna, PIN 562160`;
+  });
 } catch {
   failed = true;
   await page.shot('zz-failure').catch(() => {});
 } finally {
-  console.log('After:', await apiDelete(PHONE));
+  console.log('After:', await apiDelete(PHONE), '/', await apiDelete(NEIGHBOUR));
   console.log('Errors in the page:', page.errors.length ? page.errors.slice(0, 10) : 'none');
   await page.close();
   server?.close();

@@ -20,7 +20,7 @@ export default function Privacy() {
   const { contact_email: email, contact_phone: phone, location } = settings;
 
   return (
-    <DocPage title="Privacy policy" updated="6 December 2026">
+    <DocPage title="Privacy policy" updated="7 December 2026">
       <P>
         {farm.name} is {farm.farmer.name}’s natural farm{location ? ` in ${location}` : ''}. This app lets you order produce
         from the farm. This page explains what the app collects, why, who can see it, and how to delete it.
@@ -29,19 +29,21 @@ export default function Privacy() {
       <Section title="What we collect">
         <Bullet>
           <B>Your account:</B> your name and mobile number. You sign in with your mobile number alone; we don’t ask for an
-          email address, a password or an SMS code. (The farm’s own admins also set a password, which is stored securely,
-          hashed, by our sign-in provider.)
+          email address, a password or an SMS code. If you ask {farm.farmer.name.split(' ')[0]} in person, he can set up
+          the account for you with your name, mobile number and pin code. (The farm’s own admins also set a password,
+          which is stored securely, hashed, by our sign-in provider.)
         </Bullet>
         <Bullet>
-          <B>Delivery details:</B> address, area, the mobile number for delivery, and any note you add to an order.
+          <B>Delivery details:</B> address, area, pin code, the mobile number for delivery, and any note you add to an order.
+          If you choose to, a Google Maps link to your home that you paste in yourself.
         </Bullet>
         <Bullet>
           <B>Your orders:</B> what you ordered and how much, the delivery area and any date and time you chose, the delivery
           fee, the prices at the time, the order’s status and when you ordered.
         </Bullet>
         <P>
-          The app does not collect payment details, your location, contacts or photos. It has no ads, no analytics and no
-          tracking.
+          The app does not collect payment details, contacts or photos, and never reads your phone’s location (a map link is
+          only what you paste in). It has no ads, no analytics and no tracking.
         </P>
       </Section>
 
@@ -51,8 +53,8 @@ export default function Privacy() {
 
       <Section title="Who can see it">
         <Bullet>
-          {farm.farmer.name.split(' ')[0]} sees your name, mobile number, address, note and orders, so he can deliver them and
-          call you if needed.
+          {farm.farmer.name.split(' ')[0]} sees your name, mobile number, address, pin code, map link (if you added one), note
+          and orders, so he can deliver them and call you if needed.
         </Bullet>
         <Bullet>
           Everything is stored with Supabase, our database provider, on servers in India (Mumbai), and is sent over

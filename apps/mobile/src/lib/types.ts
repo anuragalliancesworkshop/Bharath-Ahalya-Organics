@@ -80,6 +80,20 @@ export interface Profile {
   is_admin: boolean;
   /** has a password of their own (set by the database). Admin powers need both flags. */
   password_set: boolean;
+  /** 6 digits; every customer needs one (owner's rule, 2026-12-06). Undefined until the database has the column. */
+  pincode?: string | null;
+  /** a Google Maps link to their home, if they added one. Undefined until the database has the column. */
+  location_url?: string | null;
+  created_at?: string;
+}
+
+/** A group of pin codes in Farm → Users (Sogalapalya, Channapatna…). Admins only. */
+export interface Territory {
+  id: number;
+  name: string;
+  /** full pin codes (562160), or a start that covers every pin code beginning with it (560 = Bangalore) */
+  pincodes: string[];
+  sort_order: number;
 }
 
 export interface OrderItem {
@@ -136,5 +150,9 @@ export interface Order {
   /** YYYY-MM-DD when the customer chose a date and time, else null (usual delivery) */
   delivery_date: string | null;
   delivery_slot: string | null;
+  /** the delivery pin code; undefined/null for orders from before pin codes (2026-12-06) */
+  pincode?: string | null;
+  /** the customer's Google Maps link when they ordered (copied by the database from their profile) */
+  location_url?: string | null;
   created_at: string;
 }

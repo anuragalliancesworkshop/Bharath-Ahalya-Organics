@@ -47,8 +47,9 @@ Before applying a schema change, run the local test (it never touches the live d
 | `products` | Everyone, even logged out, but only products that are shown; admins see hidden ones too | Admins (Farm → Products) |
 | `delivery_zones` | Everyone | Admins (Farm → Settings → Delivery) |
 | `app_settings` (one row) | Everyone | Admins (Farm → Settings) |
-| `profiles` | The customer themselves, and admins | The customer: name, address, area only. Not the phone (it's their login), and not the admin flags |
-| `orders` | The customer themselves, and admins | Customers create (the database rebuilds items, prices and the delivery fee); admins update the status |
+| `profiles` | The customer themselves, and admins | The customer: name, address, area, pin code (6 digits) and their home's Google Maps link (https Google Maps links only) only. Not the phone (it's their login), and not the admin flags |
+| `orders` | The customer themselves, and admins | Customers create (the database rebuilds items, prices and the delivery fee, and copies the pin code and map link from the profile); admins update the status |
+| `territories` | Admins only | Admins (Farm → Users → Territories). Groups accounts by pin code; seeded once with Sogalapalya, Channapatna, Ramanagara and Bangalore |
 
 ## Everyday use
 
@@ -56,6 +57,7 @@ Everything is in the app's **Farm** tab. No need for the Supabase dashboard:
 
 - **Products:** add, edit, delete, prices, stock, shown or hidden (a hidden product, e.g. out of season, disappears from the shop and the website until it's shown again), and the ⓘ's three points (`products.points`: always exactly three, each up to 140 characters).
 - **Categories:** the tiles on the shop's home screen; add, rename, reorder, delete (only when empty).
+- **Users:** *Territories* lists every account grouped by pin code (`territories.pincodes`: 3 to 6 digits each, so `560` covers every Bangalore pin; the longest match wins), with call and Google Maps buttons; admins add, edit and delete territories there. *Create account* makes a real account for someone met in person (name, number, pin code) and, if products are picked, places and accepts their order.
 - **Settings:** contact details, harvest place and its Google Maps link (`harvest_map_url`), delivery areas and fees, admins, your password.
   - The landing site shows changed contact details after its next deploy (Vercel → landing project → Deployments → Redeploy).
 

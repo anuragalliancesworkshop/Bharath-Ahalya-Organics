@@ -14,6 +14,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 import { BackBar, Button, Card, Chip, Field, Loading, Notice, Screen } from '@/components/ui';
 import { deliveryDays, deliveryFee, feeLabel, slotsFor } from '@/lib/delivery';
 import { friendlyError, money, qtyLabel } from '@/lib/format';
+import { cleanPincode } from '@/lib/location';
 import { tenDigitPhone } from '@/lib/phoneAuth';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_FIELDS, type DeliveryZone, type Product } from '@/lib/types';
@@ -34,6 +35,9 @@ export default function Checkout() {
   const [phone, setPhone] = useState(profile?.phone ?? '');
   const [address, setAddress] = useState(profile?.address ?? '');
   const [area, setArea] = useState(profile?.area ?? '');
+  const [pincode, setPincode] = useState(profile?.pincode ?? '');
+  // The pin code box shows once the database has its column (schema.sql, 2026-12-06).
+  const hasPin = profile?.pincode !== undefined;
   const [note, setNote] = useState('');
   // Both must be picked by the customer every time (owner's request): no defaults.
   const [zone, setZone] = useState<string | null>(null);
@@ -61,6 +65,9 @@ export default function Checkout() {
     if (!name.trim()) return setError('Please enter the name for delivery.');
     if (!digits) return setError('Please enter a 10-digit mobile number.');
     if (address.trim().length < 6) return setError('Please enter your full delivery address.');
+    // Mandatory (owner's rule, 2026-12-06): the farm needs it to plan the delivery.
+    const pin = cleanPincode(pincode);
+    if (hasPin && !pin) return setError('Please enter the 6-digit pin code for delivery.');
     if (!session) return setError('Please sign in again.');
 
     setBusy(true);
@@ -77,6 +84,7 @@ export default function Checkout() {
         delivery_zone: zone,
         delivery_date: when === 'scheduled' ? day : null,
         delivery_slot: when === 'scheduled' ? slot : null,
+        ...(hasPin ? { pincode: pin } : {}),
       })
       .select('id')
       .single();
@@ -94,7 +102,7 @@ export default function Checkout() {
     // In the background: the order is saved, so don't keep the customer waiting on this.
     supabase
       .from('profiles')
-      .update({ full_name: name.trim(), address: address.trim(), area: area.trim() || null })
+      .update({ full_name: name.trim(), address: address.trim(), area: area.trim() || null, ...(hasPin ? { pincode: pin } : {}) })
       .eq('id', session.user.id)
       .then(() => refreshProfile());
 
@@ -184,6 +192,18 @@ export default function Checkout() {
           <Field label="Mobile number" value={phone} onChangeText={setPhone} placeholder="10-digit number" keyboardType="phone-pad" maxLength={16} />
           <Field label="Address" value={address} onChangeText={setAddress} placeholder="House no., street, landmark" multiline autoComplete="street-address" />
           <Field label="Area / locality" value={area} onChangeText={setArea} placeholder="e.g. Jayanagar" />
+          {hasPin ? (
+            <Field
+              label="Pin code"
+              value={pincode}
+              onChangeText={setPincode}
+              placeholder="6 digits, e.g. 562160"
+              keyboardType="number-pad"
+              autoComplete="postal-code"
+              textContentType="postalCode"
+              maxLength={7}
+            />
+          ) : null}
           <Field label="Note for Bharath (optional)" value={note} onChangeText={setNote} placeholder="Ripeness preference, gate code…" multiline />
 
           <Card style={st.feeCard}>

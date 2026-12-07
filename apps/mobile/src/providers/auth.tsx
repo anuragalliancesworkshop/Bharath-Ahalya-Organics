@@ -43,11 +43,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null);
       return;
     }
-    const { data } = await supabase
-      .from('profiles')
-      .select('id, full_name, phone, address, area, is_admin, password_set')
-      .eq('id', userId)
-      .maybeSingle();
+    // Every column ("*"), so the app still loads on a database without the newer ones (pin code and
+    // map link, 2026-12-06): they're simply missing, and the screens leave those fields out.
+    const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
     setProfile(data as Profile | null);
   }, [userId]);
 

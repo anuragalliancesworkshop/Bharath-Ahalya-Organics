@@ -2,7 +2,7 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 // One screen for everyone: enter your mobile number. An existing account signs straight in,
-// a new number gets "Create your account" (just a name), and a farm admin is asked for their password.
+// a new number gets "Create your account" (a name and pin code), and a farm admin is asked for their password.
 
 import { Link } from 'expo-router';
 import { useState } from 'react';
@@ -10,6 +10,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 
 import { Button, Field, Logo, Notice, Screen } from '@/components/ui';
 import { displayPhone, friendlyError } from '@/lib/format';
+import { cleanPincode } from '@/lib/location';
 import { loginKind, signInWithPhone, signUpWithPhone, tenDigitPhone, trySignInWithPhone } from '@/lib/phoneAuth';
 import { colors, fonts, themed } from '@/theme';
 
@@ -20,6 +21,7 @@ export default function SignIn() {
   const [phoneInput, setPhoneInput] = useState('');
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
+  const [pincode, setPincode] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +62,10 @@ export default function SignIn() {
   const create = () =>
     run(async () => {
       if (!name.trim()) throw new Error('Please tell us your name.');
-      await signUpWithPhone(phone, name.trim());
+      // Every customer needs a pin code, so the farm knows which area they're in (owner's rule, 2026-12-06).
+      const pin = cleanPincode(pincode);
+      if (!pin) throw new Error('Please enter your 6-digit pin code.');
+      await signUpWithPhone(phone, name.trim(), pin);
       return true;
     });
 
@@ -125,7 +130,7 @@ export default function SignIn() {
               </>
             ) : step === 'new' ? (
               <>
-                <Text style={st.lead}>This number is new to us. Tell us your name to create your account.</Text>
+                <Text style={st.lead}>This number is new to us. Tell us your name and pin code to create your account.</Text>
                 <Field
                   label="Your name"
                   value={name}
@@ -133,7 +138,18 @@ export default function SignIn() {
                   placeholder="Full name"
                   autoComplete="name"
                   textContentType="name"
+                />
+                <Field
+                  label="Pin code"
+                  value={pincode}
+                  onChangeText={setPincode}
+                  placeholder="6 digits, e.g. 562160"
+                  keyboardType="number-pad"
+                  autoComplete="postal-code"
+                  textContentType="postalCode"
+                  maxLength={7}
                   onSubmitEditing={create}
+                  hint="Where we deliver to. You can add your address later."
                 />
                 {error ? <Notice text={error} /> : null}
                 <Button title={busy ? 'Creating your account…' : 'Create account'} variant="sun" onPress={create} loading={busy} />
