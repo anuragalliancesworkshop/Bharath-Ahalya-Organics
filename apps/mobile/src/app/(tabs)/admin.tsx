@@ -1337,7 +1337,7 @@ const st = themed(() => ({
   contactRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   callText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
   actions: { flexDirection: 'row', gap: 10 },
-  waBtn: { width: 44, height: 44, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sage100, borderWidth: 1.5, borderColor: colors.cream300 },
+  waBtn: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#25D366' },
   revertRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 2 },
   revertText: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
   prodRow: { gap: 10, padding: 12, backgroundColor: colors.cream50, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream200 },

@@ -108,14 +108,16 @@ function ActualWeightInput({
   busy: boolean;
   onActual: (index: number, actual: number | null) => void;
 }) {
-  const [text, setText] = useState(item.actual != null ? String(item.actual) : '');
+  const savedText = item.actual != null ? String(item.actual) : '';
+  const [text, setText] = useState(savedText);
+  const dirty = text.trim() !== '' && text.trim() !== savedText;
 
   function commit() {
     const v = text.trim();
     if (!v) { onActual(index, null); return; }
     const n = Number(v);
     if (Number.isFinite(n) && n >= 0) onActual(index, n);
-    else setText(item.actual != null ? String(item.actual) : '');
+    else setText(savedText);
   }
 
   return (
@@ -127,11 +129,24 @@ function ActualWeightInput({
         onBlur={commit}
         onSubmitEditing={commit}
         keyboardType="decimal-pad"
-        style={st.actualInput}
+        style={[st.actualInput, dirty && { borderColor: colors.forest700 }]}
         editable={!busy}
         placeholder={String(item.qty)}
         accessibilityLabel={`Actual ${item.unit} for ${item.name}`}
       />
+      {dirty ? (
+        <Pressable
+          onPress={commit}
+          disabled={busy}
+          style={st.saveActual}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel="Save actual weight">
+          <Ionicons name="checkmark" size={16} color={colors.cream50} />
+        </Pressable>
+      ) : item.actual != null ? (
+        <Ionicons name="checkmark-circle" size={18} color={colors.forest700} />
+      ) : null}
     </View>
   );
 }
@@ -172,4 +187,5 @@ const st = themed(() => ({
     minWidth: 72,
     backgroundColor: colors.cream50,
   },
+  saveActual: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest700 },
 }));

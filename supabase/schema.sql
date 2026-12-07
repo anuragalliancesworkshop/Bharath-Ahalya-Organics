@@ -71,6 +71,10 @@ alter table public.products add column if not exists description text;
 -- request, 2026-12-06). "Out of stock" (available = false) is for a short gap: it stays listed, greyed.
 alter table public.products add column if not exists shown boolean not null default true;
 
+-- Minimum order quantity: customers cannot order less than this (e.g. papaya = 1 kg minimum).
+-- null means no minimum beyond one step. Set in Farm → Products → edit product.
+alter table public.products add column if not exists min_qty numeric check (min_qty > 0);
+
 -- Every product's category must be a real category (renaming a category renames it on its products).
 insert into public.categories (name, sort_order)
 select distinct category, 100 from public.products

@@ -30,6 +30,8 @@ export interface Product {
   /** what the ⓘ button shows: always exactly three bullet points (POINT_COUNT) */
   points: string[];
   sort_order: number;
+  /** minimum order quantity: customers can't order less (null = no minimum beyond one step) */
+  min_qty?: number | null;
 }
 
 /**

@@ -34,10 +34,12 @@ const round = (n: number) => Math.round(n * 100) / 100;
 /** One "+" for this product: 250 g, one bunch… (see UNIT_STEP). */
 const stepOf = (product: Product) => UNIT_STEP[product.unit] ?? 1;
 
-/** A quantity moved onto the product's steps, at least one step (e.g. a saved 0.5 bunch becomes 1). */
+/** A quantity snapped to the product's steps, at least one step, and at least min_qty if set. */
 const onSteps = (qty: number, product: Product) => {
   const step = stepOf(product);
-  return round(Math.max(step, Math.round(qty / step) * step));
+  const min = product.min_qty ?? 0;
+  const snapped = round(Math.max(step, Math.round(qty / step) * step));
+  return min > 0 && snapped < min ? round(Math.ceil(min / step) * step) : snapped;
 };
 
 function load(): Record<number, CartLine> {
@@ -65,7 +67,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const add = useCallback((product: Product) => {
     setDropped([]); // the "removed from your cart" notice has been seen
     setItems((prev) => {
-      const qty = round((prev[product.id]?.qty ?? 0) + stepOf(product));
+      const current = prev[product.id]?.qty ?? 0;
+      const step = stepOf(product);
+      const min = product.min_qty ?? 0;
+      // First add: start at min_qty when it's larger than one step.
+      const qty = current === 0 && min > step ? round(min) : round(current + step);
       return { ...prev, [product.id]: { product, qty } };
     });
   }, []);
@@ -73,9 +79,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const remove = useCallback((product: Product) => {
     setItems((prev) => {
       const current = prev[product.id]?.qty ?? 0;
-      const qty = round(current - stepOf(product));
+      const step = stepOf(product);
+      const min = product.min_qty ?? 0;
+      const qty = round(current - step);
       const next = { ...prev };
-      if (qty <= 0) delete next[product.id];
+      // Remove from cart entirely if qty would drop below min_qty (or zero).
+      if (qty <= 0 || (min > 0 && qty < min)) delete next[product.id];
       else next[product.id] = { product, qty };
       return next;
     });

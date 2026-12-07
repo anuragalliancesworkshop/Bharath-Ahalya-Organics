@@ -21,6 +21,7 @@ type Form = {
   category: string;
   unit: Unit;
   price: string;
+  minQty: string;
   emoji: string;
   note: string;
   /** the ⓘ info: always POINT_COUNT points */
@@ -34,6 +35,7 @@ const blank: Form = {
   category: '',
   unit: 'kg',
   price: '',
+  minQty: '',
   emoji: '',
   note: '',
   points: Array(POINT_COUNT).fill(''),
@@ -46,6 +48,7 @@ const toForm = (p: Product): Form => ({
   category: p.category,
   unit: p.unit,
   price: String(p.price),
+  minQty: p.min_qty != null ? String(p.min_qty) : '',
   emoji: p.emoji ?? '',
   note: p.note ?? '',
   points: [...p.points],
@@ -112,6 +115,10 @@ export default function EditProduct() {
     const missing = points.findIndex((p) => !p);
     if (missing >= 0) return setError(`Write all three points for the ⓘ info: point ${missing + 1} is empty.`);
 
+    const minQtyStr = form.minQty.trim();
+    const minQty = minQtyStr ? Number(minQtyStr) : null;
+    if (minQty !== null && (!Number.isFinite(minQty) || minQty <= 0)) return setError('Minimum order must be a positive number, e.g. 1 or 0.5.');
+
     const row = {
       name,
       category,
@@ -124,6 +131,7 @@ export default function EditProduct() {
       points,
       available: form.available,
       shown: form.shown,
+      min_qty: minQty,
     };
 
     setSaving(true);
@@ -210,6 +218,15 @@ export default function EditProduct() {
             </View>
 
             <Field label={`Price (₹ ${perUnit(form.unit)})`} value={form.price} onChangeText={(v) => set('price', v)} keyboardType="decimal-pad" placeholder="e.g. 40" />
+
+            <Field
+              label={`Minimum order (${form.unit})`}
+              value={form.minQty}
+              onChangeText={(v) => set('minQty', v)}
+              keyboardType="decimal-pad"
+              placeholder="e.g. 1"
+              hint="Customers cannot order less than this. Leave blank for no minimum."
+            />
 
             <Field label="Short note (under the name)" value={form.note} onChangeText={(v) => set('note', v)} placeholder="e.g. Naturally ripened" maxLength={60} />
 
