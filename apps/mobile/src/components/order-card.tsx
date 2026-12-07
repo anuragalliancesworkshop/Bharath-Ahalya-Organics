@@ -2,9 +2,10 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
+import { BillSheet } from '@/components/bill-sheet';
 import { Card, StatusPill } from '@/components/ui';
 import { deliveryLine, feeLabel } from '@/lib/delivery';
 import { money, qtyLabel, shortDate } from '@/lib/format';
@@ -29,6 +30,7 @@ export function OrderCard({
   editor?: ReactNode;
   children?: ReactNode;
 }) {
+  const [showBill, setShowBill] = useState(false);
   const fee = Number(order.delivery_fee ?? 0);
   const parts = orderParts(order);
   const line = (it: OrderItem, qty: number, key: number) => (
@@ -42,9 +44,15 @@ export function OrderCard({
   );
   return (
     <Card style={{ gap: 10 }}>
+      {showBill ? <BillSheet order={order} onClose={() => setShowBill(false)} /> : null}
       <View style={st.head}>
-        <View>
-          <Text style={st.id}>Order #{order.id}</Text>
+        <View style={st.headLeft}>
+          <View style={st.idRow}>
+            <Text style={st.id}>Order #{order.id}</Text>
+            <Pressable style={st.billPill} onPress={() => setShowBill(true)} accessibilityRole="button" accessibilityLabel={`Bill for order ${order.id}`}>
+              <Text style={st.billPillTxt}>Bill</Text>
+            </Pressable>
+          </View>
           <Text style={st.date}>{shortDate(order.created_at)}</Text>
         </View>
         <StatusPill status={order.status} />
@@ -87,8 +95,12 @@ export function OrderCard({
 
 const st = themed(() => ({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  headLeft: { flex: 1 },
+  idRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   id: { fontFamily: fonts.displayBold, fontSize: 17, color: colors.forest900 },
   date: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft, marginTop: 2 },
+  billPill: { borderWidth: 1, borderColor: colors.forest700, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 2 },
+  billPillTxt: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.forest700 },
   itemRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   item: { flex: 1, fontFamily: fonts.body, fontSize: 14, color: colors.ink },
   qty: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.forest800 },

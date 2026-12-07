@@ -240,6 +240,7 @@ try {
         e.getAttribute('data-testid').slice(11) + ': ' + e.innerText.replace(/[^\\x20-\\x7e₹]/g, ' ').replace(/\\s+/g, ' ').trim()),
       chats: [...(${list} ?? document).querySelectorAll('[role="button"]')].filter((b) => b.innerText.includes('Chat with Bharath'))
         .map((b) => ({ text: b.innerText.replace(/[^\\x20-\\x7e]/g, '').trim(), bg: getComputedStyle(b).backgroundColor })),
+      bills: [...(${list} ?? document).querySelectorAll('[role="button"]')].filter((b) => b.innerText.trim() === 'Bill').length,
       onWhatsApp: (${list} ?? document.body).innerText.includes('on WhatsApp'),
     }))()`);
     await page.shot('360-my-orders-partial');
@@ -248,11 +249,12 @@ try {
       `the order being harvested reads: ${parts}`);
     expect(/done: Delivered Banana 250 g Papaya 1 kg/i.test(parts) && /later: Coming later Banana 250 g Bharath will bring these/i.test(parts), `the partly delivered order reads: ${parts}`);
     expect(!/₹/.test(parts), `the customer sees a price: ${parts}`);
+    expect(mine.bills >= 2, `expected at least 2 "Bill" buttons, got ${mine.bills}`);
     expect(mine.chats.length >= 2 && mine.chats.every((c) => c.text === 'Chat with Bharath' && c.bg === 'rgb(28, 68, 39)') && !mine.onWhatsApp,
       `the chat button: ${JSON.stringify(mine.chats)}${mine.onWhatsApp ? ', and "on WhatsApp" is still on the page' : ''}`);
     await page.click({ text: 'Farm', role: 'tab', contains: true });
     await page.waitText('Settings');
-    return `Farm: 3 rows with − / +, Coming later listed, Harvest the rest | Close side by side; customer: ${mine.parts.length} parts, ${mine.chats.length} dark green "Chat with Bharath" buttons`;
+    return `Farm: 3 rows with − / +, Coming later listed, Harvest the rest | Close side by side; customer: ${mine.parts.length} parts, ${mine.bills} "Bill" buttons, ${mine.chats.length} dark green "Chat with Bharath" buttons`;
   });
 
   // Owner's request (2026-12-06): out delivering, Bharath makes an account for a neighbour and adds
