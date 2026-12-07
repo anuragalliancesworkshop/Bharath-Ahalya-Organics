@@ -111,6 +111,12 @@ export interface OrderItem {
    */
   later?: number;
   done?: number;
+  /**
+   * Actual measured weight/qty for this delivery round (Bharath's request, 2026-12-07): set
+   * by the admin while harvesting when the real weight differs from what was ordered.
+   * Shown to the customer on their order and used for the bill price.
+   */
+  actual?: number;
 }
 
 export const ORDER_STATUSES = [

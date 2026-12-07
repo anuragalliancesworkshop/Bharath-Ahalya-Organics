@@ -9,7 +9,7 @@ import { BillSheet } from '@/components/bill-sheet';
 import { Card, StatusPill } from '@/components/ui';
 import { deliveryLine, feeLabel } from '@/lib/delivery';
 import { money, qtyLabel, shortDate } from '@/lib/format';
-import { orderParts } from '@/lib/partial';
+import { actualQty, orderParts } from '@/lib/partial';
 import type { Order, OrderItem } from '@/lib/types';
 import { colors, fonts, themed } from '@/theme';
 
@@ -33,15 +33,24 @@ export function OrderCard({
   const [showBill, setShowBill] = useState(false);
   const fee = Number(order.delivery_fee ?? 0);
   const parts = orderParts(order);
-  const line = (it: OrderItem, qty: number, key: number) => (
-    <View key={key} style={st.itemRow}>
-      <Text style={st.item}>
-        {it.emoji ?? '🌱'} {it.name}
-      </Text>
-      <Text style={st.qty}>{qtyLabel(qty, it.unit)}</Text>
-      {showPrices ? <Text style={st.itemPrice}>{money(qty * it.price)}</Text> : null}
-    </View>
-  );
+  const line = (it: OrderItem, qty: number, key: number) => {
+    const actual = actualQty(it);
+    const hasActual = it.actual != null && actual !== Number(it.qty);
+    return (
+      <View key={key} style={st.itemRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={st.item}>
+            {it.emoji ?? '🌱'} {it.name}
+          </Text>
+          {hasActual && !showPrices ? (
+            <Text style={st.actualNote}>Actual: {qtyLabel(actual, it.unit)}</Text>
+          ) : null}
+        </View>
+        <Text style={st.qty}>{qtyLabel(qty, it.unit)}</Text>
+        {showPrices ? <Text style={st.itemPrice}>{money(qty * it.price)}</Text> : null}
+      </View>
+    );
+  };
   return (
     <Card style={{ gap: 10 }}>
       {showBill ? <BillSheet order={order} onClose={() => setShowBill(false)} /> : null}
@@ -101,8 +110,9 @@ const st = themed(() => ({
   date: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft, marginTop: 2 },
   billPill: { borderWidth: 1, borderColor: colors.forest700, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 2 },
   billPillTxt: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.forest700 },
-  itemRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-  item: { flex: 1, fontFamily: fonts.body, fontSize: 14, color: colors.ink },
+  itemRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
+  item: { fontFamily: fonts.body, fontSize: 14, color: colors.ink },
+  actualNote: { fontFamily: fonts.body, fontSize: 11, color: colors.forest700, marginTop: 1 },
   qty: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.forest800 },
   itemPrice: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, minWidth: 64, textAlign: 'right' },
   partHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 },

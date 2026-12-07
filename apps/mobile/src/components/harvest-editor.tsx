@@ -6,14 +6,25 @@
 // sees "Coming today" and "Coming later" on their order straight away.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { money, qtyLabel } from '@/lib/format';
 import { doneQty, laterQty, nowQty, restQty } from '@/lib/partial';
-import { UNIT_STEP, type Order } from '@/lib/types';
+import { UNIT_STEP, type Order, type OrderItem } from '@/lib/types';
 import { colors, fonts, themed } from '@/theme';
 
-export function HarvestEditor({ order, busy, onKeep }: { order: Order; busy: boolean; onKeep: (index: number, later: number) => void }) {
+export function HarvestEditor({
+  order,
+  busy,
+  onKeep,
+  onActual,
+}: {
+  order: Order;
+  busy: boolean;
+  onKeep: (index: number, later: number) => void;
+  onActual?: (index: number, actual: number | null) => void;
+}) {
   const kept = order.items.filter((it) => laterQty(it) > 0);
   const delivered = order.items.filter((it) => doneQty(it) > 0);
   const today = order.items.reduce((sum, it) => sum + nowQty(it) * it.price, 0);
@@ -35,6 +46,9 @@ export function HarvestEditor({ order, busy, onKeep }: { order: Order; busy: boo
                 {doneQty(it) > 0 ? `${qtyLabel(restQty(it), it.unit)} still to deliver` : `Ordered ${qtyLabel(it.qty, it.unit)}`}
                 {later > 0 ? ` · ${qtyLabel(later, it.unit)} later` : ''}
               </Text>
+              {onActual && (it.unit === 'kg' || it.unit === 'g') ? (
+                <ActualWeightInput item={it} index={i} busy={busy} onActual={onActual} />
+              ) : null}
             </View>
             <View style={[st.stepper, busy && { opacity: 0.55 }]}>
               <Pressable
@@ -83,6 +97,45 @@ export function HarvestEditor({ order, busy, onKeep }: { order: Order; busy: boo
   );
 }
 
+function ActualWeightInput({
+  item,
+  index,
+  busy,
+  onActual,
+}: {
+  item: OrderItem;
+  index: number;
+  busy: boolean;
+  onActual: (index: number, actual: number | null) => void;
+}) {
+  const [text, setText] = useState(item.actual != null ? String(item.actual) : '');
+
+  function commit() {
+    const v = text.trim();
+    if (!v) { onActual(index, null); return; }
+    const n = Number(v);
+    if (Number.isFinite(n) && n >= 0) onActual(index, n);
+    else setText(item.actual != null ? String(item.actual) : '');
+  }
+
+  return (
+    <View style={st.actualRow}>
+      <Text style={st.actualLabel}>Actual {item.unit}:</Text>
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        onBlur={commit}
+        onSubmitEditing={commit}
+        keyboardType="decimal-pad"
+        style={st.actualInput}
+        editable={!busy}
+        placeholder={String(item.qty)}
+        accessibilityLabel={`Actual ${item.unit} for ${item.name}`}
+      />
+    </View>
+  );
+}
+
 const st = themed(() => ({
   hint: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -105,4 +158,18 @@ const st = themed(() => ({
   laterRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   laterName: { flex: 1, fontFamily: fonts.body, fontSize: 14, color: colors.ink },
   laterQty: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.forest800 },
+  actualRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  actualLabel: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
+  actualInput: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13,
+    color: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.cream300,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    minWidth: 72,
+    backgroundColor: colors.cream50,
+  },
 }));

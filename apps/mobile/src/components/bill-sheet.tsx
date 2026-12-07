@@ -10,7 +10,7 @@ import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Logo } from '@/components/ui';
 import { feeLabel } from '@/lib/delivery';
 import { money, qtyLabel, shortDate } from '@/lib/format';
-import { orderParts } from '@/lib/partial';
+import { actualQty, orderParts } from '@/lib/partial';
 import type { Order, OrderItem } from '@/lib/types';
 import { colors, fonts, themed } from '@/theme';
 
@@ -19,14 +19,22 @@ export function BillSheet({ order, onClose }: { order: Order; onClose: () => voi
   const parts = orderParts(order);
   const grandTotal = Number(order.total_estimate) + fee;
 
-  const itemRow = (item: OrderItem, qty: number, i: number) => (
-    <View key={i} style={st.itemRow}>
-      <Text style={st.itemEmoji}>{item.emoji ?? '🌱'}</Text>
-      <Text style={st.itemName}>{item.name}</Text>
-      <Text style={st.itemQty}>{qtyLabel(qty, item.unit)}</Text>
-      <Text style={st.itemPrice}>{money(qty * Number(item.price))}</Text>
-    </View>
-  );
+  const itemRow = (item: OrderItem, qty: number, i: number) => {
+    const billed = actualQty(item);
+    return (
+      <View key={i} style={st.itemRow}>
+        <Text style={st.itemEmoji}>{item.emoji ?? '🌱'}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={st.itemName}>{item.name}</Text>
+          {item.actual != null && billed !== Number(item.qty) ? (
+            <Text style={st.actualNote}>Actual: {qtyLabel(billed, item.unit)}</Text>
+          ) : null}
+        </View>
+        <Text style={st.itemQty}>{qtyLabel(qty, item.unit)}</Text>
+        <Text style={st.itemPrice}>{money(billed * Number(item.price))}</Text>
+      </View>
+    );
+  };
 
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose}>
@@ -156,9 +164,10 @@ const st = themed(() => ({
     color: colors.forest700,
   },
   sectionSub: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
-  itemRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8 },
-  itemEmoji: { width: 22, fontSize: 16, textAlign: 'center' as const },
-  itemName: { flex: 1, fontFamily: fonts.body, fontSize: 14, color: colors.ink },
+  itemRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: 8 },
+  itemEmoji: { width: 22, fontSize: 16, textAlign: 'center' as const, marginTop: 1 },
+  itemName: { fontFamily: fonts.body, fontSize: 14, color: colors.ink },
+  actualNote: { fontFamily: fonts.body, fontSize: 11, color: colors.forest700, marginTop: 1 },
   itemQty: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkSoft },
   itemPrice: { fontFamily: fonts.body, fontSize: 14, color: colors.ink, minWidth: 60, textAlign: 'right' as const },
   totals: { paddingHorizontal: 20, paddingVertical: 12, gap: 6 },

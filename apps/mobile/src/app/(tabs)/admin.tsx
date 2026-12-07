@@ -29,7 +29,7 @@ import { HarvestEditor } from '@/components/harvest-editor';
 import { OrderCard } from '@/components/order-card';
 import { Button, Card, Chip, Empty, Field, Header, Loading, Notice, ProductThumb, Screen } from '@/components/ui';
 import { actionLabel, displayPhone, friendlyError, nextStatus, perUnit } from '@/lib/format';
-import { withLater } from '@/lib/partial';
+import { withActual, withLater } from '@/lib/partial';
 import { tenDigitPhone } from '@/lib/phoneAuth';
 import { liveTopic, supabase } from '@/lib/supabase';
 import {
@@ -48,9 +48,10 @@ import { normaliseWhatsApp } from '@/lib/whatsapp';
 import { useAuth } from '@/providers/auth';
 import { colors, fonts, radius, themed } from '@/theme';
 
-type Tab = 'orders' | 'products' | 'categories' | 'users' | 'settings';
+type Tab = 'orders' | 'delivery' | 'products' | 'categories' | 'users' | 'settings';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'orders', label: 'Orders' },
+  { key: 'delivery', label: 'Delivery' },
   { key: 'products', label: 'Products' },
   { key: 'categories', label: 'Categories' },
   { key: 'users', label: 'Users' },
@@ -115,6 +116,8 @@ export default function Admin() {
       </View>
       {tab === 'orders' ? (
         <OrdersAdmin />
+      ) : tab === 'delivery' ? (
+        <DeliveryAdmin />
       ) : tab === 'products' ? (
         <ProductsAdmin />
       ) : tab === 'categories' ? (
@@ -229,6 +232,8 @@ function OrdersAdmin() {
   };
   // Partial delivery: keep `later` of one item back for another day (the database checks it).
   const keepForLater = (order: Order, index: number, later: number) => save(order, { items: withLater(order.items, index, later) });
+  // Actual weight: Bharath types the real weighed amount while harvesting.
+  const setActual = (order: Order, index: number, actual: number | null) => save(order, { items: withActual(order.items, index, actual) });
 
   return (
     <FlatList
@@ -277,7 +282,12 @@ function OrdersAdmin() {
             showPrices
             editor={
               item.status === 'harvesting' ? (
-                <HarvestEditor order={item} busy={busyId === item.id} onKeep={(i, later) => keepForLater(item, i, later)} />
+                <HarvestEditor
+                  order={item}
+                  busy={busyId === item.id}
+                  onKeep={(i, later) => keepForLater(item, i, later)}
+                  onActual={(i, actual) => setActual(item, i, actual)}
+                />
               ) : undefined
             }>
             <View style={st.customer}>
@@ -344,6 +354,100 @@ function OrdersAdmin() {
           </OrderCard>
         );
       }}
+    />
+  );
+}
+
+/* ── Delivery ─────────────────────────────────────────── */
+
+function DeliveryAdmin() {
+  const scrollArea = useScrollArea();
+  const { zones } = useZones();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [zone, setZone] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.from('orders').select('*').eq('status', 'out_for_delivery').order('created_at', { ascending: true });
+    if (error) setError(friendlyError(error.message));
+    else { setError(null); setOrders((data ?? []) as Order[]); }
+  }, []);
+
+  useFocusEffect(useCallback(() => { load().finally(() => setLoading(false)); }, [load]));
+
+  useEffect(() => {
+    const channel = supabase
+      .channel(liveTopic('farm-delivery'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, load)
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [load]);
+
+  const sortedZones = [...zones].sort((a, b) => a.sort_order - b.sort_order);
+  const filtered = zone ? orders.filter((o) => o.delivery_zone === zone) : orders;
+
+  return (
+    <FlatList
+      data={filtered}
+      keyExtractor={(o) => String(o.id)}
+      style={scrollArea}
+      contentContainerStyle={st.list}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }}
+          tintColor={colors.forest700}
+        />
+      }
+      ListHeaderComponent={
+        <View style={{ gap: 10 }}>
+          <Text style={st.muted}>
+            {loading ? '' : orders.length === 0 ? 'No out-for-delivery orders.' : `${orders.length} order${orders.length !== 1 ? 's' : ''} out for delivery`}
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View style={st.chips}>
+              <Chip label="All" active={!zone} onPress={() => setZone(null)} />
+              {sortedZones
+                .filter((z) => orders.some((o) => o.delivery_zone === z.name))
+                .map((z) => {
+                  const count = orders.filter((o) => o.delivery_zone === z.name).length;
+                  return <Chip key={z.id} label={`${z.name} (${count})`} active={zone === z.name} onPress={() => setZone(z.name)} />;
+                })}
+            </View>
+          </ScrollView>
+          {error ? <Notice text={error} /> : null}
+        </View>
+      }
+      ListEmptyComponent={
+        loading ? <Loading label="Loading…" /> : <Empty icon="bicycle-outline" title="No deliveries" text="No orders out for delivery right now." />
+      }
+      renderItem={({ item }) => (
+        <OrderCard order={item} showPrices>
+          <View style={st.customer}>
+            <Text style={st.custName}>{item.delivery_name ?? 'Customer'}</Text>
+            {item.address || item.pincode ? (
+              <Text style={st.muted}>{[item.address, item.pincode ? `PIN ${item.pincode}` : null].filter(Boolean).join(' · ')}</Text>
+            ) : null}
+            {item.note ? <Text style={st.note}>"{item.note}"</Text> : null}
+            <View style={st.contactRow}>
+              {item.phone ? (
+                <Pressable style={st.call} onPress={() => Linking.openURL(`tel:${item.phone}`)}>
+                  <Ionicons name="call" size={15} color={colors.forest800} />
+                  <Text style={st.callText}>{displayPhone(item.phone)}</Text>
+                </Pressable>
+              ) : null}
+              {item.location_url ? (
+                <Pressable style={st.call} onPress={() => Linking.openURL(item.location_url!)} accessibilityRole="link" accessibilityLabel={`${item.delivery_name ?? 'Customer'}'s home in Google Maps`}>
+                  <Ionicons name="location" size={15} color={colors.forest800} />
+                  <Text style={st.callText}>Map</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+        </OrderCard>
+      )}
     />
   );
 }
@@ -1186,6 +1290,7 @@ const st = themed(() => ({
   tabs: { gap: 8, paddingHorizontal: 20, paddingBottom: 14 },
   list: { paddingHorizontal: 20, paddingBottom: 32, gap: 12, flexGrow: 1, maxWidth: 760, width: '100%', alignSelf: 'center' },
   filterRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 4 },
   muted: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft, lineHeight: 18 },
   link: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest700 },
   customer: { gap: 4, backgroundColor: colors.cream100, borderRadius: radius.sm, padding: 12 },

@@ -31,6 +31,20 @@ export function withLater(items: OrderItem[], index: number, later: number): Ord
   });
 }
 
+/** Effective qty for billing: the actual weighed amount, or the ordered qty if not set. */
+export const actualQty = (it: OrderItem) => Number(it.actual ?? it.qty);
+
+/** The items with `index` using `actual` weight (null = remove the override). */
+export function withActual(items: OrderItem[], index: number, actual: number | null): OrderItem[] {
+  return items.map((it, i) => {
+    if (i !== index) return it;
+    const next = { ...it };
+    if (actual !== null && actual >= 0) next.actual = round(actual);
+    else delete next.actual;
+    return next;
+  });
+}
+
 export interface OrderPart {
   key: 'done' | 'now' | 'later' | 'missed';
   title: string;

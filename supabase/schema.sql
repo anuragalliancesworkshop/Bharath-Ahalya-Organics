@@ -530,17 +530,19 @@ returns trigger
 language plpgsql set search_path = public
 as $$
 declare
-  i     int;
-  o     jsonb;
-  n     jsonb;
-  qty   numeric;
-  done  numeric;
-  later numeric;
-  fixed jsonb := '[]'::jsonb;
+  i          int;
+  o          jsonb;
+  n          jsonb;
+  qty        numeric;
+  done       numeric;
+  later      numeric;
+  actual     numeric;
+  item_fixed jsonb;
+  fixed      jsonb := '[]'::jsonb;
   this_delivery numeric;
-  kept  numeric := 0;
+  kept       numeric := 0;
 begin
-  -- 1. Only the amounts kept for later can change, only while harvesting, in whole steps.
+  -- 1. Only `later` and `actual` can change while harvesting; everything else is locked.
   if new.items is distinct from old.items then
     if old.status <> 'harvesting' or new.status <> 'harvesting' then
       raise exception 'Part of an order can only be kept for later while it''s being harvested.';
@@ -551,16 +553,23 @@ begin
     for i in 0 .. jsonb_array_length(old.items) - 1 loop
       o := old.items -> i;
       n := new.items -> i;
-      if (n - 'later') is distinct from (o - 'later') then
-        raise exception 'Only the amount kept for later can change.';
+      if (n - ARRAY['later', 'actual']) is distinct from (o - ARRAY['later', 'actual']) then
+        raise exception 'Only the amount kept for later (or the actual weight) can change.';
       end if;
-      qty   := (o ->> 'qty')::numeric;
-      done  := coalesce((o ->> 'done')::numeric, 0);
-      later := coalesce((n ->> 'later')::numeric, 0);
+      qty    := (o ->> 'qty')::numeric;
+      done   := coalesce((o ->> 'done')::numeric, 0);
+      later  := coalesce((n ->> 'later')::numeric, 0);
+      actual := (n ->> 'actual')::numeric;
       if later < 0 or later > qty - done or later % public.unit_step(o ->> 'unit') <> 0 then
         raise exception 'Please check how much % is kept for later.', o ->> 'name';
       end if;
-      fixed := fixed || case when later = 0 then o - 'later' else o || jsonb_build_object('later', later) end;
+      if actual is not null and actual < 0 then
+        raise exception 'Actual weight for % cannot be negative.', o ->> 'name';
+      end if;
+      -- Build fixed item from old: apply later, then actual.
+      item_fixed := case when later = 0 then o - 'later' else o || jsonb_build_object('later', later) end;
+      item_fixed := case when actual is null then item_fixed - 'actual' else item_fixed || jsonb_build_object('actual', actual) end;
+      fixed := fixed || item_fixed;
     end loop;
     new.items := fixed;
   end if;
