@@ -1018,7 +1018,7 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
         value={form.harvest}
         onChangeText={set('harvest')}
         placeholder="e.g. Sogalapalya"
-        hint="Shown in each product’s ⓘ info: "Grown and harvested at …""
+        hint={`Shown in each product’s ⓘ info: "Grown and harvested at …"`}
       />
       {hasMap ? (
         <Field
