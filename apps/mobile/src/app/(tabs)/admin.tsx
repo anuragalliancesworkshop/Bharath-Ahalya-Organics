@@ -338,7 +338,7 @@ function OrdersAdmin() {
                     {next && item.phone ? (
                       <Pressable
                         style={st.waBtn}
-                        onPress={() => openCustomerUpdate(item, next)}
+                        onPress={() => openCustomerUpdate(item, item.status)}
                         hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel="Notify customer on WhatsApp">
@@ -470,7 +470,7 @@ function DeliveryAdmin() {
                 </Pressable>
               ) : null}
               {item.phone ? (
-                <Pressable style={st.call} onPress={() => openCustomerUpdate(item, 'out_for_delivery')} accessibilityRole="button" accessibilityLabel="Notify customer on WhatsApp">
+                <Pressable style={st.call} onPress={() => openCustomerUpdate(item, item.status)} accessibilityRole="button" accessibilityLabel="Notify customer on WhatsApp">
                   <Ionicons name="logo-whatsapp" size={15} color={colors.forest800} />
                   <Text style={st.callText}>WhatsApp</Text>
                 </Pressable>
