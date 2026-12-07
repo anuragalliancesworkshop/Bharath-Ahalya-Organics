@@ -5,7 +5,8 @@ import { Linking } from 'react-native';
 
 import { deliveryLine } from './delivery';
 import { qtyLabel } from './format';
-import type { Order } from './types';
+import { orderParts } from './partial';
+import type { Order, OrderItem } from './types';
 
 /** "98765 43210", "+91 98765-43210", "098765 43210" or "919876543210" → "919876543210". Returns null if unusable. */
 export function normaliseWhatsApp(input: string | null | undefined): string | null {
@@ -16,9 +17,16 @@ export function normaliseWhatsApp(input: string | null | undefined): string | nu
   return null;
 }
 
-/** Opens Bharath's WhatsApp chat with the order typed out (quantities only, no prices). */
+/**
+ * Opens Bharath's WhatsApp chat with the order typed out (quantities only, no prices), in its
+ * parts once some of it is kept for later (Coming today / Coming later…).
+ */
 export function openOrderChat(number: string, order: Order, customerName?: string | null) {
-  const lines = order.items.map((i) => `• ${i.name} × ${qtyLabel(i.qty, i.unit)}`).join('\n');
+  const list = (lines: { item: OrderItem; qty: number }[]) => lines.map((l) => `• ${l.item.name} × ${qtyLabel(l.qty, l.item.unit)}`).join('\n');
+  const parts = orderParts(order);
+  const lines = parts
+    ? parts.map((p) => `${p.title}:\n${list(p.lines)}`).join('\n')
+    : list(order.items.map((item) => ({ item, qty: item.qty })));
   const text =
     `Hi Bharath! ${customerName ? `This is ${customerName}. ` : ''}` +
     `About my Ahalya Organics order #${order.id}:\n${lines}\n` +

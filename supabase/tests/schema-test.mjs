@@ -62,8 +62,8 @@ const signUp = async (phone, name, metaPhone = phone) => (await q(
    values ($1, extensions.crypt($2, extensions.gen_salt('bf')), jsonb_build_object('full_name', $3::text, 'phone', $4::text)) returning id`,
   [`${phone}@phone.ahalyaorganics.app`, `ahalya-phone-${phone}`, name, metaPhone]))[0].id;
 
-const farmer = await signUp('9741069739', 'Farmer');
-const customer = await signUp('9000000001', 'Customer', '9741069739' /* tries to claim the farmer's number */);
+const farmer = await signUp('9000000009', 'Farmer');
+const customer = await signUp('9000000001', 'Customer', '9000000009' /* tries to claim the farmer's number */);
 const prof = await q('select id, phone, password_set from public.profiles order by created_at');
 ok(prof.find((p) => p.id === customer).phone === '9000000001', 'profile phone comes from the account, not app-supplied metadata');
 ok(prof.every((p) => p.password_set === false), 'new accounts have password_set = false');
@@ -77,21 +77,21 @@ const as = (uid) => `set role authenticated; select set_config('request.jwt.clai
 const isAdmin = async (uid) => { await db.exec(as(uid)); const r = (await q('select public.is_admin() a'))[0].a; await db.exec('reset role'); return r; };
 
 // Admin flag alone is not enough…
-await db.exec(`update public.profiles set is_admin = true where phone = '9741069739'`);
+await db.exec(`update public.profiles set is_admin = true where phone = '9000000009'`);
 ok(await isAdmin(farmer) === false, 'is_admin() false until the admin sets a password');
 // …until they set their own password.
 await db.exec(`update auth.users set encrypted_password = extensions.crypt('Farm#2026', extensions.gen_salt('bf')) where id = '${farmer}'`);
 ok((await q(`select password_set from public.profiles where id = '${farmer}'`))[0].password_set === true, 'setting own password → password_set = true');
-ok(await kind('9741069739') === 'password', "login_kind(admin with password) = 'password'");
+ok(await kind('9000000009') === 'password', "login_kind(admin with password) = 'password'");
 ok(await isAdmin(farmer) === true, 'is_admin() true once password is set');
 // A reset back to the phone-derived password switches it off again.
-await db.exec(`update auth.users set encrypted_password = extensions.crypt('ahalya-phone-9741069739', extensions.gen_salt('bf')) where id = '${farmer}'`);
+await db.exec(`update auth.users set encrypted_password = extensions.crypt('ahalya-phone-9000000009', extensions.gen_salt('bf')) where id = '${farmer}'`);
 ok((await q(`select password_set from public.profiles where id = '${farmer}'`))[0].password_set === false, 'reset to phone-derived password → password_set = false');
 await db.exec(`update auth.users set encrypted_password = extensions.crypt('Farm#2026', extensions.gen_salt('bf')) where id = '${farmer}'`);
 
 // ── Customer permissions ──
 await throws(`${as(customer)} update public.profiles set is_admin = true where id = '${customer}'`, 'customer cannot make themselves admin', 'permission denied');
-await throws(`${as(customer)} update public.profiles set phone = '9741069739' where id = '${customer}'`, 'customer cannot change their login phone', 'permission denied');
+await throws(`${as(customer)} update public.profiles set phone = '9000000009' where id = '${customer}'`, 'customer cannot change their login phone', 'permission denied');
 await throws(`${as(customer)} update public.profiles set password_set = true where id = '${customer}'`, 'customer cannot set password_set', 'permission denied');
 await db.exec(`${as(customer)} update public.profiles set full_name = 'C2', address = 'x', area = 'y' where id = '${customer}'`); await db.exec('reset role');
 ok((await q(`select full_name from public.profiles where id = '${customer}'`))[0].full_name === 'C2', 'customer can edit name/address/area');
@@ -120,7 +120,7 @@ await db.exec(`${as(farmer)} select public.set_admin('9000000002', false)`); awa
 ok(await kind('9000000002') === 'phone' && await isAdmin(second) === false, 'removing an admin clears their password → number-only sign-in again');
 const resetOk = (await q(`select encrypted_password = extensions.crypt('ahalya-phone-9000000002', encrypted_password) ok from auth.users where id = '${second}'`))[0].ok;
 ok(resetOk === true, 'removed admin can sign in with the number-derived password');
-await throws(`${as(farmer)} select public.set_admin('9741069739', false)`, 'admin cannot remove themselves', 'yourself');
+await throws(`${as(farmer)} select public.set_admin('9000000009', false)`, 'admin cannot remove themselves', 'yourself');
 await throws(`${as(farmer)} select public.set_admin('9999999999', true)`, 'set_admin on unknown number explains', 'Ask them to sign up');
 await db.exec(`${as(farmer)} insert into public.categories (name, emoji, sort_order) values ('Leaves', '🍃', 50)`); await db.exec('reset role');
 await db.exec(`${as(farmer)} update public.categories set name = 'Veggies' where name = 'Vegetables'`); await db.exec('reset role');
@@ -293,6 +293,81 @@ await throws(`${as(farmer)} insert into public.territories (name) values ('  ')`
 await db.exec(`${as(farmer)} update public.territories set pincodes = array['560', '562157'] where name = 'Bangalore'; delete from public.territories where name = 'Ramanagara'`); await db.exec('reset role');
 await db.exec(schema);
 ok(await terr() === 'Sogalapalya:562138, Channapatna:562160+562108, Bangalore:560+562157, Kanakapura:562117+5621', `re-running schema.sql keeps the admins' territories: ${await terr()}`);
+
+// ── Partial delivery: part kept for later, the same order (Bharath's request, 2026-12-07) ──
+const papaya = (await q(`select id from public.products where name = 'Papaya'`))[0].id;
+const newOrder = async (items) => {
+  await db.exec(as(customer));
+  try {
+    return (await q(`insert into public.orders (user_id, items, delivery_zone) values ($1, $2::jsonb, 'Channapatna') returning id`, [customer, JSON.stringify(items)]))[0].id;
+  } finally { await db.exec('reset role'); }
+};
+const asAdmin = async (sql) => { await db.exec(`${as(farmer)} ${sql}`); await db.exec('reset role'); };
+const got = async (id) => (await q(`select status, items from public.orders where id = ${id}`))[0];
+const setStatus = (id, ...statuses) => statuses.map((s) => `update public.orders set status = '${s}' where id = ${id};`).join(' ');
+// What the app sends: the items as it read them, with "later" set on some.
+const keep = (items, later) => `'${JSON.stringify(items.map((it, i) => {
+  const { later: _old, ...rest } = it;
+  return later[i] ? { ...rest, later: later[i] } : rest;
+}))}'::jsonb`;
+const doneOf = (items) => items.map((x) => `${x.done}/${x.qty}`).join(' ');
+
+const p1 = await newOrder([{ product_id: banana, qty: 0.5 }, { product_id: curry, qty: 2 }, { product_id: papaya, qty: 1 }]);
+let it1 = (await got(p1)).items;
+await throws(`${as(farmer)} update public.orders set items = ${keep(it1, [0.25])} where id = ${p1}`, 'nothing can be kept for later before harvesting starts', 'being harvested');
+await asAdmin(setStatus(p1, 'confirmed', 'harvesting'));
+await db.exec(`${as(customer)} update public.orders set items = ${keep(it1, [0.25])} where id = ${p1}`); await db.exec('reset role');
+ok(!(await got(p1)).items.some((x) => 'later' in x), "a customer can't keep anything back on their order");
+await asAdmin(`update public.orders set items = ${keep(it1, [0.25, 2, 0])} where id = ${p1}`);
+let g = await got(p1);
+ok(g.status === 'harvesting' && g.items[0].later === 0.25 && g.items[1].later === 2 && !('later' in g.items[2]),
+  'while harvesting, an admin keeps 250 g of the 500 g banana and all the curry leaves for later');
+for (const [later, label] of [[[0.3], '300 g (not a 250 g step)'], [[0.75], 'more than was ordered'], [[-0.25], 'a negative amount'], [[0, 0.5], 'half a bunch']]) {
+  await throws(`${as(farmer)} update public.orders set items = ${keep(it1, later)} where id = ${p1}`, `keeping back ${label} rejected`, 'Please check how much');
+}
+await throws(`${as(farmer)} update public.orders set items = '${JSON.stringify(it1.map((x, i) => (i === 0 ? { ...x, qty: 5 } : x)))}'::jsonb where id = ${p1}`,
+  "an admin can't change what was ordered, only what's kept back", 'Only the amount');
+await throws(`${as(farmer)} update public.orders set items = '${JSON.stringify(it1.map((x, i) => (i === 0 ? { ...x, price: 1 } : x)))}'::jsonb where id = ${p1}`,
+  "an admin can't change a price this way", 'Only the amount');
+await throws(`${as(farmer)} update public.orders set items = '${JSON.stringify(it1.slice(0, 2))}'::jsonb where id = ${p1}`, "an item can't be taken off the order", 'taken off');
+await asAdmin(`update public.orders set items = ${keep(it1, [0.5, 2, 1])} where id = ${p1}`);
+await throws(`${as(farmer)} ${setStatus(p1, 'out_for_delivery')}`, 'out for delivery with everything kept back rejected', 'Nothing is left');
+await asAdmin(`update public.orders set items = ${keep(it1, [0.25, 2, 0])} where id = ${p1}; ${setStatus(p1, 'out_for_delivery')}`);
+await throws(`${as(farmer)} update public.orders set items = ${keep(it1, [0.25])} where id = ${p1}`, 'nothing more can be kept back once it is out for delivery', 'being harvested');
+await asAdmin(setStatus(p1, 'delivered'));
+g = await got(p1);
+ok(g.status === 'partly_delivered' && doneOf(g.items) === '0.25/0.5 0/2 1/1' && !g.items.some((x) => 'later' in x),
+  `"Mark delivered" with something kept back → partly delivered, still order #${p1} (done/ordered: ${doneOf(g.items)})`);
+await throws(`${as(farmer)} ${setStatus(p1, 'cancelled')}`, "a partly delivered order can't be cancelled", 'close it');
+await db.exec(schema);
+ok((await got(p1)).status === 'partly_delivered', 're-running schema.sql keeps a partly delivered order');
+await asAdmin(setStatus(p1, 'harvesting'));
+it1 = (await got(p1)).items;
+await throws(`${as(farmer)} update public.orders set items = ${keep(it1, [0.5])} where id = ${p1}`, 'only what is still to come can be kept back (250 g of the banana is delivered)', 'Please check how much');
+await asAdmin(`update public.orders set items = ${keep(it1, [0, 1])} where id = ${p1}; ${setStatus(p1, 'out_for_delivery', 'delivered')}`);
+g = await got(p1);
+ok(g.status === 'partly_delivered' && doneOf(g.items) === '0.5/0.5 1/2 1/1', `a second delivery can be split again (${doneOf(g.items)})`);
+await asAdmin(setStatus(p1, 'harvesting', 'out_for_delivery', 'delivered'));
+g = await got(p1);
+ok(g.status === 'delivered' && doneOf(g.items) === '0.5/0.5 2/2 1/1', 'the rest delivered → delivered, everything done');
+
+const p2 = await newOrder([{ product_id: banana, qty: 1 }, { product_id: curry, qty: 1 }]);
+await asAdmin(setStatus(p2, 'confirmed', 'harvesting'));
+await asAdmin(`update public.orders set items = ${keep((await got(p2)).items, [0, 1])} where id = ${p2}; ${setStatus(p2, 'out_for_delivery', 'delivered', 'delivered')}`);
+g = await got(p2);
+ok(g.status === 'delivered' && doneOf(g.items) === '1/1 0/1', 'closing a partly delivered order (the rest isn’t coming) keeps what wasn’t delivered');
+
+const p3 = await newOrder([{ product_id: banana, qty: 1, later: 0.5, done: 1 }, { product_id: curry, qty: 1 }]);
+const plain = JSON.stringify((await got(p3)).items);
+ok(!plain.includes('later') && !plain.includes('done'), "a new order can't arrive with anything kept back or delivered");
+await asAdmin(setStatus(p3, 'confirmed', 'harvesting', 'out_for_delivery', 'delivered'));
+g = await got(p3);
+ok(g.status === 'delivered' && JSON.stringify(g.items) === plain, 'a plain order goes all the way to delivered with its items untouched');
+
+const p4 = await newOrder([{ product_id: banana, qty: 1 }]);
+await asAdmin(`${setStatus(p4, 'confirmed', 'harvesting')} update public.orders set items = ${keep((await got(p4)).items, [0.5])} where id = ${p4};`);
+await asAdmin(setStatus(p4, 'cancelled'));
+ok((await got(p4)).status === 'cancelled', 'an order being harvested can still be cancelled');
 
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

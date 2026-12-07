@@ -229,10 +229,11 @@ export function ProductThumb({ emoji, photo, size = 56 }: { emoji: string | null
 }
 
 export function StatusPill({ status }: { status: OrderStatus }) {
-  const tint = statusColors[status];
+  // A status from a newer database than this app version still shows, plainly, instead of crashing.
+  const tint = statusColors[status] ?? statusColors.placed;
   return (
     <View style={[s.pill, { backgroundColor: tint.bg }]}>
-      <Text style={[s.pillText, { color: tint.fg }]}>{statusInfo[status].label}</Text>
+      <Text style={[s.pillText, { color: tint.fg }]}>{statusInfo[status]?.label ?? status.replace(/_/g, ' ')}</Text>
     </View>
   );
 }

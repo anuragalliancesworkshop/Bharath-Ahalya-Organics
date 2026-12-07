@@ -101,8 +101,16 @@ export interface OrderItem {
   name: string;
   emoji: string | null;
   unit: Unit;
+  /** what the customer ordered (never changes) */
   qty: number;
   price: number;
+  /**
+   * Partial delivery (Bharath's request, 2026-12-07), set only by the database's rules:
+   * `later` is kept back from the delivery being harvested now, `done` was delivered already.
+   * This delivery = qty − done − later (lib/partial.ts).
+   */
+  later?: number;
+  done?: number;
 }
 
 export const ORDER_STATUSES = [
@@ -110,6 +118,8 @@ export const ORDER_STATUSES = [
   'confirmed',
   'harvesting',
   'out_for_delivery',
+  /** part delivered, the rest still to come: the same order */
+  'partly_delivered',
   'delivered',
   'cancelled',
 ] as const;

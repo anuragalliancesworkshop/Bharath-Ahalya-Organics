@@ -77,6 +77,7 @@ export default function Orders() {
     <Screen>
       <Header subtitle="History" title="My orders" />
       <FlatList
+        testID="my-orders-list"
         data={orders}
         keyExtractor={(o) => String(o.id)}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 12, flexGrow: 1 }}
@@ -113,12 +114,12 @@ export default function Orders() {
             {item.status === 'cancelled' ? (
               <Notice text="This order was cancelled. Please contact Bharath if you have questions." />
             ) : null}
+            {/* The app's own dark green, and the WhatsApp logo says where it goes (Bharath's request, 2026-12-07). */}
             {item.status !== 'placed' && whatsapp ? (
               <Button
-                title="Chat with Bharath on WhatsApp"
+                title="Chat with Bharath"
                 icon="logo-whatsapp"
                 onPress={() => openOrderChat(whatsapp, item, item.delivery_name ?? profile?.full_name)}
-                style={{ backgroundColor: '#25D366', borderColor: '#25D366' }}
               />
             ) : null}
           </OrderCard>

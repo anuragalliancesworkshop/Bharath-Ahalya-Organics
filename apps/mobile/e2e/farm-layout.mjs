@@ -7,6 +7,9 @@
 // shop" switch on screen below them; each delivery area's two
 // fee boxes (usual delivery, chosen date & time) side by side, on screen; and on a laptop the
 // heading, buttons and cards must line up in one column. Users shows its two parts side by side.
+// Partial delivery is checked with two made-up orders added to the orders this browser reads (never
+// saved): Farm → Orders shows − / + while harvesting and what's coming later, My orders shows
+// "Coming today" / "Coming later", and "Chat with Bharath" is in the app's dark green.
 // Then Users → Create account makes a real throwaway account with an order (E2E_NEIGHBOUR_PHONE,
 // default 9000000304), checked through the API and deleted at the end.
 //
@@ -101,6 +104,26 @@ const page = await launch({ profile: join(run, 'profile'), shots: SHOTS });
 const admin = (p) => (p && typeof p === 'object' && 'is_admin' in p ? { ...p, is_admin: true, password_set: true } : p);
 await page.rewriteJson('/rest/v1/profiles', (j) => (Array.isArray(j) ? j.map(admin) : admin(j)));
 
+// Partial delivery (Bharath's request, 2026-12-07): two made-up orders added to every list of orders
+// this browser reads (never saved anywhere). One is being harvested with part kept for later; the
+// other is partly delivered.
+const fakeItem = (name, emoji, unit, qty, price, extra = {}) => ({ product_id: 0, name, emoji, unit, qty, price, ...extra });
+const fakeOrder = (id, status, items) => ({
+  id, user_id: '00000000-0000-0000-0000-000000000000', items, status,
+  total_estimate: items.reduce((sum, i) => sum + i.qty * i.price, 0),
+  delivery_name: 'E2E Partial', phone: PHONE, address: 'Test street', note: null, delivery_zone: 'Channapatna', delivery_fee: 0,
+  delivery_date: null, delivery_slot: null, pincode: '562160', location_url: null, created_at: new Date().toISOString(),
+});
+const FAKE_ORDERS = [
+  fakeOrder(900001, 'harvesting', [
+    fakeItem('Banana', '🍌', 'kg', 0.5, 27, { later: 0.25 }),
+    fakeItem('Curry Leaves', '🌿', 'bunch', 2, 16, { later: 2 }),
+    fakeItem('Papaya', '🍈', 'kg', 1, 34),
+  ]),
+  fakeOrder(900002, 'partly_delivered', [fakeItem('Banana', '🍌', 'kg', 0.5, 27, { done: 0.25 }), fakeItem('Papaya', '🍈', 'kg', 1, 34, { done: 1 })]),
+];
+await page.rewriteJson('/rest/v1/orders', (j, req) => (req.method === 'GET' && Array.isArray(j) ? [...FAKE_ORDERS, ...j] : j));
+
 let failed = false;
 try {
   await step('Sign up a throwaway account; the Farm tab shows (test browser only)', async () => {
@@ -140,6 +163,8 @@ try {
           notes.push(`${p.checked} product rows tidy`);
         }
         if (section === 'Settings') {
+          // The delivery areas load on their own: wait for them rather than trust the pause above.
+          await page.waitFor(async () => (await page.eval(`document.querySelectorAll('[aria-label*=" fee for "]').length`)) > 0, 10000, 'the delivery fee boxes');
           const d = await deliveryFees(page);
           const areas = Object.entries(d.areas);
           expect(areas.length >= 1, 'Settings: no delivery fee boxes found');
@@ -173,6 +198,62 @@ try {
       return notes.join('; ') || `all ${SECTIONS.length} sections`;
     });
   }
+
+  // Bharath's requests (2026-12-07): partial delivery in the same order, and "Chat with Bharath" in
+  // the app's dark green. Shown with the made-up orders above (the server would refuse this test
+  // admin's changes, so nothing is tapped).
+  await step('Partial delivery (made-up orders): Farm has − / + and "Coming later"; the customer sees today and later; "Chat with Bharath" in dark green', async () => {
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 900, deviceScaleFactor: 1, mobile: false });
+    await page.click({ text: 'Orders', role: 'button' });
+    await page.waitText('Order #900002');
+    const farm = await page.eval(`(() => {
+      const box = (e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right), height: Math.round(r.height) }; };
+      const button = (t) => { const e = [...document.querySelectorAll('[role="button"]')].find((b) => b.innerText.trim() === t); return e ? { t, ...box(e) } : { t, missing: true }; };
+      return {
+        rows: document.querySelectorAll('[data-testid="harvest-row"]').length,
+        steppers: [...document.querySelectorAll('[aria-label$=" today"]')].map((e) => ({ label: e.getAttribute('aria-label'), ...box(e) })),
+        later: document.querySelector('[data-testid="harvest-later"]')?.innerText ?? '',
+        partly: [...document.querySelectorAll('[data-testid^="order-part-"]')].map((e) => e.innerText.replace(/[^\\x20-\\x7e₹]/g, ' ').replace(/\\s+/g, ' ').trim()).join(' | '),
+        actions: ['Out for delivery', 'Harvest the rest', 'Close'].map(button),
+        width: innerWidth,
+      };
+    })()`);
+    await page.shot('360-orders-partial');
+    expect(farm.rows === 3 && farm.steppers.length === 6, `the harvest editor: ${farm.rows} rows, ${farm.steppers.length} − / + buttons`);
+    expect(farm.steppers.every((s) => s.left >= 0 && s.right <= farm.width), `a − / + button runs off the screen: ${JSON.stringify(farm.steppers)}`);
+    expect(/Coming later/i.test(farm.later) && /Banana\s*250 g/.test(farm.later) && /Curry Leaves\s*2 bunches/.test(farm.later), `"Coming later" reads: ${farm.later}`);
+    expect(/Delivered.*Banana 250 g.*Papaya 1 kg.*Coming later.*Banana 250 g/i.test(farm.partly), `the partly delivered order reads: ${farm.partly}`);
+    const [out, rest, close] = farm.actions;
+    expect(!out.missing && !rest.missing && !close.missing, `buttons missing: ${JSON.stringify(farm.actions)}`);
+    expect(rest.top === close.top && rest.right <= close.left && close.right <= farm.width && rest.height < 60 && close.height < 60,
+      `"Harvest the rest" and "Close" aren't side by side, on one line, on screen: ${JSON.stringify([rest, close])}`);
+
+    // The customer's side: My orders.
+    // Scope every query to the Orders tab's list so the hidden Farm tab's admin cards are excluded.
+    const list = `document.querySelector('[data-testid="my-orders-list"]')`;
+    const listParts = `[...(${list} ?? document).querySelectorAll('[data-testid^="order-part-"]')]`;
+    await page.click({ text: 'Orders', role: 'tab', contains: true });
+    await page.waitText('My orders');
+    await page.waitFor(async () => (await page.eval(`${listParts}.length`)) >= 4, 15000, 'My orders to show the made-up orders in parts');
+    const mine = await page.eval(`(() => ({
+      parts: ${listParts}.map((e) =>
+        e.getAttribute('data-testid').slice(11) + ': ' + e.innerText.replace(/[^\\x20-\\x7e₹]/g, ' ').replace(/\\s+/g, ' ').trim()),
+      chats: [...(${list} ?? document).querySelectorAll('[role="button"]')].filter((b) => b.innerText.includes('Chat with Bharath'))
+        .map((b) => ({ text: b.innerText.replace(/[^\\x20-\\x7e]/g, '').trim(), bg: getComputedStyle(b).backgroundColor })),
+      onWhatsApp: (${list} ?? document.body).innerText.includes('on WhatsApp'),
+    }))()`);
+    await page.shot('360-my-orders-partial');
+    const parts = mine.parts.join(' | ');
+    expect(/now: Coming today Banana 250 g Papaya 1 kg/i.test(parts) && /later: Coming later Banana 250 g Curry Leaves 2 bunches Bharath will bring these/i.test(parts),
+      `the order being harvested reads: ${parts}`);
+    expect(/done: Delivered Banana 250 g Papaya 1 kg/i.test(parts) && /later: Coming later Banana 250 g Bharath will bring these/i.test(parts), `the partly delivered order reads: ${parts}`);
+    expect(!/₹/.test(parts), `the customer sees a price: ${parts}`);
+    expect(mine.chats.length >= 2 && mine.chats.every((c) => c.text === 'Chat with Bharath' && c.bg === 'rgb(28, 68, 39)') && !mine.onWhatsApp,
+      `the chat button: ${JSON.stringify(mine.chats)}${mine.onWhatsApp ? ', and "on WhatsApp" is still on the page' : ''}`);
+    await page.click({ text: 'Farm', role: 'tab', contains: true });
+    await page.waitText('Settings');
+    return `Farm: 3 rows with − / +, Coming later listed, Harvest the rest | Close side by side; customer: ${mine.parts.length} parts, ${mine.chats.length} dark green "Chat with Bharath" buttons`;
+  });
 
   // Owner's request (2026-12-06): out delivering, Bharath makes an account for a neighbour and adds
   // what they want. A real account and order on the live database (both deleted at the end). This

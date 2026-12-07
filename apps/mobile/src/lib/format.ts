@@ -45,12 +45,15 @@ export const statusInfo: Record<OrderStatus, { label: string }> = {
   confirmed: { label: 'Confirmed' },
   harvesting: { label: 'Harvesting' },
   out_for_delivery: { label: 'Out for delivery' },
+  partly_delivered: { label: 'Partly delivered' },
   delivered: { label: 'Delivered' },
   cancelled: { label: 'Cancelled' },
 };
 
 /** The next step in the order's life, for Bharath's admin screen. */
 export function nextStatus(s: OrderStatus): OrderStatus | null {
+  // Partly delivered: harvest the rest (the database then takes it on to delivered or partly again).
+  if (s === 'partly_delivered') return 'harvesting';
   const flow: OrderStatus[] = ['placed', 'confirmed', 'harvesting', 'out_for_delivery', 'delivered'];
   const i = flow.indexOf(s);
   return i >= 0 && i < flow.length - 1 ? flow[i + 1] : null;

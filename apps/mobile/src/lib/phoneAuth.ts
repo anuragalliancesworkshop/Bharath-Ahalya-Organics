@@ -11,7 +11,7 @@ import { supabase } from './supabase';
 
 export type LoginKind = 'invalid' | 'new' | 'phone' | 'password';
 
-/** "+91 97410-69739", "09741069739" or "9741069739" → "9741069739". null unless it's a 10-digit Indian mobile number. */
+/** "+91 98765-43210", "09876543210" or "9876543210" → "9876543210". null unless it's a 10-digit Indian mobile number. */
 export function tenDigitPhone(input: string | null | undefined): string | null {
   let d = (input ?? '').replace(/\D/g, '');
   if (d.length === 12 && d.startsWith('91')) d = d.slice(2);

@@ -168,10 +168,10 @@ where not exists (select 1 from public.territories);
 create table if not exists public.orders (
   id              bigint generated always as identity primary key,
   user_id         uuid not null references auth.users (id) on delete cascade,
-  items           jsonb not null,            -- [{product_id, name, emoji, unit, qty, price}]
+  items           jsonb not null,            -- [{product_id, name, emoji, unit, qty, price, later?, done?}]
   total_estimate  numeric(10,2) not null default 0,   -- kept for records; not shown in the app
   status          text not null default 'placed'
-                  check (status in ('placed', 'confirmed', 'harvesting', 'out_for_delivery', 'delivered', 'cancelled')),
+                  check (status in ('placed', 'confirmed', 'harvesting', 'out_for_delivery', 'partly_delivered', 'delivered', 'cancelled')),
   delivery_name   text,
   phone           text,
   address         text,
@@ -188,6 +188,11 @@ alter table public.orders add column if not exists delivery_slot text;   -- e.g.
 -- both on the order.
 alter table public.orders add column if not exists pincode text check (pincode ~ '^[1-9][0-9]{5}$');
 alter table public.orders add column if not exists location_url text;
+-- partly_delivered (Bharath's request, 2026-12-07): part of the order has been delivered and the
+-- rest comes later, in the same order (see orders_before_update).
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check
+  check (status in ('placed', 'confirmed', 'harvesting', 'out_for_delivery', 'partly_delivered', 'delivered', 'cancelled'));
 
 create index if not exists orders_user_id_idx on public.orders (user_id, created_at desc);
 
@@ -510,6 +515,93 @@ $$;
 drop trigger if exists orders_check on public.orders;
 create trigger orders_check before insert on public.orders
   for each row execute function public.orders_before_insert();
+
+-- Partial delivery (Bharath's request, 2026-12-07). While harvesting, an admin can keep part of an
+-- item back for a later delivery: 250 g of a 500 g banana, or all of it. It stays the same order,
+-- with the same number. Besides what was ordered (qty), an item can carry:
+--   later: kept back from the delivery being harvested now;
+--   done:  already delivered, in an earlier delivery.
+-- This delivery = qty − done − later. "Mark delivered" with anything kept back makes the order
+-- partly_delivered; "Start harvesting" then brings the rest, which can be split again. From
+-- partly_delivered, "delivered" closes the order without the rest (it isn't coming).
+-- Plain orders are never touched: their items stay exactly as placed.
+create or replace function public.orders_before_update()
+returns trigger
+language plpgsql set search_path = public
+as $$
+declare
+  i     int;
+  o     jsonb;
+  n     jsonb;
+  qty   numeric;
+  done  numeric;
+  later numeric;
+  fixed jsonb := '[]'::jsonb;
+  this_delivery numeric;
+  kept  numeric := 0;
+begin
+  -- 1. Only the amounts kept for later can change, only while harvesting, in whole steps.
+  if new.items is distinct from old.items then
+    if old.status <> 'harvesting' or new.status <> 'harvesting' then
+      raise exception 'Part of an order can only be kept for later while it''s being harvested.';
+    end if;
+    if jsonb_typeof(new.items) is distinct from 'array' or jsonb_array_length(new.items) <> jsonb_array_length(old.items) then
+      raise exception 'Items can''t be added to or taken off an order, only kept for later.';
+    end if;
+    for i in 0 .. jsonb_array_length(old.items) - 1 loop
+      o := old.items -> i;
+      n := new.items -> i;
+      if (n - 'later') is distinct from (o - 'later') then
+        raise exception 'Only the amount kept for later can change.';
+      end if;
+      qty   := (o ->> 'qty')::numeric;
+      done  := coalesce((o ->> 'done')::numeric, 0);
+      later := coalesce((n ->> 'later')::numeric, 0);
+      if later < 0 or later > qty - done or later % public.unit_step(o ->> 'unit') <> 0 then
+        raise exception 'Please check how much % is kept for later.', o ->> 'name';
+      end if;
+      fixed := fixed || case when later = 0 then o - 'later' else o || jsonb_build_object('later', later) end;
+    end loop;
+    new.items := fixed;
+  end if;
+
+  -- 2. Every delivery takes something.
+  if new.status = 'out_for_delivery' and old.status = 'harvesting' then
+    select coalesce(sum((x ->> 'qty')::numeric - coalesce((x ->> 'done')::numeric, 0) - coalesce((x ->> 'later')::numeric, 0)), 0)
+      into this_delivery from jsonb_array_elements(new.items) x;
+    if this_delivery <= 0 then
+      raise exception 'Nothing is left for this delivery. Bring something back with +, or cancel the order.';
+    end if;
+  end if;
+
+  -- 3. Delivered with something kept back: partly delivered, the rest still to come.
+  if new.status = 'delivered' and old.status = 'out_for_delivery'
+     and exists (select 1 from jsonb_array_elements(new.items) x where x ? 'later' or x ? 'done') then
+    fixed := '[]'::jsonb;
+    for n in select * from jsonb_array_elements(new.items) loop
+      qty   := (n ->> 'qty')::numeric;
+      later := coalesce((n ->> 'later')::numeric, 0);
+      fixed := fixed || ((n - 'later') || jsonb_build_object('done', qty - later));
+      kept  := kept + later;
+    end loop;
+    new.items := fixed;
+    if kept > 0 then
+      new.status := 'partly_delivered';
+    end if;
+  end if;
+
+  -- 4. Part of it reached the customer: it can be finished or closed, not cancelled.
+  if old.status = 'partly_delivered' and new.status not in ('partly_delivered', 'harvesting', 'delivered') then
+    raise exception 'Part of this order is delivered already: close it instead of cancelling it.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists orders_update_check on public.orders;
+create trigger orders_update_check before update on public.orders
+  for each row execute function public.orders_before_update();
 
 -- ─────────────────────────────────────────────────────────────
 -- Security: Row Level Security

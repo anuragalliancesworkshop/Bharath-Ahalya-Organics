@@ -82,28 +82,36 @@ class Page {
     this.listeners.set(method, [...(this.listeners.get(method) ?? []), fn]);
   }
   /**
-   * Rewrites JSON replies whose URL contains `urlPart`, in this browser only (the server is untouched).
+   * Rewrites JSON replies whose URL contains `urlPart`, in this browser only (the server is untouched):
+   * `edit(json, request)` returns the reply to use. Can be called for several URLs.
    * Used to show admin-only screens for layout checks without real admin rights.
    */
   async rewriteJson(urlPart, edit) {
-    this.on('Fetch.requestPaused', async (p) => {
-      try {
-        const { body, base64Encoded } = await this.send('Fetch.getResponseBody', { requestId: p.requestId });
-        const text = base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body;
-        let json;
+    this.rewrites ??= [];
+    this.rewrites.push({ urlPart, edit });
+    if (this.rewrites.length === 1) {
+      this.on('Fetch.requestPaused', async (p) => {
+        const rule = this.rewrites.find((r) => p.request.url.includes(r.urlPart));
         try {
-          json = JSON.parse(text);
+          if (!rule) return await this.send('Fetch.continueRequest', { requestId: p.requestId });
+          const { body, base64Encoded } = await this.send('Fetch.getResponseBody', { requestId: p.requestId });
+          const text = base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body;
+          let json;
+          try {
+            json = JSON.parse(text);
+          } catch {
+            return await this.send('Fetch.continueRequest', { requestId: p.requestId });
+          }
+          const out = Buffer.from(JSON.stringify(rule.edit(json, p.request)), 'utf8').toString('base64');
+          const headers = (p.responseHeaders ?? []).filter((h) => !/^content-(length|encoding)$/i.test(h.name));
+          await this.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: p.responseStatusCode ?? 200, responseHeaders: headers, body: out });
         } catch {
-          return this.send('Fetch.continueRequest', { requestId: p.requestId });
+          await this.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {});
         }
-        const out = Buffer.from(JSON.stringify(edit(json)), 'utf8').toString('base64');
-        const headers = (p.responseHeaders ?? []).filter((h) => !/^content-(length|encoding)$/i.test(h.name));
-        await this.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: p.responseStatusCode ?? 200, responseHeaders: headers, body: out });
-      } catch {
-        await this.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {});
-      }
-    });
-    await this.send('Fetch.enable', { patterns: [{ urlPattern: `*${urlPart}*`, requestStage: 'Response' }] });
+      });
+    }
+    // One list of patterns: enabling again replaces the earlier list.
+    await this.send('Fetch.enable', { patterns: this.rewrites.map((r) => ({ urlPattern: `*${r.urlPart}*`, requestStage: 'Response' })) });
   }
   send(method, params = {}) {
     const id = ++this.id;

@@ -62,7 +62,7 @@ export default function Privacy() {
         </Bullet>
         <Bullet>We never sell your data or share it with anyone else.</Bullet>
         <Bullet>
-          If you tap <B>Chat with Bharath on WhatsApp</B>, WhatsApp opens with your order typed out. Anything you send there is
+          If you tap <B>Chat with Bharath</B> on an order, WhatsApp opens with your order typed out. Anything you send there is
           covered by WhatsApp’s own privacy policy.
         </Bullet>
       </Section>

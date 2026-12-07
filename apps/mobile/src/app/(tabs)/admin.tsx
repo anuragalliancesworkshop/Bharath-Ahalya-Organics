@@ -25,9 +25,11 @@ import {
 } from 'react-native';
 
 import { UsersAdmin } from '@/components/farm-users';
+import { HarvestEditor } from '@/components/harvest-editor';
 import { OrderCard } from '@/components/order-card';
 import { Button, Card, Chip, Empty, Field, Header, Loading, Notice, ProductThumb, Screen } from '@/components/ui';
 import { actionLabel, displayPhone, friendlyError, nextStatus, perUnit } from '@/lib/format';
+import { withLater } from '@/lib/partial';
 import { tenDigitPhone } from '@/lib/phoneAuth';
 import { liveTopic, supabase } from '@/lib/supabase';
 import {
@@ -175,6 +177,8 @@ function OrdersAdmin() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [fetching, setFetching] = useState(false);
+  // Closing a partly delivered order without the rest takes two taps.
+  const [confirmClose, setConfirmClose] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setFetching(true);
@@ -209,15 +213,22 @@ function OrdersAdmin() {
   }, [load]);
 
   // One request: the saved order comes back and replaces the old one in the list.
-  async function setStatus(order: Order, status: OrderStatus) {
+  async function save(order: Order, patch: Partial<Order>) {
     setBusyId(order.id);
-    const { data, error } = await supabase.from('orders').update({ status }).eq('id', order.id).select('*').single();
+    setError(null);
+    const { data, error } = await supabase.from('orders').update(patch).eq('id', order.id).select('*').single();
     setBusyId(null);
     if (error) return setError(friendlyError(error.message));
     const saved = data as Order;
     const closed = saved.status === 'delivered' || saved.status === 'cancelled';
     setOrders((os) => (closed && !showAll ? os.filter((o) => o.id !== saved.id) : os.map((o) => (o.id === saved.id ? saved : o))));
   }
+  const setStatus = (order: Order, status: OrderStatus) => {
+    setConfirmClose(null);
+    return save(order, { status });
+  };
+  // Partial delivery: keep `later` of one item back for another day (the database checks it).
+  const keepForLater = (order: Order, index: number, later: number) => save(order, { items: withLater(order.items, index, later) });
 
   return (
     <FlatList
@@ -258,8 +269,17 @@ function OrdersAdmin() {
       renderItem={({ item }) => {
         const next = nextStatus(item.status);
         const closed = item.status === 'delivered' || item.status === 'cancelled';
+        const partly = item.status === 'partly_delivered';
+        const nextTitle = partly ? 'Harvest the rest' : next ? actionLabel(next) : '';
         return (
-          <OrderCard order={item} showPrices>
+          <OrderCard
+            order={item}
+            showPrices
+            editor={
+              item.status === 'harvesting' ? (
+                <HarvestEditor order={item} busy={busyId === item.id} onKeep={(i, later) => keepForLater(item, i, later)} />
+              ) : undefined
+            }>
             <View style={st.customer}>
               <Text style={st.custName}>{item.delivery_name ?? 'Customer'}</Text>
               {item.address || item.pincode ? (
@@ -286,11 +306,14 @@ function OrdersAdmin() {
                 ) : null}
               </View>
             </View>
+            {partly && confirmClose === item.id ? (
+              <Notice tone="info" text="Close without the rest? What's still to come will show as not delivered. Tap “Yes, close”." />
+            ) : null}
             {!closed ? (
               <View style={st.actions}>
                 {next ? (
                   <Button
-                    title={actionLabel(next)}
+                    title={nextTitle}
                     variant={item.status === 'placed' ? 'sun' : 'primary'}
                     icon={item.status === 'placed' ? 'checkmark-circle' : undefined}
                     onPress={() => setStatus(item, next)}
@@ -298,13 +321,24 @@ function OrdersAdmin() {
                     style={{ flex: 1, minHeight: 44 }}
                   />
                 ) : null}
-                <Button
-                  title="Cancel"
-                  variant="danger"
-                  onPress={() => setStatus(item, 'cancelled')}
-                  disabled={busyId === item.id}
-                  style={{ minHeight: 44 }}
-                />
+                {partly ? (
+                  // Part of it reached the customer, so it isn't cancelled: it's closed without the rest.
+                  <Button
+                    title={confirmClose === item.id ? 'Yes, close' : 'Close'}
+                    variant="danger"
+                    onPress={() => (confirmClose === item.id ? setStatus(item, 'delivered') : setConfirmClose(item.id))}
+                    disabled={busyId === item.id}
+                    style={{ minHeight: 44 }}
+                  />
+                ) : (
+                  <Button
+                    title="Cancel"
+                    variant="danger"
+                    onPress={() => setStatus(item, 'cancelled')}
+                    disabled={busyId === item.id}
+                    style={{ minHeight: 44 }}
+                  />
+                )}
               </View>
             ) : null}
           </OrderCard>
@@ -821,7 +855,7 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
       <Text style={st.cardTitle}>Contact details</Text>
       <Text style={st.muted}>
         Shown to customers on the website and in the app (privacy page, account deletion). Once you accept an order, the
-        customer also gets a “Chat with Bharath on WhatsApp” button for the WhatsApp number, with their order typed out.
+        customer also gets a “Chat with Bharath” button (it opens WhatsApp) for the WhatsApp number, with their order typed out.
       </Text>
       <Field label="WhatsApp number" value={form.whatsapp} onChangeText={set('whatsapp')} placeholder="e.g. 98765 43210" keyboardType="phone-pad" maxLength={16} />
       <Field label="Phone number (for calls)" value={form.phone} onChangeText={set('phone')} placeholder="e.g. 98765 43210" keyboardType="phone-pad" maxLength={18} />

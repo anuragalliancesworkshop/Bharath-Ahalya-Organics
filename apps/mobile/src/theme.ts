@@ -95,6 +95,7 @@ const lightStatus: StatusColors = {
   confirmed: { bg: '#e4edd8', fg: '#275a34' },
   harvesting: { bg: '#d6e6c6', fg: '#1c4427' },
   out_for_delivery: { bg: '#f6dca0', fg: '#5e3d1f' },
+  partly_delivered: { bg: '#b9d4a6', fg: '#173b22' },
   delivered: { bg: '#275a34', fg: '#fcf8ef' },
   cancelled: { bg: '#f1d5cd', fg: '#8c3424' },
 };
@@ -104,6 +105,7 @@ const darkStatus: StatusColors = {
   confirmed: { bg: '#22392a', fg: '#b9d8a3' },
   harvesting: { bg: '#2c4a33', fg: '#d3e6c2' },
   out_for_delivery: { bg: '#4a3a12', fg: '#f6dca0' },
+  partly_delivered: { bg: '#4b6b3c', fg: '#eef5e4' },
   delivered: { bg: '#a8cc92', fg: '#0f2416' },
   cancelled: { bg: '#3d211b', fg: '#f5ab98' },
 };
