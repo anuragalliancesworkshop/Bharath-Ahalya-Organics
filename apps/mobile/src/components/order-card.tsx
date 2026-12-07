@@ -33,21 +33,23 @@ export function OrderCard({
   const [showBill, setShowBill] = useState(false);
   const fee = Number(order.delivery_fee ?? 0);
   const parts = orderParts(order);
-  const line = (it: OrderItem, qty: number, key: number) => {
+  // `useActualPrice`: for plain (non-partial) admin view, bill at the actual weight, not ordered qty.
+  const line = (it: OrderItem, qty: number, key: number, useActualPrice = false) => {
     const actual = actualQty(it);
     const hasActual = it.actual != null && actual !== Number(it.qty);
+    const billedQty = useActualPrice ? actual : qty;
     return (
       <View key={key} style={st.itemRow}>
         <View style={{ flex: 1 }}>
           <Text style={st.item}>
             {it.emoji ?? '🌱'} {it.name}
           </Text>
-          {hasActual && !showPrices ? (
+          {hasActual ? (
             <Text style={st.actualNote}>Actual: {qtyLabel(actual, it.unit)}</Text>
           ) : null}
         </View>
         <Text style={st.qty}>{qtyLabel(qty, it.unit)}</Text>
-        {showPrices ? <Text style={st.itemPrice}>{money(qty * it.price)}</Text> : null}
+        {showPrices ? <Text style={st.itemPrice}>{money(billedQty * it.price)}</Text> : null}
       </View>
     );
   };
@@ -83,7 +85,7 @@ export function OrderCard({
             ))}
           </View>
         ) : (
-          <View style={{ gap: 4 }}>{order.items.map((it, i) => line(it, it.qty, i))}</View>
+          <View style={{ gap: 4 }}>{order.items.map((it, i) => line(it, it.qty, i, true))}</View>
         ))}
       <View style={st.foot}>
         <View style={st.delivery}>
@@ -93,7 +95,7 @@ export function OrderCard({
         </View>
         {showPrices ? (
           <Text style={st.estimate}>
-            Produce ≈ {money(Number(order.total_estimate))} at listed prices{fee ? ` + ${money(fee)} delivery` : ''}
+            Produce ≈ {money(order.items.reduce((s, it) => s + actualQty(it) * Number(it.price), 0))} at listed prices{fee ? ` + ${money(fee)} delivery` : ''}
           </Text>
         ) : null}
       </View>
