@@ -28,7 +28,7 @@ import { UsersAdmin } from '@/components/farm-users';
 import { HarvestEditor } from '@/components/harvest-editor';
 import { OrderCard } from '@/components/order-card';
 import { Button, Card, Chip, Empty, Field, Header, Loading, Notice, ProductThumb, Screen } from '@/components/ui';
-import { actionLabel, displayPhone, friendlyError, nextStatus, perUnit } from '@/lib/format';
+import { actionLabel, displayPhone, friendlyError, nextStatus, prevStatus, perUnit, statusInfo } from '@/lib/format';
 import { withActual, withLater } from '@/lib/partial';
 import { tenDigitPhone } from '@/lib/phoneAuth';
 import { liveTopic, supabase } from '@/lib/supabase';
@@ -44,7 +44,7 @@ import {
 } from '@/lib/types';
 import { useCategories, useProducts, useZones } from '@/lib/useProducts';
 import { useSettings } from '@/lib/useSettings';
-import { normaliseWhatsApp } from '@/lib/whatsapp';
+import { normaliseWhatsApp, openCustomerUpdate } from '@/lib/whatsapp';
 import { useAuth } from '@/providers/auth';
 import { colors, fonts, radius, themed } from '@/theme';
 
@@ -273,6 +273,7 @@ function OrdersAdmin() {
       }
       renderItem={({ item }) => {
         const next = nextStatus(item.status);
+        const prev = prevStatus(item.status);
         const closed = item.status === 'delivered' || item.status === 'cancelled';
         const partly = item.status === 'partly_delivered';
         const nextTitle = partly ? 'Harvest the rest' : next ? actionLabel(next) : '';
@@ -317,38 +318,68 @@ function OrdersAdmin() {
               </View>
             </View>
             {partly && confirmClose === item.id ? (
-              <Notice tone="info" text="Close without the rest? What's still to come will show as not delivered. Tap “Yes, close”." />
+              <Notice tone=”info” text=”Close without the rest? What's still to come will show as not delivered. Tap “Yes, close”.” />
             ) : null}
-            {!closed ? (
-              <View style={st.actions}>
-                {next ? (
-                  <Button
-                    title={nextTitle}
-                    variant={item.status === 'placed' ? 'sun' : 'primary'}
-                    icon={item.status === 'placed' ? 'checkmark-circle' : undefined}
-                    onPress={() => setStatus(item, next)}
-                    loading={busyId === item.id}
-                    style={{ flex: 1, minHeight: 44 }}
-                  />
+            {(!closed || prev) ? (
+              <View style={{ gap: 8 }}>
+                {!closed ? (
+                  <View style={st.actions}>
+                    {next ? (
+                      <Button
+                        title={nextTitle}
+                        variant={item.status === 'placed' ? 'sun' : 'primary'}
+                        icon={item.status === 'placed' ? 'checkmark-circle' : undefined}
+                        onPress={() => setStatus(item, next)}
+                        loading={busyId === item.id}
+                        style={{ flex: 1, minHeight: 44 }}
+                      />
+                    ) : null}
+                    {/* WhatsApp: notify the customer about this status change */}
+                    {next && item.phone ? (
+                      <Pressable
+                        style={st.waBtn}
+                        onPress={() => openCustomerUpdate(item, next)}
+                        hitSlop={8}
+                        accessibilityRole=”button”
+                        accessibilityLabel=”Notify customer on WhatsApp”>
+                        <Ionicons name=”logo-whatsapp” size={22} color=”#25D366” />
+                      </Pressable>
+                    ) : null}
+                    {partly ? (
+                      // Part of it reached the customer, so it isn't cancelled: it's closed without the rest.
+                      <Button
+                        title={confirmClose === item.id ? 'Yes, close' : 'Close'}
+                        variant=”danger”
+                        onPress={() => (confirmClose === item.id ? setStatus(item, 'delivered') : setConfirmClose(item.id))}
+                        disabled={busyId === item.id}
+                        style={{ minHeight: 44 }}
+                      />
+                    ) : (
+                      <Button
+                        title=”Cancel”
+                        variant=”danger”
+                        onPress={() => setStatus(item, 'cancelled')}
+                        disabled={busyId === item.id}
+                        style={{ minHeight: 44 }}
+                      />
+                    )}
+                  </View>
                 ) : null}
-                {partly ? (
-                  // Part of it reached the customer, so it isn't cancelled: it's closed without the rest.
-                  <Button
-                    title={confirmClose === item.id ? 'Yes, close' : 'Close'}
-                    variant="danger"
-                    onPress={() => (confirmClose === item.id ? setStatus(item, 'delivered') : setConfirmClose(item.id))}
+                {/* Undo: move back to the previous state if Bharath tapped the wrong button */}
+                {prev ? (
+                  <Pressable
+                    style={st.revertRow}
+                    onPress={() => setStatus(item, prev)}
                     disabled={busyId === item.id}
-                    style={{ minHeight: 44 }}
-                  />
-                ) : (
-                  <Button
-                    title="Cancel"
-                    variant="danger"
-                    onPress={() => setStatus(item, 'cancelled')}
-                    disabled={busyId === item.id}
-                    style={{ minHeight: 44 }}
-                  />
-                )}
+                    hitSlop={8}
+                    accessibilityRole=”button”
+                    accessibilityLabel={`Undo – move back to ${statusInfo[prev].label}`}>
+                    <Ionicons name=”arrow-undo-outline” size={14} color={colors.inkSoft} />
+                    <Text style={[st.revertText, busyId === item.id && { opacity: 0.4 }]}>
+                      Undo – back to “{statusInfo[prev].label}”
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : null}
           </OrderCard>
@@ -436,6 +467,12 @@ function DeliveryAdmin() {
                 <Pressable style={st.call} onPress={() => Linking.openURL(`tel:${item.phone}`)}>
                   <Ionicons name="call" size={15} color={colors.forest800} />
                   <Text style={st.callText}>{displayPhone(item.phone)}</Text>
+                </Pressable>
+              ) : null}
+              {item.phone ? (
+                <Pressable style={st.call} onPress={() => openCustomerUpdate(item, 'out_for_delivery')} accessibilityRole="button" accessibilityLabel="Notify customer on WhatsApp">
+                  <Ionicons name="logo-whatsapp" size={15} color="#25D366" />
+                  <Text style={st.callText}>WhatsApp</Text>
                 </Pressable>
               ) : null}
               {item.location_url ? (
@@ -1300,6 +1337,9 @@ const st = themed(() => ({
   contactRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   callText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
   actions: { flexDirection: 'row', gap: 10 },
+  waBtn: { width: 44, height: 44, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sage100, borderWidth: 1.5, borderColor: colors.cream300 },
+  revertRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 2 },
+  revertText: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
   prodRow: { gap: 10, padding: 12, backgroundColor: colors.cream50, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream200 },
   prodMain: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   prodBody: { flex: 1, minWidth: 0, gap: 2 },
