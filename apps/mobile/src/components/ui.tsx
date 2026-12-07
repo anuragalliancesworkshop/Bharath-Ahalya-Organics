@@ -220,7 +220,7 @@ export function ProductThumb({ emoji, photo, size = 56 }: { emoji: string | null
   return (
     <View style={[s.thumb, { width: size, height: size, borderRadius: size * 0.3, backgroundColor: photo ? colors.cream50 : colors.sage100 }]}>
       {photo ? (
-        <Image source={{ uri: photo }} style={{ width: size, height: size }} contentFit="contain" />
+        <Image source={{ uri: photo }} style={{ width: size, height: size }} contentFit="contain" cachePolicy="disk" transition={150} />
       ) : (
         <Text style={{ fontSize: size * 0.55 }}>{emoji ?? '🌱'}</Text>
       )}

@@ -17,21 +17,25 @@ import { colors, fonts, themed } from '@/theme';
 export function BillSheet({ order, onClose }: { order: Order; onClose: () => void }) {
   const fee = Number(order.delivery_fee ?? 0);
   const parts = orderParts(order);
-  const grandTotal = Number(order.total_estimate) + fee;
+  // Grand total uses the actual weighed amount for each item (falls back to ordered qty).
+  const grandTotal = order.items.reduce((sum, it) => sum + actualQty(it) * Number(it.price), 0) + fee;
 
-  const itemRow = (item: OrderItem, qty: number, i: number) => {
-    const billed = actualQty(item);
+  // `useActual`: for a plain (non-partial) bill, the line total uses the actual weight.
+  // For partial sections the actual can't be split proportionally, so use the section qty.
+  const itemRow = (item: OrderItem, qty: number, i: number, useActual = false) => {
+    const lineQty = useActual ? actualQty(item) : qty;
+    const hasActual = useActual && item.actual != null && actualQty(item) !== Number(item.qty);
     return (
       <View key={i} style={st.itemRow}>
         <Text style={st.itemEmoji}>{item.emoji ?? '🌱'}</Text>
         <View style={{ flex: 1 }}>
           <Text style={st.itemName}>{item.name}</Text>
-          {item.actual != null && billed !== Number(item.qty) ? (
-            <Text style={st.actualNote}>Actual: {qtyLabel(billed, item.unit)}</Text>
+          {hasActual ? (
+            <Text style={st.actualNote}>Actual: {qtyLabel(lineQty, item.unit)}</Text>
           ) : null}
         </View>
-        <Text style={st.itemQty}>{qtyLabel(qty, item.unit)}</Text>
-        <Text style={st.itemPrice}>{money(billed * Number(item.price))}</Text>
+        <Text style={st.itemQty}>{qtyLabel(hasActual ? Number(item.qty) : qty, item.unit)}</Text>
+        <Text style={st.itemPrice}>{money(lineQty * Number(item.price))}</Text>
       </View>
     );
   };
@@ -81,7 +85,7 @@ export function BillSheet({ order, onClose }: { order: Order; onClose: () => voi
               })
             ) : (
               <View style={st.section}>
-                {order.items.map((it, i) => itemRow(it, it.qty, i))}
+                {order.items.map((it, i) => itemRow(it, it.qty, i, true))}
               </View>
             )}
           </ScrollView>
