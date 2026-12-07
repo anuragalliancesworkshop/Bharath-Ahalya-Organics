@@ -28,8 +28,8 @@ import { UsersAdmin } from '@/components/farm-users';
 import { HarvestEditor } from '@/components/harvest-editor';
 import { OrderCard } from '@/components/order-card';
 import { Button, Card, Chip, Empty, Field, Header, Loading, Notice, ProductThumb, Screen } from '@/components/ui';
-import { actionLabel, displayPhone, friendlyError, nextStatus, prevStatus, perUnit, statusInfo } from '@/lib/format';
-import { withActual, withLater } from '@/lib/partial';
+import { actionLabel, displayPhone, friendlyError, nextStatus, prevStatus, perUnit, qtyLabel, statusInfo } from '@/lib/format';
+import { actualQty, withActual, withLater } from '@/lib/partial';
 import { tenDigitPhone } from '@/lib/phoneAuth';
 import { liveTopic, supabase } from '@/lib/supabase';
 import {
@@ -171,10 +171,33 @@ function PasswordForm({ intro, button }: { intro: string; button: string }) {
 
 /* ── Orders ───────────────────────────────────────────── */
 
+type OrderFilter = 'open' | 'all' | OrderStatus;
+
+const ORDER_FILTERS: { key: OrderFilter; label: string }[] = [
+  { key: 'open', label: 'Open' },
+  { key: 'placed', label: 'Pending' },
+  { key: 'confirmed', label: 'Accepted' },
+  { key: 'harvesting', label: 'Harvesting' },
+  { key: 'out_for_delivery', label: 'Out for delivery' },
+  { key: 'delivered', label: 'Delivered' },
+  { key: 'all', label: 'All' },
+];
+
+const FILTER_DESC: Record<OrderFilter, string> = {
+  open: 'Open orders (not delivered or cancelled)',
+  placed: 'Pending to accept',
+  confirmed: 'Accepted orders',
+  harvesting: 'Currently harvesting',
+  out_for_delivery: 'Out for delivery',
+  delivered: 'Delivered orders',
+  all: 'All orders',
+};
+
 function OrdersAdmin() {
   const scrollArea = useScrollArea();
   const [orders, setOrders] = useState<Order[]>([]);
-  const [showAll, setShowAll] = useState(false);
+  const [filter, setFilter] = useState<OrderFilter>('open');
+  const [showFilters, setShowFilters] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -186,7 +209,8 @@ function OrdersAdmin() {
   const load = useCallback(async () => {
     setFetching(true);
     let q = supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(100);
-    if (!showAll) q = q.not('status', 'in', '(delivered,cancelled)');
+    if (filter === 'open') q = q.not('status', 'in', '(delivered,cancelled)');
+    else if (filter !== 'all') q = q.eq('status', filter);
     const { data, error } = await q;
     setFetching(false);
     if (error) setError(friendlyError(error.message));
@@ -194,7 +218,7 @@ function OrdersAdmin() {
       setError(null);
       setOrders((data ?? []) as Order[]);
     }
-  }, [showAll]);
+  }, [filter]);
 
   useFocusEffect(
     useCallback(() => {
@@ -224,7 +248,7 @@ function OrdersAdmin() {
     if (error) return setError(friendlyError(error.message));
     const saved = data as Order;
     const closed = saved.status === 'delivered' || saved.status === 'cancelled';
-    setOrders((os) => (closed && !showAll ? os.filter((o) => o.id !== saved.id) : os.map((o) => (o.id === saved.id ? saved : o))));
+    setOrders((os) => (closed && filter === 'open' ? os.filter((o) => o.id !== saved.id) : os.map((o) => (o.id === saved.id ? saved : o))));
   }
   const setStatus = (order: Order, status: OrderStatus) => {
     setConfirmClose(null);
@@ -255,12 +279,21 @@ function OrdersAdmin() {
       ListHeaderComponent={
         <View style={{ gap: 10 }}>
           <View style={st.filterRow}>
-            <Text style={[st.muted, { flex: 1 }]}>{showAll ? 'All orders' : 'Open orders (not delivered or cancelled)'}</Text>
+            <Text style={[st.muted, { flex: 1 }]}>{FILTER_DESC[filter]}</Text>
             {fetching && !loading && !refreshing ? <ActivityIndicator size="small" color={colors.forest700} /> : null}
-            <Pressable onPress={() => setShowAll((v) => !v)} hitSlop={8} disabled={fetching}>
-              <Text style={st.link}>{showAll ? 'Show open' : 'Show all'}</Text>
+            <Pressable onPress={() => setShowFilters((v) => !v)} hitSlop={8} disabled={fetching}>
+              <Text style={st.link}>Filters</Text>
             </Pressable>
           </View>
+          {showFilters ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={st.chips}>
+                {ORDER_FILTERS.map((f) => (
+                  <Chip key={f.key} label={f.label} active={filter === f.key} onPress={() => setFilter(f.key)} />
+                ))}
+              </View>
+            </ScrollView>
+          ) : null}
           {error ? <Notice text={error} /> : null}
         </View>
       }
@@ -417,7 +450,8 @@ function DeliveryAdmin() {
   }, [load]);
 
   const sortedZones = [...zones].sort((a, b) => a.sort_order - b.sort_order);
-  const filtered = zone ? orders.filter((o) => o.delivery_zone === zone) : orders;
+  const isSummary = zone === '__summary__';
+  const filtered = isSummary ? [] : (zone ? orders.filter((o) => o.delivery_zone === zone) : orders);
 
   return (
     <FlatList
@@ -446,13 +480,15 @@ function DeliveryAdmin() {
                   const count = orders.filter((o) => o.delivery_zone === z.name).length;
                   return <Chip key={z.id} label={`${z.name} (${count})`} active={zone === z.name} onPress={() => setZone(z.name)} />;
                 })}
+              <Chip label="Summary" active={isSummary} onPress={() => setZone(isSummary ? null : '__summary__')} />
             </View>
           </ScrollView>
+          {isSummary ? <DeliverySummary orders={orders} /> : null}
           {error ? <Notice text={error} /> : null}
         </View>
       }
       ListEmptyComponent={
-        loading ? <Loading label="Loading…" /> : <Empty icon="bicycle-outline" title="No deliveries" text="No orders out for delivery right now." />
+        isSummary ? null : loading ? <Loading label="Loading…" /> : <Empty icon="bicycle-outline" title="No deliveries" text="No orders out for delivery right now." />
       }
       renderItem={({ item }) => (
         <OrderCard order={item} showPrices>
@@ -486,6 +522,38 @@ function DeliveryAdmin() {
         </OrderCard>
       )}
     />
+  );
+}
+
+/* ── Delivery summary ─────────────────────────────────── */
+
+function DeliverySummary({ orders }: { orders: Order[] }) {
+  type TotalRow = { name: string; unit: string; emoji: string | null; total: number };
+  const totals = new Map<string, TotalRow>();
+  for (const order of orders) {
+    for (const it of order.items) {
+      const qty = actualQty(it);
+      const key = `${it.name}__${it.unit}`;
+      const existing = totals.get(key);
+      if (existing) existing.total += qty;
+      else totals.set(key, { name: it.name, unit: it.unit, emoji: it.emoji ?? null, total: qty });
+    }
+  }
+  const rows = [...totals.values()].sort((a, b) => a.name.localeCompare(b.name));
+
+  return (
+    <View style={st.summaryCard}>
+      <Text style={st.summaryTitle}>
+        {orders.length} order{orders.length !== 1 ? 's' : ''} out for delivery today
+      </Text>
+      {rows.map((row, i) => (
+        <View key={i} style={st.summaryRow}>
+          <Text style={st.summaryName}>{row.emoji ?? '🌱'} {row.name}</Text>
+          <Text style={st.summaryQty}>{qtyLabel(row.total, row.unit)}</Text>
+        </View>
+      ))}
+      {rows.length === 0 ? <Text style={st.muted}>No items to summarise.</Text> : null}
+    </View>
   );
 }
 
@@ -1368,4 +1436,9 @@ const st = themed(() => ({
   adminRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.cream200 },
   removeText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.tomato500 },
   savingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  summaryCard: { gap: 8 },
+  summaryTitle: { fontFamily: fonts.displayBold, fontSize: 16, color: colors.forest900, marginBottom: 4 },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.cream200 },
+  summaryName: { fontFamily: fonts.body, fontSize: 15, color: colors.ink, flex: 1 },
+  summaryQty: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest800 },
 }));

@@ -29,8 +29,8 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.forest800,
         tabBarInactiveTintColor: colors.tabInactive,
-        tabBarStyle: { backgroundColor: colors.cream50, borderTopColor: colors.cream200 },
-        tabBarLabelStyle: { fontFamily: fonts.bodyBold, fontSize: 11 },
+        tabBarStyle: { backgroundColor: colors.cream50, borderTopColor: colors.cream200, paddingBottom: 4, height: 58 },
+        tabBarLabelStyle: { fontFamily: fonts.bodyBold, fontSize: 11, marginBottom: 2 },
       }}>
       {/* Category tiles → a category's products (a stack inside this tab, see (shop)/_layout.tsx) */}
       <Tabs.Screen name="(shop)" options={{ title: 'Shop', tabBarIcon: icon('leaf-outline', 'leaf') }} />
