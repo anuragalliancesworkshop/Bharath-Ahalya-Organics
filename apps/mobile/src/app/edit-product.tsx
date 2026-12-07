@@ -1,4 +1,4 @@
-// Ahalya Organics · Farm to Family
+﻿// Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 // Farm → Products → Add a product / tap a product. Admins only (the database enforces it too).
@@ -235,7 +235,7 @@ export default function EditProduct() {
             <View style={st.switchRow}>
               <View style={{ flex: 1 }}>
                 <Text style={st.label}>In stock</Text>
-                <Text style={st.muted}>When off, customers see “Out of stock” and can’t add it.</Text>
+                <Text style={st.muted}>When off, customers see "Out of stock" and can’t add it.</Text>
               </View>
               <Switch
                 value={form.available}

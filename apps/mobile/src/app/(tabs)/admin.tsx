@@ -1,4 +1,4 @@
-// Ahalya Organics · Farm to Family
+﻿// Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 // The Farm tab, for admin accounts only. An admin must first set a password of their own
@@ -296,7 +296,7 @@ function OrdersAdmin() {
               {item.address || item.pincode ? (
                 <Text style={st.muted}>{[item.address, item.pincode ? `PIN ${item.pincode}` : null].filter(Boolean).join(' · ')}</Text>
               ) : null}
-              {item.note ? <Text style={st.note}>“{item.note}”</Text> : null}
+              {item.note ? <Text style={st.note}>"{item.note}"</Text> : null}
               <View style={st.contactRow}>
                 {item.phone ? (
                   <Pressable style={st.call} onPress={() => Linking.openURL(`tel:${item.phone}`)}>
@@ -318,7 +318,7 @@ function OrdersAdmin() {
               </View>
             </View>
             {partly && confirmClose === item.id ? (
-              <Notice tone=”info” text={'Close without the rest? What\'s still to come will show as not delivered. Tap “Yes, close”.'} />
+              <Notice tone="info" text={'Close without the rest? What\'s still to come will show as not delivered. Tap "Yes, close".'} />
             ) : null}
             {(!closed || prev) ? (
               <View style={{ gap: 8 }}>
@@ -340,24 +340,24 @@ function OrdersAdmin() {
                         style={st.waBtn}
                         onPress={() => openCustomerUpdate(item, next)}
                         hitSlop={8}
-                        accessibilityRole=”button”
-                        accessibilityLabel=”Notify customer on WhatsApp”>
-                        <Ionicons name=”logo-whatsapp” size={22} color=”#25D366” />
+                        accessibilityRole="button"
+                        accessibilityLabel="Notify customer on WhatsApp">
+                        <Ionicons name="logo-whatsapp" size={22} color="#25D366" />
                       </Pressable>
                     ) : null}
                     {partly ? (
                       // Part of it reached the customer, so it isn't cancelled: it's closed without the rest.
                       <Button
                         title={confirmClose === item.id ? 'Yes, close' : 'Close'}
-                        variant=”danger”
+                        variant="danger"
                         onPress={() => (confirmClose === item.id ? setStatus(item, 'delivered') : setConfirmClose(item.id))}
                         disabled={busyId === item.id}
                         style={{ minHeight: 44 }}
                       />
                     ) : (
                       <Button
-                        title=”Cancel”
-                        variant=”danger”
+                        title="Cancel"
+                        variant="danger"
                         onPress={() => setStatus(item, 'cancelled')}
                         disabled={busyId === item.id}
                         style={{ minHeight: 44 }}
@@ -372,11 +372,11 @@ function OrdersAdmin() {
                     onPress={() => setStatus(item, prev)}
                     disabled={busyId === item.id}
                     hitSlop={8}
-                    accessibilityRole=”button”
+                    accessibilityRole="button"
                     accessibilityLabel={`Undo – move back to ${statusInfo[prev].label}`}>
-                    <Ionicons name=”arrow-undo-outline” size={14} color={colors.inkSoft} />
+                    <Ionicons name="arrow-undo-outline" size={14} color={colors.inkSoft} />
                     <Text style={[st.revertText, busyId === item.id && { opacity: 0.4 }]}>
-                      Undo – back to “{statusInfo[prev].label}”
+                      Undo – back to "{statusInfo[prev].label}"
                     </Text>
                   </Pressable>
                 ) : null}
@@ -685,7 +685,7 @@ function CategoriesAdmin() {
   /** Problem with a category name, or null if it's fine. */
   function nameProblem(value: string, id: number | null) {
     if (!value) return 'Enter a name.';
-    if (value.toLowerCase() === ALL_CATEGORY.toLowerCase()) return '“All” is the shop’s first tile. Choose another name.';
+    if (value.toLowerCase() === ALL_CATEGORY.toLowerCase()) return '"All" is the shop’s first tile. Choose another name.';
     if (categories.some((c) => c.id !== id && c.name.toLowerCase() === value.toLowerCase())) return 'There’s already a category with that name.';
     return null;
   }
@@ -750,7 +750,7 @@ function CategoriesAdmin() {
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.forest700} />}>
       <Text style={st.muted}>
-        These are the tiles on the shop’s home screen, in this order (after “All”). A category with no products is hidden from
+        These are the tiles on the shop’s home screen, in this order (after "All"). A category with no products is hidden from
         customers.
       </Text>
       {error ? <Notice text={error} /> : null}
@@ -996,7 +996,7 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
       <Text style={st.cardTitle}>Contact details</Text>
       <Text style={st.muted}>
         Shown to customers on the website and in the app (privacy page, account deletion). Once you accept an order, the
-        customer also gets a “Chat with Bharath” button (it opens WhatsApp) for the WhatsApp number, with their order typed out.
+        customer also gets a "Chat with Bharath" button (it opens WhatsApp) for the WhatsApp number, with their order typed out.
       </Text>
       <Field label="WhatsApp number" value={form.whatsapp} onChangeText={set('whatsapp')} placeholder="e.g. 98765 43210" keyboardType="phone-pad" maxLength={16} />
       <Field label="Phone number (for calls)" value={form.phone} onChangeText={set('phone')} placeholder="e.g. 98765 43210" keyboardType="phone-pad" maxLength={18} />
@@ -1018,7 +1018,7 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
         value={form.harvest}
         onChangeText={set('harvest')}
         placeholder="e.g. Sogalapalya"
-        hint="Shown in each product’s ⓘ info: “Grown and harvested at …”"
+        hint="Shown in each product’s ⓘ info: "Grown and harvested at …""
       />
       {hasMap ? (
         <Field

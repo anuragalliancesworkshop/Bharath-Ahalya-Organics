@@ -1,4 +1,4 @@
-// Ahalya Organics · Farm to Family
+﻿// Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 // Farm → Users (owner's requests, 2026-12-06), two parts:
@@ -332,7 +332,7 @@ function TerritoryForm({
         hint="Separate them with commas. A short code covers every pin code that starts with it: 560 is all of Bangalore."
       />
       {confirmDelete ? (
-        <Notice text={`Tap Delete again to delete ${territory?.name}. Its people move to “Not in a territory”; their accounts stay.`} />
+        <Notice text={`Tap Delete again to delete ${territory?.name}. Its people move to "Not in a territory"; their accounts stay.`} />
       ) : null}
       {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
       <View style={st.formButtons}>
