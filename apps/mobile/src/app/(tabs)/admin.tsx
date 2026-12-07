@@ -318,7 +318,7 @@ function OrdersAdmin() {
               </View>
             </View>
             {partly && confirmClose === item.id ? (
-              <Notice tone=”info” text=”Close without the rest? What's still to come will show as not delivered. Tap “Yes, close”.” />
+              <Notice tone=”info” text={'Close without the rest? What\'s still to come will show as not delivered. Tap “Yes, close”.'} />
             ) : null}
             {(!closed || prev) ? (
               <View style={{ gap: 8 }}>
