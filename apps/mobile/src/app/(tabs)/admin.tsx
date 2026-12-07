@@ -342,7 +342,7 @@ function OrdersAdmin() {
                         hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel="Notify customer on WhatsApp">
-                        <Ionicons name="logo-whatsapp" size={22} color="#25D366" />
+                        <Ionicons name="logo-whatsapp" size={22} color={colors.forest800} />
                       </Pressable>
                     ) : null}
                     {partly ? (
@@ -471,7 +471,7 @@ function DeliveryAdmin() {
               ) : null}
               {item.phone ? (
                 <Pressable style={st.call} onPress={() => openCustomerUpdate(item, 'out_for_delivery')} accessibilityRole="button" accessibilityLabel="Notify customer on WhatsApp">
-                  <Ionicons name="logo-whatsapp" size={15} color="#25D366" />
+                  <Ionicons name="logo-whatsapp" size={15} color={colors.forest800} />
                   <Text style={st.callText}>WhatsApp</Text>
                 </Pressable>
               ) : null}
@@ -1337,7 +1337,7 @@ const st = themed(() => ({
   contactRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   callText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
   actions: { flexDirection: 'row', gap: 10 },
-  waBtn: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#25D366' },
+  waBtn: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.forest800 },
   revertRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 2 },
   revertText: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
   prodRow: { gap: 10, padding: 12, backgroundColor: colors.cream50, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream200 },
