@@ -462,7 +462,7 @@ await throws(`${as(farmer)} update public.products set kind = 'big' where name =
 await db.exec(`${as(customer)} update public.products set kind = 'leaf' where name = 'Banana'`); await db.exec('reset role');
 ok(await kindOf('Banana') === 'group', "a customer can't change a product's group");
 
-// Sold by weight, Papaya from 1 kg (owner's rules, 2026-12-08 evening).
+// Sold by weight, Papaya from 1 kg (owner's rules, 2026-12-08 afternoon).
 const soldAs = async () => Object.fromEntries((await q(`select name, unit, step::text s, price::text p, min_qty::text m from public.products
   where name in ('Papaya', 'Wood Apple', 'Coconut', 'Banana', 'Curry Leaves') order by name`)).map((r) => [r.name, `${r.unit} ${r.s} ₹${r.p} min ${r.m}`]));
 const fresh = await soldAs();

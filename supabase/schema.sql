@@ -973,7 +973,7 @@ begin
   end if;
 end $$;
 
--- No pieces priced by the kilo any more (owner's request, 2026-12-08 evening: "I don't want it piece
+-- No pieces priced by the kilo any more (owner's request, 2026-12-08 afternoon: "I don't want it piece
 -- wise, I want it gram wise only"). The weight of one piece (piece_min_g / piece_max_g, added that
 -- morning) is gone; it was never set on any product, so nothing is lost.
 alter table public.products drop constraint if exists products_piece_weight;
