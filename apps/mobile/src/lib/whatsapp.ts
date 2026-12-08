@@ -62,7 +62,7 @@ function finalLines(order: Order): string {
  */
 function payBlock(order: Order, upiId: string): string {
   const link = upiPayLink({ vpa: upiId, payee: 'Ahalya Organics', amount: payableTotal(order), note: `Order #${order.id}`, ref: `AHALYA${order.id}` });
-  return `\n\nPay by UPI — tap to pay ${money(payableTotal(order))}:\n${link}\n\nOr pay to this UPI ID: ${upiId}`;
+  return `\n\nPay by UPI:\n${link}\n\nOr\n\nPay to this UPI ID: ${upiId}`;
 }
 
 /**
