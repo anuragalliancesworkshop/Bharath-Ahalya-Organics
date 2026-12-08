@@ -142,7 +142,7 @@ src/
 │       ├── cart.tsx, orders.tsx, account.tsx
 │       └── admin.tsx         # Farm: Orders, Products, Categories, Users, Settings (contact, delivery, admins, password)
 ├── components/               # ui.tsx (buttons, inputs, stepper, BackBar…), product-list (row with price + ⓘ sheet),
-│                             # cart-bar, order-card (in parts once split), bill-sheet (the Bill: ranges until weighed),
+│                             # cart-bar, order-card (in parts once split), bill-sheet (the Bill: you chose, actual after weighing with + / −, total),
 │                             # doc-page, farm-users (Farm → Users: territories, create account),
 │                             # harvest-editor (Farm → Orders: − / + to keep for later, the Actual weight boxes)
 ├── lib/                      # supabase client, phoneAuth, delivery (days, slots, fees), types,

@@ -125,6 +125,94 @@ export function itemAmount(it: OrderItem, status: OrderStatus): Range {
 /** The produce on an order, without delivery. */
 export const produceAmount = (order: Pick<Order, 'items' | 'status'>) => total(order.items.map((it) => itemAmount(it, order.status)));
 
+// ── What the customer chose, against what was weighed (Bharath's request, 2026-12-08) ──
+// The bill shows the order as chosen, then as it came out after weighing, with each item's + / −.
+
+/**
+ * ₹ for `qty` of an item (in its own unit) as the customer chose it, before any weighing: the
+ * amount × the price; a piece priced by the kilo at the middle of its weight (as the database's
+ * estimate, so only roughly: chosenIsRough).
+ */
+export function chosenAmount(it: OrderItem, qty: number = Number(it.qty)): number {
+  if (qty <= 0) return 0;
+  const w = weighingOf(it);
+  const kilos = w && 'pieceMin' in w ? (qty * (w.pieceMin + w.pieceMax)) / 2000 : qty;
+  return paise(kilos * Number(it.price));
+}
+
+/** The chosen ₹ is a rough one: a piece priced by the kilo, until it's weighed. */
+export const chosenIsRough = weighedByPiece;
+
+/** "+ ₹4", "− ₹10". */
+export const signedMoney = (n: number) => `${n > 0 ? '+' : '−'} ${money(Math.abs(n))}`;
+
+/**
+ * What a line of an order weighed, once all of it is weighed (in weighUnit), else null. `key`: the
+ * part of the order the line is in (plain lists: 'now', or 'done' once it came over several deliveries).
+ */
+export function lineWeight(key: OrderPart['key'], it: OrderItem): number | null {
+  if (!isWeighed(it)) return null;
+  if (key === 'now') return it.actual != null && nowQty(it) > 0 ? Number(it.actual) : null;
+  if (key === 'done') {
+    const done = doneQty(it);
+    return done > 0 && Number(it.done_weighed ?? 0) >= done ? Number(it.done_actual ?? 0) : null;
+  }
+  return null;
+}
+
+/** Some of the item is weighed already: in this delivery, or one made before. */
+export const hasWeight = (it: OrderItem) =>
+  isWeighed(it) && ((it.actual != null && nowQty(it) > 0) || Number(it.done_weighed ?? 0) > 0);
+
+/**
+ * The weighing's + / − on a line: what its weighed part costs, against what the customer chose
+ * for that part. 0 while none of it is weighed.
+ */
+export function weighDiff(key: OrderPart['key'], it: OrderItem): number {
+  if (!isWeighed(it)) return 0;
+  if (key === 'now') {
+    const now = nowQty(it);
+    return it.actual != null && now > 0 ? paise(forWeight(it, Number(it.actual)).min - chosenAmount(it, now)) : 0;
+  }
+  if (key === 'done') {
+    const covered = Math.min(Number(it.done_weighed ?? 0), doneQty(it));
+    return covered > 0 ? paise(forWeight(it, Number(it.done_actual ?? 0)).min - chosenAmount(it, covered)) : 0;
+  }
+  return 0;
+}
+
+/**
+ * The bill's sum, before delivery: what was chosen, + / − for the weighing, − what wasn't
+ * delivered when the order was closed. `produce`: produceAmount(order). Once nothing is left to
+ * weigh, the weighing is what's left over, so the rows add up to the total to the paisa; until
+ * then it's the + / − of what's weighed so far (the total is still a range).
+ */
+export function billSum(order: Pick<Order, 'items' | 'status'>, produce: Range) {
+  const items = order.items;
+  const add = (f: (it: OrderItem) => number) => paise(items.reduce((s, it) => s + f(it), 0));
+  const chosen = add((it) => chosenAmount(it));
+  // Closed without the rest: only a split order's items (they all have `done`) can miss a part.
+  const missed = order.status === 'delivered' ? add((it) => (it.done !== undefined ? chosenAmount(it, restQty(it)) : 0)) : 0;
+  const weighing = isExact(produce) ? paise(produce.min - chosen + missed) : add((it) => weighDiff('done', it) + weighDiff('now', it));
+  return { chosen, rough: items.some(chosenIsRough), weighing, missed, weighed: items.some(hasWeight) };
+}
+
+/**
+ * How a line of an order or bill shows its amount: once weighed, the weight it came to, with what
+ * the customer chose under it ("You chose 500 g", or "500 g of your 1 kg" for one delivery of a
+ * split order). A piece priced by the kilo keeps its count, with its weight under it. Before
+ * that: the amount, with weightNote.
+ */
+export function lineLabel(key: OrderPart['key'], it: OrderItem, qty: number): { qty: string; note: string | null } {
+  const weight = lineWeight(key, it);
+  if (weight === null || weighedByPiece(it)) return { qty: qtyLabel(qty, it.unit), note: weightNote(key, it) };
+  const whole = Number(it.qty);
+  return {
+    qty: weightLabel(weight, weighUnit(it)),
+    note: qty === whole ? `You chose ${qtyLabel(qty, it.unit)}` : `${qtyLabel(qty, it.unit)} of your ${qtyLabel(whole, it.unit)}`,
+  };
+}
+
 /** "455 g" or "3.751 kg" (to the gram) for a weight in kg; grams as they are. */
 export function weightLabel(weight: number, unit: 'kg' | 'g' = 'kg'): string {
   const grams = unit === 'kg' ? weight * 1000 : weight;
@@ -154,8 +242,12 @@ export function weightNote(key: OrderPart['key'], it: OrderItem): string | null 
     // Some deliveries went unweighed: say which part the weight is for.
     return covered >= doneQty(it) ? `Weighed ${weight}` : `${qtyLabel(covered, it.unit)} of it weighed ${weight}`;
   }
-  return weighedByPiece(it) ? pieceWeightLabel(Number(it.piece_min_g), Number(it.piece_max_g)) : null;
+  return itemPieceNote(it);
 }
+
+/** "about 700–900 g each" under a piece priced by the kilo, else null. */
+export const itemPieceNote = (it: OrderItem) =>
+  weighedByPiece(it) ? pieceWeightLabel(Number(it.piece_min_g), Number(it.piece_max_g)) : null;
 
 /**
  * What Bharath typed in the Actual box, in the box's unit (kg, or g for something sold by the gram).

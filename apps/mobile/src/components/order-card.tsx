@@ -8,16 +8,17 @@ import { Pressable, Text, View } from 'react-native';
 import { BillSheet } from '@/components/bill-sheet';
 import { Card, StatusPill } from '@/components/ui';
 import { deliveryLine, feeLabel } from '@/lib/delivery';
-import { money, qtyLabel, shortDate } from '@/lib/format';
+import { money, shortDate } from '@/lib/format';
 import { orderParts, type OrderPart } from '@/lib/partial';
-import { isExact, itemAmount, partAmount, produceAmount, rangeLabel, total, weightNote, type Range } from '@/lib/pricing';
+import { isExact, itemAmount, lineLabel, partAmount, produceAmount, rangeLabel, total, type Range } from '@/lib/pricing';
 import type { Order, OrderItem } from '@/lib/types';
 import { colors, fonts, themed } from '@/theme';
 
 /**
  * An order: items with quantities and how it's delivered. Customers see no produce prices (only in
  * the Bill); admins (showPrices) also see each line's price, a range until it's weighed (lib/pricing.ts).
- * Under an item: what it weighed, or how much one piece weighs while it isn't weighed yet.
+ * Once an item is weighed, its line shows the weight it came to, with "You chose 500 g" under it
+ * (Bharath's request, 2026-12-08); before that, how much one piece weighs, for a piece priced by the kilo.
  * Once part of it is kept for later, the items show in parts: delivered, today, later (lib/partial.ts).
  * `editor` (the Farm tab, while harvesting) takes the items' place.
  */
@@ -37,17 +38,18 @@ export function OrderCard({
   const parts = orderParts(order);
   const produce = produceAmount(order);
   // `amount` null: no price on the line (not delivered: not charged).
+  // Once weighed, the line shows the weight it came to, with what the customer chose under it.
   const line = (it: OrderItem, qty: number, part: OrderPart['key'], amount: Range | null, key: number) => {
-    const note = weightNote(part, it);
+    const label = lineLabel(part, it, qty);
     return (
       <View key={key} style={st.itemRow}>
         <View style={{ flex: 1 }}>
           <Text style={st.item}>
             {it.emoji ?? '🌱'} {it.name}
           </Text>
-          {note ? <Text style={st.actualNote}>{note}</Text> : null}
+          {label.note ? <Text style={st.actualNote}>{label.note}</Text> : null}
         </View>
-        <Text style={st.qty}>{qtyLabel(qty, it.unit)}</Text>
+        <Text style={st.qty}>{label.qty}</Text>
         {showPrices ? <Text style={st.itemPrice}>{amount ? rangeLabel(amount) : ''}</Text> : null}
       </View>
     );
