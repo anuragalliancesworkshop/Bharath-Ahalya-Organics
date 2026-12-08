@@ -8,7 +8,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Linking, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { ProductThumb, Stepper } from '@/components/ui';
-import { money, perUnit } from '@/lib/format';
+import { money, shopPrice } from '@/lib/format';
 import { minNote } from '@/lib/quantity';
 import type { Product } from '@/lib/types';
 import { useCart } from '@/providers/cart';
@@ -82,15 +82,17 @@ export function ProductRow({ product, onInfo }: { product: Product; onInfo: () =
 }
 
 /**
- * "₹27 per kg", "₹19 per bunch"; with a minimum (Papaya, owner's rule 2026-12-08: the first Add is
- * 1 kg), a line of its own says so: "₹34 per kg" / "Minimum 1 kg" (`withNote`).
+ * "₹8.50 per 250 g", "₹19 per bunch": weighed produce (kg, g) shows what 250 g costs — the + adds
+ * 250 g at a time — not the full per-kg price (Bharath's rule, 2026-12-08). With a minimum (Papaya,
+ * owner's rule 2026-12-08: the first Add is 1 kg), a line of its own says so: "Minimum 1 kg" (`withNote`).
  */
 function Price({ product, withNote = true }: { product: Product; withNote?: boolean }) {
   const note = withNote ? minNote(product) : null;
+  const { amount, per } = shopPrice(product);
   return (
     <View style={st.priceBox}>
       <Text style={st.price}>
-        {money(product.price)} <Text style={st.per}>{perUnit(product.unit)}</Text>
+        {money(amount)} <Text style={st.per}>{per}</Text>
       </Text>
       {note ? <Text style={st.per}>{note}</Text> : null}
     </View>

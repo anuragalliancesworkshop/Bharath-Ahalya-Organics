@@ -1,7 +1,7 @@
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
-import type { Kind, OrderStatus, Unit } from './types';
+import { UNIT_STEP, type Kind, type OrderStatus, type Unit } from './types';
 
 /** Bharath's three kinds of produce (2026-12-08), as Farm → Products shows them. */
 export const KIND_LABEL: Record<Kind, string> = { solo: 'Solo', group: 'Group', leaf: 'Leaf' };
@@ -40,6 +40,16 @@ export function displayPhone(input: string): string {
 
 export function perUnit(unit: Unit): string {
   return unit === 'piece' ? 'each' : `per ${unit}`;
+}
+
+/**
+ * The shop's price, as Bharath wants it shown (owner's rule, 2026-12-08): weighed produce (kg, g)
+ * shows what one step — 250 g — costs, since that's what the + adds, not the full per-kg price.
+ * Everything else (bunch, piece, dozen, litre, pack) is unchanged.
+ */
+export function shopPrice(p: { price: number | string; unit: Unit }): { amount: number; per: string } {
+  if (p.unit === 'kg' || p.unit === 'g') return { amount: Number(p.price) * UNIT_STEP[p.unit], per: 'per 250 g' };
+  return { amount: Number(p.price), per: perUnit(p.unit) };
 }
 
 /** Each status's name. Its pill's colours (light and dark) are in theme.ts (statusColors). */
