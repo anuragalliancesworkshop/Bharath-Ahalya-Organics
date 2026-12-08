@@ -28,9 +28,10 @@ import { UsersAdmin } from '@/components/farm-users';
 import { HarvestEditor } from '@/components/harvest-editor';
 import { OrderCard } from '@/components/order-card';
 import { Button, Card, Chip, Empty, Field, Header, Loading, Notice, ProductThumb, Screen } from '@/components/ui';
-import { actionLabel, displayPhone, friendlyError, KIND_LABEL, nextStatus, num, prevStatus, qtyLabel, statusInfo } from '@/lib/format';
+import { actionLabel, displayPhone, friendlyError, KIND_LABEL, nextStatus, num, perUnit, prevStatus, qtyLabel, statusInfo } from '@/lib/format';
 import { nowQty, withActual, withLater } from '@/lib/partial';
-import { DEFAULT_MARGIN, isWeighed, pricePer, weighedByPiece } from '@/lib/pricing';
+import { DEFAULT_MARGIN, isWeighed } from '@/lib/pricing';
+import { minNote } from '@/lib/quantity';
 import { tenDigitPhone } from '@/lib/phoneAuth';
 import { liveTopic, supabase } from '@/lib/supabase';
 import {
@@ -579,11 +580,10 @@ function DeliverySummary({ orders }: { orders: Order[] }) {
   const totals = new Map<string, TotalRow>();
   for (const order of orders) {
     for (const it of order.items) {
-      // What's going in this delivery: its weight once typed, for produce sold by the kilo (a piece
-      // priced by the kilo still counts in pieces, its weight being in kg).
+      // What's going in this delivery: its weight once typed, for produce sold by weight.
       const now = nowQty(it);
       if (now <= 0) continue;
-      const qty = it.actual != null && isWeighed(it) && !weighedByPiece(it) ? Number(it.actual) : now;
+      const qty = it.actual != null && isWeighed(it) ? Number(it.actual) : now;
       const key = `${it.name}__${it.unit}`;
       const existing = totals.get(key);
       if (existing) existing.total += qty;
@@ -726,6 +726,7 @@ function ProductAdminRow({
           <Text style={st.muted}>
             {product.category}
             {product.kind ? `  ·  ${KIND_LABEL[product.kind]}` : null}
+            {minNote(product) ? `  ·  ${minNote(product)}` : null}
             {shown ? null : <Text style={st.hiddenTag}>{'  ·  '}Hidden from the shop</Text>}
           </Text>
         </View>
@@ -743,7 +744,7 @@ function ProductAdminRow({
             editable={!busy}
             accessibilityLabel={`Price of ${product.name}`}
           />
-          <Text style={st.muted}>{pricePer(product)}</Text>
+          <Text style={st.muted}>{perUnit(product.unit)}</Text>
         </View>
         <View style={st.stockRow}>
           {busy ? (
@@ -1188,8 +1189,8 @@ function WeighCard({ margin, onSaved }: { margin: number; onSaved: () => Promise
     <Card style={{ gap: 14 }}>
       <Text style={st.cardTitle}>Weighing</Text>
       <Text style={st.muted}>
-        Until you weigh it at harvest (the Actual box in Orders), the bill shows produce sold by the kilo as a range. Pieces
-        priced by the kilo use the weight of one piece instead, set in Products. Greens are never weighed.
+        Until you weigh it at harvest (the Actual box in Orders), the bill shows everything but greens as a range. Greens are
+        never weighed.
       </Text>
       <Field
         label="Weight may vary by (± %)"

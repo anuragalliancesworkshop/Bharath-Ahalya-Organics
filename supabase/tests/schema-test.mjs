@@ -450,7 +450,7 @@ await db.exec(schema);
 ok((await profileOf(farPin)).deleted === 1 && (await profileOf(leaver)).deleted === 0, 're-running schema.sql keeps deleted accounts deleted and restored ones in use');
 await throws(`${as(customer)} update public.profiles set pincode = '123456' where id = '${customer}'`, 'after a re-run, a pin code not starting with 56 is still rejected', 'check constraint');
 
-// ── Weighing: solo, group and leaf; pieces priced by the kilo; the ± margin (Bharath's request, 2026-12-08) ──
+// ── Weighing: solo, group and leaf; everything but greens sold by weight; the ± margin (Bharath's requests, 2026-12-08) ──
 const kindOf = async (name) => (await q(`select kind from public.products where name = $1`, [name]))[0].kind;
 const starters = ['Wood Apple', 'Banana', 'Papaya', 'Coconut', 'Naati Onions', 'Banana Stem', 'Banana Flower', 'Mushroom', 'Curry Leaves', 'Kopra'];
 const kinds = {};
@@ -462,19 +462,57 @@ await throws(`${as(farmer)} update public.products set kind = 'big' where name =
 await db.exec(`${as(customer)} update public.products set kind = 'leaf' where name = 'Banana'`); await db.exec('reset role');
 ok(await kindOf('Banana') === 'group', "a customer can't change a product's group");
 
-// Papaya by the piece, priced by the kilo; Coconut by the piece, priced each.
-await asAdmin(`update public.products set unit = 'piece', step = 1, price = 34, piece_min_g = 700, piece_max_g = 900 where name = 'Papaya';
-  update public.products set unit = 'piece', step = 1, price = 57 where name = 'Coconut'`);
-ok(JSON.stringify((await q(`select piece_min_g a, piece_max_g b from public.products where name = 'Papaya'`))[0]) === '{"a":700,"b":900}', 'an admin sets the weight of one papaya: 700–900 g');
+// Sold by weight, Papaya from 1 kg (owner's rules, 2026-12-08 evening).
+const soldAs = async () => Object.fromEntries((await q(`select name, unit, step::text s, price::text p, min_qty::text m from public.products
+  where name in ('Papaya', 'Wood Apple', 'Coconut', 'Banana', 'Curry Leaves') order by name`)).map((r) => [r.name, `${r.unit} ${r.s} ₹${r.p} min ${r.m}`]));
+const fresh = await soldAs();
+ok(fresh.Papaya === 'kg 0.25 ₹34.00 min 1' && fresh['Wood Apple'] === 'kg 0.25 ₹42.00 min null' && fresh.Coconut === 'kg 0.25 ₹57.00 min null',
+  `a new database sells them by the kilo, Papaya from 1 kg, Wood Apple from 250 g: ${JSON.stringify(fresh)}`);
+// As live was on the morning of 2026-12-08: Papaya, Wood Apple and Coconut sold by the piece, the
+// columns for the weight of one piece, and no rule yet. Banana has a minimum of its own.
+await db.exec(`alter table public.products drop constraint products_sold_by_weight;
+  alter table public.products add column piece_min_g int; alter table public.products add column piece_max_g int;
+  alter table public.products add constraint products_piece_weight check ((piece_min_g is null and piece_max_g is null)
+    or (piece_min_g is not null and piece_max_g is not null and unit = 'piece' and kind <> 'leaf'));
+  update public.products set unit = 'piece', step = 1, min_qty = null where name in ('Papaya', 'Wood Apple', 'Coconut');
+  update public.products set min_qty = 0.5 where name = 'Banana';
+  update public.products set unit = 'piece', step = 1 where name = 'Curry Leaves'`);
+await db.exec(schema);
+const moved = await soldAs();
+ok(moved.Papaya === 'kg 0.25 ₹34.00 min 1' && moved['Wood Apple'] === 'kg 0.25 ₹42.00 min null' && moved.Coconut === 'kg 0.25 ₹57.00 min null',
+  `re-running schema.sql on live's data: Papaya, Wood Apple and Coconut back to the kilo at their prices, Papaya from 1 kg: ${JSON.stringify(moved)}`);
+ok(moved.Banana === 'kg 0.25 ₹55.00 min 0.5' && moved['Curry Leaves'] === 'piece 1.00 ₹16.00 min null',
+  `…something already sold by the kilo keeps its minimum, and greens keep their unit: ${moved.Banana}; ${moved['Curry Leaves']}`);
+const cols = await q(`select column_name c from information_schema.columns where table_name = 'products' and column_name like 'piece%'`);
+const cons = await q(`select conname c from pg_constraint where conname in ('products_piece_weight', 'products_sold_by_weight', 'products_min_qty_steps') order by conname`);
+ok(cols.length === 0 && cons.map((r) => r.c).join(',') === 'products_min_qty_steps,products_sold_by_weight',
+  `the weight of one piece is gone, the new rules are in (columns: ${cols.map((r) => r.c)}; rules: ${cons.map((r) => r.c)})`);
+await db.exec(`update public.products set min_qty = null where name = 'Banana'; update public.products set unit = 'bunch', step = 1 where name = 'Curry Leaves'`);
 for (const [sql, label] of [
-  [`update public.products set piece_min_g = 200, piece_max_g = 300 where name = 'Banana'`, 'a weight of one piece on something sold by the kilo'],
-  [`update public.products set piece_min_g = 400 where name = 'Coconut'`, 'only one of the two weights'],
-  [`update public.products set piece_min_g = 900, piece_max_g = 700 where name = 'Coconut'`, 'a from-weight above the to-weight'],
-  [`update public.products set piece_min_g = 0, piece_max_g = 700 where name = 'Coconut'`, 'a weight of 0 g'],
-  [`update public.products set piece_min_g = 700, piece_max_g = 20001 where name = 'Coconut'`, 'a piece over 20 kg'],
-  [`update public.products set unit = 'piece', piece_min_g = 10, piece_max_g = 20 where name = 'Curry Leaves'`, 'a weight of one piece on greens'],
-  [`update public.products set unit = 'kg' where name = 'Papaya'`, 'Papaya sold by the kilo while it still has a weight of one piece'],
+  [`update public.products set unit = 'piece', step = 1 where name = 'Papaya'`, 'Papaya (solo) by the piece'],
+  [`update public.products set unit = 'bunch', step = 1 where name = 'Banana'`, 'Banana (group) by the bunch'],
+  [`update public.products set kind = 'group' where name = 'Curry Leaves'`, 'greens sold by the bunch made group'],
+  [`insert into public.products (name, category, unit, price) values ('Eggs', 'Fruits', 'dozen', 90)`, 'a new product sold by the dozen, not greens'],
+  [`update public.products set min_qty = 1.1 where name = 'Papaya'`, 'a minimum of 1.1 kg (not whole 250 g steps)'],
+  [`update public.products set min_qty = 0 where name = 'Papaya'`, 'a minimum of 0'],
+  [`update public.products set min_qty = 1.5 where name = 'Curry Leaves'`, 'a minimum of 1.5 bunches'],
 ]) await throws(`${as(farmer)} ${sql}`, `${label} rejected`, 'check constraint');
+await asAdmin(`update public.products set unit = 'piece', step = 1 where name = 'Curry Leaves'; update public.products set unit = 'g', step = 250, min_qty = 500 where name = 'Mushroom'`);
+ok((await soldAs())['Curry Leaves'].startsWith('piece') && (await q(`select unit, min_qty::int m from public.products where name = 'Mushroom'`))[0].m === 500,
+  'greens can be sold by the piece; by the gram is by weight too (500 g minimum)');
+await asAdmin(`update public.products set unit = 'bunch', step = 1 where name = 'Curry Leaves'; update public.products set unit = 'kg', step = 0.25, min_qty = null where name = 'Mushroom'`);
+const coconut = (await q(`select id from public.products where name = 'Coconut'`))[0].id;
+await asAdmin(`update public.products set shown = true where id = ${woodApple}`);
+for (const [qty, label] of [[0.75, '750 g'], [0.25, '250 g']]) {
+  try { await order(customer, { zone: 'Channapatna', items: [{ product_id: papaya, qty }] }); ok(false, `${label} of papaya rejected (expected an error)`); }
+  catch (e) { ok(e.message.includes('Papaya starts at 1 kg'), `${label} of papaya rejected: it starts at 1 kg → "${e.message}"`); }
+}
+const pk = await order(customer, { zone: 'Channapatna', items: [{ product_id: papaya, qty: 1.25 }, { product_id: woodApple, qty: 0.25 }] });
+ok(pk.items.map((it) => `${it.name} ${it.qty} ${it.unit}`).join(', ') === 'Papaya 1.25 kg, Wood Apple 0.25 kg', `1.25 kg of papaya and 250 g of wood apple accepted (${pk.items.map((it) => it.qty).join(', ')})`);
+await asAdmin(`update public.products set min_qty = 0.5 where name = 'Banana'`);
+try { await order(customer, { zone: 'Channapatna', items: [{ product_id: banana, qty: 0.25 }] }); ok(false, 'under a 500 g minimum rejected (expected an error)'); }
+catch (e) { ok(e.message.includes('Banana starts at 500 g'), `250 g under a 500 g minimum rejected → "${e.message}"`); }
+await asAdmin(`update public.products set min_qty = null where name = 'Banana'`);
 
 const margin = async () => (await q('select weigh_margin m from public.app_settings'))[0].m;
 ok(await margin() === 10, 'weighed produce may vary by ±10 % to start with');
@@ -483,15 +521,14 @@ ok(await margin() === 10, "a customer can't change the ± margin");
 for (const m of [-1, 51]) await throws(`${as(farmer)} update public.app_settings set weigh_margin = ${m} where id = 1`, `a margin of ${m} % rejected`, 'check constraint');
 
 // What an order keeps of it.
-const coconut = (await q(`select id from public.products where name = 'Coconut'`))[0].id;
 const w1 = await order(customer, { zone: 'Channapatna', items: [
-  { product_id: banana, qty: 0.5, vary: 99, piece_min_g: 1 }, { product_id: papaya, qty: 3, done_actual: 9 }, { product_id: curry, qty: 1 }, { product_id: coconut, qty: 2 }] });
+  { product_id: banana, qty: 0.5, vary: 99, piece_min_g: 1 }, { product_id: papaya, qty: 1.25, done_actual: 9 }, { product_id: curry, qty: 1 }, { product_id: coconut, qty: 0.5, piece_max_g: 900 }] });
 const pick = (it) => Object.fromEntries(['kind', 'vary', 'piece_min_g', 'piece_max_g', 'done_actual'].filter((k) => k in it).map((k) => [k, it[k]]));
-ok(JSON.stringify(w1.items.map(pick)) === JSON.stringify([{ kind: 'group', vary: 10 }, { kind: 'solo', piece_min_g: 700, piece_max_g: 900 }, { kind: 'leaf' }, { kind: 'solo' }]),
-  `each item keeps how it's weighed (banana ±10 %, papaya 700–900 g, curry leaves and coconut never), nothing from the app: ${JSON.stringify(w1.items.map(pick))}`);
+ok(JSON.stringify(w1.items.map(pick)) === JSON.stringify([{ kind: 'group', vary: 10 }, { kind: 'solo', vary: 10 }, { kind: 'leaf' }, { kind: 'solo', vary: 10 }]),
+  `each item keeps how it's weighed (banana, papaya and coconut ±10 %, curry leaves never), nothing from the app: ${JSON.stringify(w1.items.map(pick))}`);
 const bananaPrice = Number((await q(`select price from public.products where id = ${banana}`))[0].price);
-const expected = 0.5 * bananaPrice + 3 * 0.8 * 34 + 1 * Number((await q(`select price from public.products where id = ${curry}`))[0].price) + 2 * 57;
-ok(Math.abs(Number(w1.t) - expected) < 0.01, `the estimate counts each papaya at 800 g, the middle of its weight (₹${w1.t} = ₹${expected})`);
+const expected = 0.5 * bananaPrice + 1.25 * 34 + 1 * Number((await q(`select price from public.products where id = ${curry}`))[0].price) + 0.5 * 57;
+ok(Math.abs(Number(w1.t) - expected) < 0.01, `the estimate is each amount at its price (₹${w1.t} = ₹${expected})`);
 await asAdmin(`update public.app_settings set weigh_margin = 15 where id = 1`);
 const w2 = await order(customer, { zone: 'Channapatna', items: [{ product_id: banana, qty: 0.25 }] });
 ok(w2.items[0].vary === 15, 'after the admin changes the margin to ±15 %, a new order keeps 15');
@@ -506,14 +543,14 @@ const items = (rows, edits) => `'${JSON.stringify(rows.map((it, i) => {
 const wid = w1.id;
 await asAdmin(setStatus(wid, 'confirmed', 'harvesting'));
 let wi = (await got(wid)).items;
-await asAdmin(`update public.orders set items = ${items(wi, [{ later: 0.25, actual: 0.27 }, { actual: 2.35 }])} where id = ${wid}`);
+await asAdmin(`update public.orders set items = ${items(wi, [{ later: 0.25, actual: 0.27 }, { actual: 1.31 }])} where id = ${wid}`);
 wi = (await got(wid)).items;
-ok(wi[0].actual === 0.27 && wi[0].later === 0.25 && wi[1].actual === 2.35, 'while harvesting, an admin types the weights: 270 g of banana, 2.35 kg for the 3 papayas');
+ok(wi[0].actual === 0.27 && wi[0].later === 0.25 && wi[1].actual === 1.31, 'while harvesting, an admin types the weights: 270 g of banana, 1.31 kg for the 1.25 kg papaya');
 await throws(`${as(farmer)} update public.orders set items = ${items(wi, [{ done_actual: 5 }])} where id = ${wid}`, "an admin can't write what was delivered and weighed", 'Only the amount');
 await asAdmin(setStatus(wid, 'out_for_delivery', 'delivered'));
 let wg = await got(wid);
 const weighOf = (it) => `${it.done ?? '-'}/${it.done_actual ?? '-'}/${it.done_weighed ?? '-'}/${'actual' in it ? it.actual : '-'}`;
-ok(wg.status === 'partly_delivered' && weighOf(wg.items[0]) === '0.25/0.27/0.25/-' && weighOf(wg.items[1]) === '3/2.35/3/-' && weighOf(wg.items[2]) === '1/-/-/-',
+ok(wg.status === 'partly_delivered' && weighOf(wg.items[0]) === '0.25/0.27/0.25/-' && weighOf(wg.items[1]) === '1.25/1.31/1.25/-' && weighOf(wg.items[2]) === '1/-/-/-',
   `delivered: each weight moves to what was delivered, and the Actual boxes are empty again (done/weighed/covering/actual: ${wg.items.slice(0, 3).map(weighOf).join(', ')})`);
 await asAdmin(setStatus(wid, 'harvesting'));
 await asAdmin(`update public.orders set items = ${items((await got(wid)).items, [{ actual: 0.24 }])} where id = ${wid}; ${setStatus(wid, 'out_for_delivery', 'delivered')}`);
@@ -530,11 +567,12 @@ wg = await got(w4);
 ok(wg.status === 'delivered' && JSON.stringify(wg.items.map(weighOf)) === '["-/-/-/0.46"]', `a plain order keeps its weight as typed (${weighOf(wg.items[0])})`);
 
 // Re-running the schema keeps the admins' choices.
-await asAdmin(`update public.products set kind = 'solo' where name = 'Kopra'`);
+await asAdmin(`update public.products set kind = 'solo' where name = 'Kopra'; update public.products set min_qty = null where name = 'Papaya';
+  update public.products set min_qty = 0.75 where name = 'Wood Apple'`);
 await db.exec(schema);
-ok(await kindOf('Kopra') === 'solo' && await margin() === 15
-  && JSON.stringify((await q(`select piece_min_g a, piece_max_g b from public.products where name = 'Papaya'`))[0]) === '{"a":700,"b":900}',
-  're-running schema.sql keeps the groups, the weight of one piece and the margin as the admins left them');
+const kept = await soldAs();
+ok(await kindOf('Kopra') === 'solo' && await margin() === 15 && kept.Papaya.endsWith('min null') && kept['Wood Apple'].endsWith('min 0.75'),
+  `re-running schema.sql keeps the groups, the minimums (Papaya's cleared, Wood Apple's 750 g) and the margin as the admins left them: ${kept.Papaya}; ${kept['Wood Apple']}`);
 
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

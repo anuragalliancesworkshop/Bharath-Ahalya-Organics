@@ -16,10 +16,15 @@ export const UNIT_STEP: Record<Unit, number> = { kg: 0.25, g: 250, bunch: 1, doz
 /**
  * Bharath's three kinds of produce (2026-12-08): solo, one big piece at a time (papaya, coconut);
  * group, many at a time (bananas, onions, mushroom); leaf, greens, never weighed. Solo and group
- * produce sold by weight is weighed at harvest (lib/pricing.ts).
+ * produce is always sold by weight (the owner's rule, 2026-12-08: no pieces) and weighed at harvest
+ * (lib/pricing.ts); the database refuses anything else (products_sold_by_weight).
  */
 export const KINDS = ['solo', 'group', 'leaf'] as const;
 export type Kind = (typeof KINDS)[number];
+
+/** How solo and group produce can be sold: by weight only. Greens (leaf) can be sold any way. */
+export const WEIGHT_UNITS: readonly Unit[] = ['kg', 'g'];
+export const unitsFor = (kind: Kind | undefined): readonly Unit[] => (kind === undefined || kind === 'leaf' ? UNITS : WEIGHT_UNITS);
 
 export interface Product {
   id: number;
@@ -38,16 +43,13 @@ export interface Product {
   /** what the ⓘ button shows: always exactly three bullet points (POINT_COUNT) */
   points: string[];
   sort_order: number;
-  /** minimum order quantity: customers can't order less (null = no minimum beyond one step) */
+  /**
+   * minimum order quantity, in whole steps: customers can't order less (null = no minimum beyond one
+   * step). Papaya: 1 kg (owner's rule, 2026-12-08). The database refuses orders under it.
+   */
   min_qty?: number | null;
   /** solo, group or leaf. Undefined until the database has the column (2026-12-08). */
   kind?: Kind;
-  /**
-   * Sold by the piece but priced by the kilo: the weight of one piece in grams, from–to (both or
-   * neither). Then `price` is per kg. Undefined until the database has the columns.
-   */
-  piece_min_g?: number | null;
-  piece_max_g?: number | null;
 }
 
 /**
@@ -133,7 +135,7 @@ export interface OrderItem {
   done?: number;
   /**
    * What this delivery weighed (Bharath's request, 2026-12-07), typed by an admin while harvesting:
-   * kg (grams for something sold by the gram; kg for a piece priced by the kilo). The bill uses it.
+   * kg (grams for something sold by the gram). The bill uses it.
    */
   actual?: number;
   /**
@@ -147,11 +149,8 @@ export interface OrderItem {
    * before 2026-12-08 have none of these.
    */
   kind?: Kind;
-  /** sold by the kilo: may weigh ± this percent until weighed */
+  /** sold by weight: may weigh ± this percent until weighed */
   vary?: number;
-  /** sold by the piece, priced by the kilo: the weight of one piece in grams */
-  piece_min_g?: number;
-  piece_max_g?: number;
 }
 
 export const ORDER_STATUSES = [

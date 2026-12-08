@@ -3,18 +3,18 @@
 
 // Farm → Products → Add a product / tap a product. Admins only (the database enforces it too).
 // /edit-product adds a new one; /edit-product?id=3 edits product 3.
-// Kind (solo, group, leaf) and the weight of one piece (to price a piece by the kilo) show once the
-// database has them (Bharath's request, 2026-12-08; lib/pricing.ts).
+// Kind (solo, group, leaf) shows once the database has it (Bharath's request, 2026-12-08). Everything
+// but greens is sold by weight, never by the piece (owner's rule, 2026-12-08): for Solo and Group,
+// "Sold by" offers kg and g only; greens (Leaf) can be sold any way (lib/types.ts → unitsFor).
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
 
 import { BackBar, Button, Chip, Empty, Field, Loading, Notice, Screen } from '@/components/ui';
-import { friendlyError, KIND_LABEL, money, perUnit, qtyLabel } from '@/lib/format';
-import { pieceWeightLabel } from '@/lib/pricing';
+import { friendlyError, KIND_LABEL, num, perUnit, qtyLabel } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
-import { KINDS, POINT_COUNT, POINT_MAX, PRODUCT_FIELDS, UNIT_STEP, UNITS, type Kind, type Product, type Unit } from '@/lib/types';
+import { KINDS, POINT_COUNT, POINT_MAX, PRODUCT_FIELDS, UNIT_STEP, unitsFor, WEIGHT_UNITS, type Kind, type Product, type Unit } from '@/lib/types';
 import { toProduct, useCategories } from '@/lib/useProducts';
 import { useAuth } from '@/providers/auth';
 import { colors, fonts, themed } from '@/theme';
@@ -32,9 +32,6 @@ type Form = {
   available: boolean;
   shown: boolean;
   kind: Kind;
-  /** the weight of one piece in grams, from and to: both or neither */
-  pieceMin: string;
-  pieceMax: string;
 };
 
 const blank: Form = {
@@ -49,8 +46,6 @@ const blank: Form = {
   available: true,
   shown: true,
   kind: 'group',
-  pieceMin: '',
-  pieceMax: '',
 };
 
 const toForm = (p: Product): Form => ({
@@ -58,25 +53,23 @@ const toForm = (p: Product): Form => ({
   category: p.category,
   unit: p.unit,
   price: String(p.price),
-  minQty: p.min_qty != null ? String(p.min_qty) : '',
+  minQty: p.min_qty != null ? num(Number(p.min_qty)) : '',
   emoji: p.emoji ?? '',
   note: p.note ?? '',
   points: [...p.points],
   available: p.available,
   shown: p.shown,
   kind: p.kind ?? 'group',
-  pieceMin: p.piece_min_g != null ? String(p.piece_min_g) : '',
-  pieceMax: p.piece_max_g != null ? String(p.piece_max_g) : '',
 });
 
 const KIND_HINT: Record<Kind, string> = {
-  solo: 'One big piece at a time, like papaya or coconut. Weighed at harvest when it’s priced by the kilo.',
-  group: 'Many at a time, like bananas, onions or mushrooms. Weighed at harvest when it’s sold by weight.',
-  leaf: 'Greens, like curry leaves. Never weighed: customers pay exactly the price.',
+  solo: 'One big piece at a time, like papaya or coconut. Sold by weight, and weighed at harvest.',
+  group: 'Many at a time, like bananas, onions or mushrooms. Sold by weight, and weighed at harvest.',
+  leaf: 'Greens, like curry leaves: by the bunch. Never weighed: customers pay exactly the price.',
 };
 
-/** "700" → 700; blank → null; anything else → NaN (refused on save). */
-const grams = (v: string) => (v.trim() ? (/^\d+$/.test(v.trim()) ? Number(v.trim()) : NaN) : null);
+/** Whole steps of the unit: 1, 1.25 kg; 2 bunches (never 1.1 kg or half a bunch). */
+const inSteps = (qty: number, unit: Unit) => Math.abs(qty / UNIT_STEP[unit] - Math.round(qty / UNIT_STEP[unit])) < 1e-9;
 
 /** Examples under each empty point box */
 const POINT_HINTS = ['What it is, e.g. Naati (country) onions, small and strong', 'How it’s grown, e.g. No chemical sprays or fertilisers', 'A tip, e.g. Store in a dry, airy basket'];
@@ -93,7 +86,7 @@ export default function EditProduct() {
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Whether the database has kind and the weight of one piece yet (2026-12-08): read off a product.
+  // Whether the database has kind yet (2026-12-08): read off a product.
   const [hasKinds, setHasKinds] = useState(false);
   // For a new product: where it goes in the list (the end). Looked up while the form is being
   // filled in, so saving takes one trip to the server instead of two.
@@ -133,11 +126,13 @@ export default function EditProduct() {
   // A new product goes in the first category until one is picked.
   const category = form.category || categories[0]?.name || '';
   const close = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
-  // A piece can be priced by the kilo (not greens): then it needs the weight of one piece.
-  const canWeighPiece = hasKinds && form.unit === 'piece' && form.kind !== 'leaf';
-  const pieceMin = grams(form.pieceMin);
-  const pieceMax = grams(form.pieceMax);
-  const byKilo = canWeighPiece && pieceMin !== null && pieceMax !== null;
+  // How it can be sold: by weight unless it's greens (once the database has kinds).
+  const units = unitsFor(hasKinds ? form.kind : undefined);
+  const byWeight = WEIGHT_UNITS.includes(form.unit);
+  const step = qtyLabel(UNIT_STEP[form.unit], form.unit);
+  // Solo or group: by weight. Picked while it's sold by the bunch (or the piece…): by the kg instead.
+  const pickKind = (kind: Kind) =>
+    setForm((f) => ({ ...f, kind, unit: unitsFor(kind).includes(f.unit) ? f.unit : 'kg' }));
 
   async function save() {
     setError(null);
@@ -145,21 +140,22 @@ export default function EditProduct() {
     const price = Number(form.price);
     if (!name) return setError('Enter the product’s name.');
     if (!category) return setError('Choose a category. Add one in Farm → Categories first if there are none.');
+    // Everything but greens is sold by weight (the database checks too: products_sold_by_weight).
+    if (!units.includes(form.unit)) return setError('Everything but greens is sold by weight: choose kg (or g) under "Sold by".');
     if (!form.price.trim() || !Number.isFinite(price) || price < 0) return setError('Enter the price in ₹, e.g. 40 or 42.50.');
     const points = form.points.map((p) => p.trim().replace(/\s+/g, ' '));
     const missing = points.findIndex((p) => !p);
     if (missing >= 0) return setError(`Write all three points for the ⓘ info: point ${missing + 1} is empty.`);
 
+    // In whole steps, so the first Add is an amount an order can have (the database checks too).
     const minQtyStr = form.minQty.trim();
     const minQty = minQtyStr ? Number(minQtyStr) : null;
-    if (minQty !== null && (!Number.isFinite(minQty) || minQty <= 0)) return setError('Minimum order must be a positive number, e.g. 1 or 0.5.');
-
-    // The weight of one piece: both or neither, whole grams, from no more than to (the database checks too).
-    if (canWeighPiece && (pieceMin !== null || pieceMax !== null)) {
-      const okWeights =
-        pieceMin !== null && pieceMax !== null && pieceMin >= 1 && pieceMax <= 20000 && pieceMin <= pieceMax;
-      if (!okWeights) return setError('Enter the weight of one piece in grams, from and to (e.g. 700 and 900), or leave both empty to price it each.');
-    }
+    if (minQty !== null && (!Number.isFinite(minQty) || minQty <= 0 || !inSteps(minQty, form.unit)))
+      return setError(
+        form.unit === 'kg'
+          ? 'Enter the minimum order in kg, in steps of 250 g: e.g. 1, 1.25 or 1.5. Leave it empty for no minimum.'
+          : `Enter the minimum order in steps of ${step}, or leave it empty for no minimum.`,
+      );
 
     const row = {
       name,
@@ -174,10 +170,8 @@ export default function EditProduct() {
       available: form.available,
       shown: form.shown,
       min_qty: minQty,
-      // Only once the database has them; the weight of one piece only for a piece that isn't greens.
-      ...(hasKinds
-        ? { kind: form.kind, piece_min_g: byKilo ? pieceMin : null, piece_max_g: byKilo ? pieceMax : null }
-        : {}),
+      // Only once the database has it.
+      ...(hasKinds ? { kind: form.kind } : {}),
     };
 
     setSaving(true);
@@ -253,49 +247,35 @@ export default function EditProduct() {
               )}
             </View>
 
-            <View style={{ gap: 8 }}>
-              <Text style={st.label}>Sold by</Text>
-              <View style={st.chips}>
-                {UNITS.map((u) => (
-                  <Chip key={u} label={u} active={u === form.unit} onPress={() => set('unit', u)} />
-                ))}
-              </View>
-              <Text style={st.muted}>Customers add {qtyLabel(UNIT_STEP[form.unit], form.unit)} at a time.</Text>
-            </View>
-
+            {/* Kind first: it decides how it can be sold */}
             {hasKinds ? (
               <View style={{ gap: 8 }}>
                 <Text style={st.label}>Kind</Text>
                 <View style={st.chips}>
                   {KINDS.map((k) => (
-                    <Chip key={k} label={KIND_LABEL[k]} active={k === form.kind} onPress={() => set('kind', k)} />
+                    <Chip key={k} label={KIND_LABEL[k]} active={k === form.kind} onPress={() => pickKind(k)} />
                   ))}
                 </View>
                 <Text style={st.muted}>{KIND_HINT[form.kind]}</Text>
               </View>
             ) : null}
 
-            {canWeighPiece ? (
-              <View style={{ gap: 8 }} testID="piece-weight">
-                <Text style={st.label}>Weight of one piece, to price it by the kilo</Text>
-                <View style={st.inline}>
-                  <View style={{ flex: 1 }}>
-                    <Field label="From (grams)" value={form.pieceMin} onChangeText={(v) => set('pieceMin', v)} keyboardType="number-pad" placeholder="e.g. 700" maxLength={5} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Field label="To (grams)" value={form.pieceMax} onChangeText={(v) => set('pieceMax', v)} keyboardType="number-pad" placeholder="e.g. 900" maxLength={5} />
-                  </View>
-                </View>
-                <Text style={st.muted}>
-                  {byKilo && pieceMin! <= pieceMax!
-                    ? `Customers pick pieces and see "${form.price.trim() ? money(Number(form.price) || 0) : '₹…'} per kg · ${pieceWeightLabel(pieceMin!, pieceMax!)}". At harvest you type what they weighed, in kg, and the bill uses that.`
-                    : 'Fill in both to price it by the kilo: customers still pick pieces, and you type what they weighed at harvest. Leave both empty to price it each.'}
-                </Text>
+            <View style={{ gap: 8 }}>
+              <Text style={st.label}>Sold by</Text>
+              <View style={st.chips}>
+                {units.map((u) => (
+                  <Chip key={u} label={u} active={u === form.unit} onPress={() => set('unit', u)} />
+                ))}
               </View>
-            ) : null}
+              <Text style={st.muted}>
+                {units.includes(form.unit)
+                  ? `Customers add ${step} at a time${byWeight && form.kind !== 'leaf' && hasKinds ? ', and you type what it weighed at harvest' : ''}.`
+                  : 'Everything but greens is sold by weight now: choose kg.'}
+              </Text>
+            </View>
 
             <Field
-              label={`Price (₹ ${byKilo ? 'per kg' : perUnit(form.unit)})`}
+              label={`Price (₹ ${perUnit(form.unit)})`}
               value={form.price}
               onChangeText={(v) => set('price', v)}
               keyboardType="decimal-pad"
@@ -307,8 +287,8 @@ export default function EditProduct() {
               value={form.minQty}
               onChangeText={(v) => set('minQty', v)}
               keyboardType="decimal-pad"
-              placeholder="e.g. 1"
-              hint="Customers cannot order less than this. Leave blank for no minimum."
+              placeholder={form.unit === 'kg' ? 'e.g. 1' : 'e.g. 2'}
+              hint={`The first Add puts this much in the cart, and customers can’t order less (papaya: 1). Leave it empty to start at ${step}.`}
             />
 
             <Field label="Short note (under the name)" value={form.note} onChangeText={(v) => set('note', v)} placeholder="e.g. Naturally ripened" maxLength={60} />

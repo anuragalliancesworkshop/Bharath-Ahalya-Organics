@@ -21,11 +21,9 @@ import { orderParts, type OrderPart } from '@/lib/partial';
 import {
   billSum,
   chosenAmount,
-  chosenIsRough,
   isExact,
   isWeighed,
   itemAmount,
-  itemPieceNote,
   lineLabel,
   lineWeight,
   NONE,
@@ -53,28 +51,22 @@ export function BillSheet({ order, onClose }: { order: Order; onClose: () => voi
   const grand = cancelled ? NONE : plus(produce, { min: fee, max: fee });
   const unweighed = !cancelled && !isExact(grand);
   const sum = billSum(order, produce);
-  const about = (rough: boolean) => (rough ? '≈ ' : '');
 
-  // As the customer chose it. A piece priced by the kilo is priced at the middle of its weight.
-  const chosenRow = (it: OrderItem, i: number) => {
-    const note = itemPieceNote(it);
-    return (
-      <View key={i} style={st.itemRow}>
-        <Text style={st.itemEmoji}>{it.emoji ?? '🌱'}</Text>
-        <View style={{ flex: 1 }}>
-          <Text style={st.itemName}>{it.name}</Text>
-          {note ? <Text style={st.actualNote}>{note}</Text> : null}
-        </View>
-        <Text style={st.itemQty}>{qtyLabel(it.qty, it.unit)}</Text>
-        <View style={st.priceCol}>
-          <Text style={st.itemPrice} testID="bill-chosen-price">
-            {about(chosenIsRough(it))}
-            {money(chosenAmount(it))}
-          </Text>
-        </View>
+  // As the customer chose it: the amount × the price.
+  const chosenRow = (it: OrderItem, i: number) => (
+    <View key={i} style={st.itemRow}>
+      <Text style={st.itemEmoji}>{it.emoji ?? '🌱'}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={st.itemName}>{it.name}</Text>
       </View>
-    );
-  };
+      <Text style={st.itemQty}>{qtyLabel(it.qty, it.unit)}</Text>
+      <View style={st.priceCol}>
+        <Text style={st.itemPrice} testID="bill-chosen-price">
+          {money(chosenAmount(it))}
+        </Text>
+      </View>
+    </View>
+  );
 
   // As it came out: once weighed, the weight with what was chosen under it, its price and + / −.
   // `amount` null: shown without a price (not delivered: not charged).
@@ -140,10 +132,7 @@ export function BillSheet({ order, onClose }: { order: Order; onClose: () => voi
               <View style={st.section} testID="bill-chosen">
                 <View style={st.sectionHead}>
                   <Text style={st.sectionTitle}>You chose</Text>
-                  <Text style={st.sectionSub}>
-                    {about(sum.rough)}
-                    {money(sum.chosen)}
-                  </Text>
+                  <Text style={st.sectionSub}>{money(sum.chosen)}</Text>
                 </View>
                 {order.items.map(chosenRow)}
               </View>
@@ -187,7 +176,6 @@ export function BillSheet({ order, onClose }: { order: Order; onClose: () => voi
                 <View style={st.sumRow}>
                   <Text style={st.sumLabel}>You chose</Text>
                   <Text style={st.sumValue} testID="bill-sum-chosen">
-                    {about(sum.rough)}
                     {money(sum.chosen)}
                   </Text>
                 </View>

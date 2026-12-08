@@ -71,8 +71,9 @@ alter table public.products add column if not exists description text;
 -- request, 2026-12-06). "Out of stock" (available = false) is for a short gap: it stays listed, greyed.
 alter table public.products add column if not exists shown boolean not null default true;
 
--- Minimum order quantity: customers cannot order less than this (e.g. papaya = 1 kg minimum).
--- null means no minimum beyond one step. Set in Farm → Products → edit product.
+-- Minimum order quantity: customers cannot order less than this (e.g. papaya = 1 kg minimum: one
+-- papaya is never 250 or 500 g). null means no minimum beyond one step. Set in Farm → Products → edit
+-- product; always whole steps (1, 1.25 kg…, see "Weighing" below), and orders_before_insert refuses less.
 alter table public.products add column if not exists min_qty numeric check (min_qty > 0);
 
 -- Every product's category must be a real category (renaming a category renames it on its products).
@@ -518,13 +519,13 @@ grant execute on function public.restore_account(text, text, text) to anon, auth
 
 -- Every new order is checked and completed here, never trusted from the app:
 -- items rebuilt from the products table (name, unit, price), quantities checked (whole
--- steps of unit_step), delivery fee taken from the farm's own areas and settings.
+-- steps of unit_step, and at least the product's min_qty), delivery fee taken from the farm's own
+-- areas and settings.
 -- Each item also keeps how it will be weighed at harvest (Bharath's request, 2026-12-08), for the
 -- bill's range until then (apps/mobile/src/lib/pricing.ts):
---   kind:                      solo, group or leaf (see "Weighing" below);
---   piece_min_g, piece_max_g:  sold by the piece, priced by the kilo: the weight of one piece;
---   vary:                      sold by the kilo: ± percent (app_settings.weigh_margin);
---   neither:                   greens, bunches, dozens, packs, pieces priced each: exact.
+--   kind:  solo, group or leaf (see "Weighing" below);
+--   vary:  sold by weight (everything but greens): ± percent (app_settings.weigh_margin);
+--   none:  greens: exact.
 create or replace function public.orders_before_insert()
 returns trigger
 language plpgsql security definer set search_path = public
@@ -563,10 +564,14 @@ begin
     if qty is null or qty <= 0 or qty % public.unit_step(prod.unit) <> 0 then
       raise exception 'Please check the quantity of %.', prod.name;
     end if;
+    -- Never less than the product's minimum: papaya from 1 kg (owner's rule, 2026-12-08).
+    if qty < coalesce(prod.min_qty, 0) then
+      raise exception '% starts at %. Please check your cart.', prod.name,
+        case when prod.unit = 'kg' and prod.min_qty < 1 then trim_scale(prod.min_qty * 1000) || ' g'
+             else trim_scale(prod.min_qty) || ' ' || prod.unit end;
+    end if;
     weighing := case
       when prod.kind = 'leaf' then '{}'::jsonb
-      when prod.unit = 'piece' and prod.piece_min_g is not null and prod.piece_max_g is not null
-        then jsonb_build_object('piece_min_g', prod.piece_min_g, 'piece_max_g', prod.piece_max_g)
       when prod.unit in ('kg', 'g') then jsonb_build_object('vary', margin)
       else '{}'::jsonb end;
     clean := clean || (jsonb_build_object(
@@ -575,11 +580,7 @@ begin
   end loop;
 
   new.items := clean;
-  -- A piece priced by the kilo counts at the middle of its weight (3 papayas of 700–900 g: 2.4 kg).
-  new.total_estimate := (select coalesce(sum((x ->> 'price')::numeric * case
-                             when x ? 'piece_min_g'
-                               then (x ->> 'qty')::numeric * ((x ->> 'piece_min_g')::numeric + (x ->> 'piece_max_g')::numeric) / 2000
-                             else (x ->> 'qty')::numeric end), 0)
+  new.total_estimate := (select coalesce(sum((x ->> 'price')::numeric * (x ->> 'qty')::numeric), 0)
                            from jsonb_array_elements(clean) x);
   new.created_at := now();
 
@@ -623,7 +624,7 @@ create trigger orders_check before insert on public.orders
 -- partly_delivered; "Start harvesting" then brings the rest, which can be split again. From
 -- partly_delivered, "delivered" closes the order without the rest (it isn't coming).
 --   actual:       what this delivery weighed, typed by Bharath while harvesting (kg; grams for
---                 something sold by the gram; kg for a piece priced by the kilo).
+--                 something sold by the gram).
 -- Once a split order's delivery is made, its weight moves to what's delivered, so the next delivery
 -- starts unweighed and the bill keeps both (2026-12-08):
 --   done_actual:  what the deliveries made so far weighed, of those that were weighed;
@@ -854,21 +855,21 @@ begin
 end $$;
 
 -- ─────────────────────────────────────────────────────────────
--- Starting product list (only added when the table is empty).
+-- Starting product list (only added when the table is empty). Papaya from 1 kg (owner's rule, 2026-12-08).
 -- ─────────────────────────────────────────────────────────────
-insert into public.products (name, category, unit, price, step, available, emoji, note, sort_order)
+insert into public.products (name, category, unit, price, step, available, emoji, note, sort_order, min_qty)
 select * from (values
-  ('Wood Apple',     'Fruits',     'kg',    42::numeric,  0.25::numeric, true, '🌰', 'Bael / belada hannu',          10),
-  ('Banana',         'Fruits',     'kg',    27,           0.25,          true, '🍌', 'Naturally ripened',            20),
-  ('Papaya',         'Fruits',     'kg',    34,           0.25,          true, '🍈', 'Farm-ripened',                 30),
-  ('Coconut',        'Fruits',     'kg',    57,           0.25,          true, '🥥', 'Fresh coconut',                40),
-  ('Naati Onions',   'Vegetables', 'kg',    120,          0.25,          true, '🧅', 'Country onions',               50),
-  ('Banana Stem',    'Vegetables', 'kg',    50,           0.25,          true, '🎋', 'Tender inner stem',            60),
-  ('Banana Flower',  'Vegetables', 'kg',    18,           0.25,          true, '🌺', 'Fresh banana blossom',         70),
-  ('Mushroom',       'Vegetables', 'kg',    200,          0.25,          true, '🍄', 'Fresh mushrooms',              80),
-  ('Curry Leaves',   'Greens',     'bunch', 16,           1,             true, '🌿', 'Sold per bunch (kattu)',       90),
-  ('Kopra',          'Dry Goods',  'kg',    350,          0.25,          true, '🥥', 'Dried coconut',               100)
-) as v(name, category, unit, price, step, available, emoji, note, sort_order)
+  ('Wood Apple',     'Fruits',     'kg',    42::numeric,  0.25::numeric, true, '🌰', 'Bael / belada hannu',          10, null::numeric),
+  ('Banana',         'Fruits',     'kg',    27,           0.25,          true, '🍌', 'Naturally ripened',            20, null),
+  ('Papaya',         'Fruits',     'kg',    34,           0.25,          true, '🍈', 'Farm-ripened',                 30, 1),
+  ('Coconut',        'Fruits',     'kg',    57,           0.25,          true, '🥥', 'Fresh coconut',                40, null),
+  ('Naati Onions',   'Vegetables', 'kg',    120,          0.25,          true, '🧅', 'Country onions',               50, null),
+  ('Banana Stem',    'Vegetables', 'kg',    50,           0.25,          true, '🎋', 'Tender inner stem',            60, null),
+  ('Banana Flower',  'Vegetables', 'kg',    18,           0.25,          true, '🌺', 'Fresh banana blossom',         70, null),
+  ('Mushroom',       'Vegetables', 'kg',    200,          0.25,          true, '🍄', 'Fresh mushrooms',              80, null),
+  ('Curry Leaves',   'Greens',     'bunch', 16,           1,             true, '🌿', 'Sold per bunch (kattu)',       90, null),
+  ('Kopra',          'Dry Goods',  'kg',    350,          0.25,          true, '🥥', 'Dried coconut',               100, null)
+) as v(name, category, unit, price, step, available, emoji, note, sort_order, min_qty)
 where not exists (select 1 from public.products);
 
 -- Every product's step is its unit's (the app no longer lets admins set it). Brings older rows
@@ -954,9 +955,10 @@ end $$;
 --   solo:  one big piece at a time: papaya, coconut, banana stem, banana flower;
 --   group: many at a time: bananas, wood apple, onions, mushroom, kopra;
 --   leaf:  greens, never weighed.
--- Solo and group produce sold by weight is weighed at harvest: Farm → Orders has an Actual box for
--- it, and until then the bill shows a range. Set from the names the first time this runs (anything
--- else is group, greens are leaf); later runs keep what the admins chose in Farm → Products.
+-- Solo and group produce is sold by weight (see products_sold_by_weight below) and weighed at
+-- harvest: Farm → Orders has an Actual box for it, and until then the bill shows a range. Set from
+-- the names the first time this runs (anything else is group, greens are leaf); later runs keep what
+-- the admins chose in Farm → Products.
 -- ─────────────────────────────────────────────────────────────
 do $$
 begin
@@ -971,19 +973,37 @@ begin
   end if;
 end $$;
 
--- Sold by the piece but priced by the kilo (owner's choice, 2026-12-08, e.g. papaya): the weight of one
--- piece, from–to in grams. Customers pick pieces; the shop says "₹34 per kg · about 700–900 g each",
--- and the bill shows that range until Bharath types the weighed kg at harvest. Both or neither:
--- without them, a piece is priced each and never weighed. Not for greens.
-alter table public.products add column if not exists piece_min_g int;
-alter table public.products add column if not exists piece_max_g int;
+-- No pieces priced by the kilo any more (owner's request, 2026-12-08 evening: "I don't want it piece
+-- wise, I want it gram wise only"). The weight of one piece (piece_min_g / piece_max_g, added that
+-- morning) is gone; it was never set on any product, so nothing is lost.
+alter table public.products drop constraint if exists products_piece_weight;
+alter table public.products drop column if exists piece_min_g;
+alter table public.products drop column if exists piece_max_g;
+
+-- Everything but greens is sold by weight (same request): customers pick 250 g at a time (Papaya from
+-- 1 kg), and Bharath types what it weighed at harvest. Greens (leaf) are sold by the bunch, or any
+-- other way, and never weighed. Papaya, Wood Apple and Coconut had been switched to "by the piece"
+-- that morning: they go back to the kilo at the price they had (₹ per kg before then), Papaya from
+-- 1 kg. Only rows not sold by weight change, so a re-run keeps whatever the admins set since.
+update public.products
+   set unit = 'kg', step = public.unit_step('kg'), min_qty = case when name = 'Papaya' then 1 end
+ where kind <> 'leaf' and unit not in ('kg', 'g');
 do $$
 begin
-  if not exists (select 1 from pg_constraint where conname = 'products_piece_weight') then
-    alter table public.products add constraint products_piece_weight check (
-      (piece_min_g is null and piece_max_g is null)
-      or (piece_min_g is not null and piece_max_g is not null and unit = 'piece' and kind <> 'leaf'
-          and piece_min_g between 1 and 20000 and piece_max_g between piece_min_g and 20000));
+  if not exists (select 1 from pg_constraint where conname = 'products_sold_by_weight') then
+    alter table public.products add constraint products_sold_by_weight check (kind = 'leaf' or unit in ('kg', 'g'));
+  end if;
+end $$;
+
+-- A minimum is whole steps: 1, 1.25, 1.5 kg…; 2 bunches (never 1.1 kg or half a bunch), so the
+-- shop's first "Add" is an amount an order can have. One set before this rule goes up to the next step.
+update public.products
+   set min_qty = ceil(min_qty / public.unit_step(unit)) * public.unit_step(unit)
+ where min_qty % public.unit_step(unit) <> 0;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'products_min_qty_steps') then
+    alter table public.products add constraint products_min_qty_steps check (min_qty is null or min_qty % public.unit_step(unit) = 0);
   end if;
 end $$;
 

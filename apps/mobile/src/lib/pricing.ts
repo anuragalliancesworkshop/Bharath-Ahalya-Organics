@@ -2,20 +2,19 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 // What produce costs when Bharath weighs it at harvest (his request, 2026-12-08). Customers pick
-// 500 g of bananas or 3 papayas; Bharath types what he actually picked in Farm → Orders (the Actual
-// box). Until then a weighed line is a range; after that it's exact:
-//   - sold by the kilo: the amount ± the farm's margin (500 g at ±10 %: 450–550 g);
-//   - sold by the piece but priced by the kilo: the weight of one piece × the pieces
-//     (3 papayas of 700–900 g each: 2.1–2.7 kg);
-//   - greens (leaf), and anything sold by the bunch, dozen or pack or priced each: never weighed.
+// 500 g of bananas or 1 kg of papaya; Bharath types what he actually picked in Farm → Orders (the
+// Actual box). Until then a weighed line is a range; after that it's exact:
+//   - everything but greens is sold by weight (the owner's rule, 2026-12-08: no pieces): until it's
+//     weighed, the amount ± the farm's margin (500 g at ±10 %: 450–550 g);
+//   - greens (leaf) are never weighed, and nor is anything an older order has by the piece (priced each).
 // Each order item carries how it's weighed, copied by the database when the order is placed
 // (supabase/schema.sql → orders_before_insert), so a bill never changes with the settings.
 // Every amount here is a Range in ₹, already rounded for showing: a range to whole rupees (down and
 // up), an exact amount to the paisa. So lines always add up to their totals.
 
-import { money, num, perUnit, qtyLabel } from './format';
+import { money, qtyLabel } from './format';
 import { doneQty, laterQty, nowQty, restQty, type OrderPart } from './partial';
-import type { Order, OrderItem, OrderStatus, Product } from './types';
+import type { Order, OrderItem, OrderStatus } from './types';
 
 /** The farm's ± margin before the database has the setting, and for orders from before 2026-12-08. */
 export const DEFAULT_MARGIN = 10;
@@ -40,44 +39,34 @@ export function rangeLabel(r: Range): string {
   return isExact(r) ? money(r.min) : `${money(r.min)} – ${money(r.max)}`;
 }
 
-type Weighing = { vary: number } | { pieceMin: number; pieceMax: number };
-
-/** How an order item is weighed at harvest, or null if it never is (its price is exact). */
-export function weighingOf(it: OrderItem): Weighing | null {
-  if (it.piece_min_g != null && it.piece_max_g != null) return { pieceMin: Number(it.piece_min_g), pieceMax: Number(it.piece_max_g) };
-  if (it.vary != null) return { vary: Number(it.vary) };
+/**
+ * How much an order item may weigh more or less than chosen until it's weighed at harvest, ± percent;
+ * null if it's never weighed (its price is exact).
+ */
+export function varyOf(it: OrderItem): number | null {
+  if (it.vary != null) return Number(it.vary);
   // Placed before 2026-12-08, when everything sold by weight had the Actual box.
-  if (it.kind === undefined && (it.unit === 'kg' || it.unit === 'g')) return { vary: DEFAULT_MARGIN };
+  if (it.kind === undefined && (it.unit === 'kg' || it.unit === 'g')) return DEFAULT_MARGIN;
   return null;
 }
 
-export const isWeighed = (it: OrderItem) => weighingOf(it) !== null;
-
-/** Sold by the piece, priced by the kilo: weighed in kg, counted in pieces. */
-export const weighedByPiece = (it: OrderItem) => {
-  const w = weighingOf(it);
-  return !!w && 'pieceMin' in w;
-};
+export const isWeighed = (it: OrderItem) => varyOf(it) !== null;
 
 /** What the Actual box takes: kg, or grams for something sold by the gram. */
 export const weighUnit = (it: OrderItem): 'kg' | 'g' => (it.unit === 'g' ? 'g' : 'kg');
 
-/** What `qty` of an item (in its own unit) should weigh, in weighUnit, or null if it isn't weighed. */
+/** What `qty` of an item should weigh (in its own unit: kg, or g), or null if it isn't weighed. */
 export function expectedWeight(it: OrderItem, qty: number): { min: number; max: number } | null {
-  const w = weighingOf(it);
-  if (!w) return null;
-  if ('vary' in w) return { min: qty * (1 - w.vary / 100), max: qty * (1 + w.vary / 100) };
-  return { min: (qty * w.pieceMin) / 1000, max: (qty * w.pieceMax) / 1000 };
+  const vary = varyOf(it);
+  return vary === null ? null : { min: qty * (1 - vary / 100), max: qty * (1 + vary / 100) };
 }
 
 /** ₹ for `qty` of an item (in its own unit) before it's weighed. */
 export function estimate(it: OrderItem, qty: number): Range {
   if (qty <= 0) return NONE;
   const price = Number(it.price);
-  const w = weighingOf(it);
-  if (!w) return exact(qty * price);
-  const kg = expectedWeight(it, qty)!;
-  return between(kg.min * price, kg.max * price);
+  const weight = expectedWeight(it, qty);
+  return weight ? between(weight.min * price, weight.max * price) : exact(qty * price);
 }
 
 /** ₹ for a weighed amount (kg, or grams for something sold by the gram: the price is per that). */
@@ -128,20 +117,10 @@ export const produceAmount = (order: Pick<Order, 'items' | 'status'>) => total(o
 // ── What the customer chose, against what was weighed (Bharath's request, 2026-12-08) ──
 // The bill shows the order as chosen, then as it came out after weighing, with each item's + / −.
 
-/**
- * ₹ for `qty` of an item (in its own unit) as the customer chose it, before any weighing: the
- * amount × the price; a piece priced by the kilo at the middle of its weight (as the database's
- * estimate, so only roughly: chosenIsRough).
- */
+/** ₹ for `qty` of an item (in its own unit) as the customer chose it, before any weighing: the amount × the price. */
 export function chosenAmount(it: OrderItem, qty: number = Number(it.qty)): number {
-  if (qty <= 0) return 0;
-  const w = weighingOf(it);
-  const kilos = w && 'pieceMin' in w ? (qty * (w.pieceMin + w.pieceMax)) / 2000 : qty;
-  return paise(kilos * Number(it.price));
+  return qty <= 0 ? 0 : paise(qty * Number(it.price));
 }
-
-/** The chosen ₹ is a rough one: a piece priced by the kilo, until it's weighed. */
-export const chosenIsRough = weighedByPiece;
 
 /** "+ ₹4", "− ₹10". */
 export const signedMoney = (n: number) => `${n > 0 ? '+' : '−'} ${money(Math.abs(n))}`;
@@ -194,18 +173,17 @@ export function billSum(order: Pick<Order, 'items' | 'status'>, produce: Range) 
   // Closed without the rest: only a split order's items (they all have `done`) can miss a part.
   const missed = order.status === 'delivered' ? add((it) => (it.done !== undefined ? chosenAmount(it, restQty(it)) : 0)) : 0;
   const weighing = isExact(produce) ? paise(produce.min - chosen + missed) : add((it) => weighDiff('done', it) + weighDiff('now', it));
-  return { chosen, rough: items.some(chosenIsRough), weighing, missed, weighed: items.some(hasWeight) };
+  return { chosen, weighing, missed, weighed: items.some(hasWeight) };
 }
 
 /**
  * How a line of an order or bill shows its amount: once weighed, the weight it came to, with what
  * the customer chose under it ("You chose 500 g", or "500 g of your 1 kg" for one delivery of a
- * split order). A piece priced by the kilo keeps its count, with its weight under it. Before
- * that: the amount, with weightNote.
+ * split order). Before that: the amount, with weightNote.
  */
 export function lineLabel(key: OrderPart['key'], it: OrderItem, qty: number): { qty: string; note: string | null } {
   const weight = lineWeight(key, it);
-  if (weight === null || weighedByPiece(it)) return { qty: qtyLabel(qty, it.unit), note: weightNote(key, it) };
+  if (weight === null) return { qty: qtyLabel(qty, it.unit), note: weightNote(key, it) };
   const whole = Number(it.qty);
   return {
     qty: weightLabel(weight, weighUnit(it)),
@@ -219,19 +197,10 @@ export function weightLabel(weight: number, unit: 'kg' | 'g' = 'kg'): string {
   return grams < 1000 ? `${Math.round(grams)} g` : `${Number((grams / 1000).toFixed(3))} kg`;
 }
 
-/** "about 700–900 g each", "about 1–1.5 kg each". */
-export function pieceWeightLabel(min: number, max: number): string {
-  const g = (n: number) => (n < 1000 ? `${n} g` : `${num(n / 1000)} kg`);
-  if (min === max) return `about ${g(min)} each`;
-  if (max < 1000) return `about ${min}–${max} g each`;
-  if (min >= 1000) return `about ${num(min / 1000)}–${num(max / 1000)} kg each`;
-  return `about ${g(min)} – ${g(max)} each`;
-}
-
 /**
- * The small line under an item on an order or bill: what it weighed, or how much one piece weighs
- * while it isn't weighed yet. `key`: the part of the order the line is in (plain lists: 'now', or
- * 'done' once the item came over several deliveries).
+ * The small line under an item on an order or bill that isn't shown at its weight (lineLabel): what
+ * it, or the weighed part of it, weighed; else null. `key`: the part of the order the line is in
+ * (plain lists: 'now', or 'done' once the item came over several deliveries).
  */
 export function weightNote(key: OrderPart['key'], it: OrderItem): string | null {
   const unit = weighUnit(it);
@@ -242,12 +211,8 @@ export function weightNote(key: OrderPart['key'], it: OrderItem): string | null 
     // Some deliveries went unweighed: say which part the weight is for.
     return covered >= doneQty(it) ? `Weighed ${weight}` : `${qtyLabel(covered, it.unit)} of it weighed ${weight}`;
   }
-  return itemPieceNote(it);
+  return null;
 }
-
-/** "about 700–900 g each" under a piece priced by the kilo, else null. */
-export const itemPieceNote = (it: OrderItem) =>
-  weighedByPiece(it) ? pieceWeightLabel(Number(it.piece_min_g), Number(it.piece_max_g)) : null;
 
 /**
  * What Bharath typed in the Actual box, in the box's unit (kg, or g for something sold by the gram).
@@ -268,20 +233,3 @@ export function farOff(it: OrderItem, weight: number): boolean {
   const expected = expectedWeight(it, nowQty(it));
   return !!expected && expected.max > 0 && (weight < expected.min / 2 || weight > expected.max * 2);
 }
-
-// ── Products (the shop, Farm → Products) ──
-
-type Priced = Pick<Product, 'unit' | 'price'> & Partial<Pick<Product, 'kind' | 'piece_min_g' | 'piece_max_g'>>;
-
-/** Sold by the piece but priced by the kilo: a weight of one piece is set in Farm → Products. */
-export const pricedByKilo = (p: Priced) => p.unit === 'piece' && p.kind !== 'leaf' && p.piece_min_g != null && p.piece_max_g != null;
-
-/** "per kg", "per bunch", "each"… */
-export const pricePer = (p: Priced) => (pricedByKilo(p) ? 'per kg' : perUnit(p.unit));
-
-/** "about 700–900 g each" under the price of a piece priced by the kilo, else null. */
-export const pieceNote = (p: Priced) => (pricedByKilo(p) ? pieceWeightLabel(Number(p.piece_min_g), Number(p.piece_max_g)) : null);
-
-/** A rough ₹ for `qty` in the cart: a piece priced by the kilo at the middle of its weight. */
-export const roughPrice = (p: Priced, qty: number) =>
-  pricedByKilo(p) ? (qty * (Number(p.piece_min_g) + Number(p.piece_max_g))) / 2000 * Number(p.price) : qty * Number(p.price);

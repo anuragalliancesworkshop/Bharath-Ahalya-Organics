@@ -9,15 +9,15 @@ import { FARM_POINTS, POINT_COUNT, PRODUCT_FIELDS, type Category, type DeliveryZ
 
 /**
  * Numeric columns can arrive as strings; make them numbers. A product read before the database had
- * `shown` and `points` is shown, with the farm's general points. `kind` and the weight of one piece
- * stay missing until the database has them (2026-12-08), so the product editor knows to leave them out.
+ * `shown` and `points` is shown, with the farm's general points. `kind` stays missing until the
+ * database has it (2026-12-08), so the product editor knows to leave it out.
  */
 export const toProduct = (p: Product): Product => ({
   ...p,
   price: Number(p.price),
   shown: p.shown !== false,
   points: Array.from({ length: POINT_COUNT }, (_, i) => p.points?.[i]?.trim() || FARM_POINTS[i]),
-  ...(p.piece_min_g != null && p.piece_max_g != null ? { piece_min_g: Number(p.piece_min_g), piece_max_g: Number(p.piece_max_g) } : {}),
+  ...(p.min_qty != null ? { min_qty: Number(p.min_qty) } : {}),
 });
 
 interface Source<T> {

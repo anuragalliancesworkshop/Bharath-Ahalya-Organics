@@ -18,7 +18,7 @@ import { colors, fonts, themed } from '@/theme';
  * An order: items with quantities and how it's delivered. Customers see no produce prices (only in
  * the Bill); admins (showPrices) also see each line's price, a range until it's weighed (lib/pricing.ts).
  * Once an item is weighed, its line shows the weight it came to, with "You chose 500 g" under it
- * (Bharath's request, 2026-12-08); before that, how much one piece weighs, for a piece priced by the kilo.
+ * (Bharath's request, 2026-12-08).
  * Once part of it is kept for later, the items show in parts: delivered, today, later (lib/partial.ts).
  * `editor` (the Farm tab, while harvesting) takes the items' place.
  */

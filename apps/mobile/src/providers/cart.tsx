@@ -3,9 +3,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { roughPrice } from '@/lib/pricing';
+import { lessQty, moreQty, onSteps } from '@/lib/quantity';
 import { storage } from '@/lib/storage';
-import { UNIT_STEP, type Product, type Unit } from '@/lib/types';
+import type { Product, Unit } from '@/lib/types';
 
 export interface CartLine {
   product: Product;
@@ -15,7 +15,7 @@ export interface CartLine {
 interface CartState {
   lines: CartLine[];
   count: number;
-  /** a rough ₹ (pieces priced by the kilo at the middle of their weight); not shown to customers */
+  /** ₹ at the shop's prices, before weighing; not shown to customers */
   total: number;
   qtyOf: (productId: number) => number;
   add: (product: Product) => void;
@@ -44,17 +44,6 @@ const SOLD_BY: Record<Unit, string> = {
   pack: 'by the pack',
 };
 
-/** One "+" for this product: 250 g, one bunch… (see UNIT_STEP). */
-const stepOf = (product: Product) => UNIT_STEP[product.unit] ?? 1;
-
-/** A quantity snapped to the product's steps, at least one step, and at least min_qty if set. */
-const onSteps = (qty: number, product: Product) => {
-  const step = stepOf(product);
-  const min = product.min_qty ?? 0;
-  const snapped = round(Math.max(step, Math.round(qty / step) * step));
-  return min > 0 && snapped < min ? round(Math.ceil(min / step) * step) : snapped;
-};
-
 function load(): Record<number, CartLine> {
   try {
     const raw = storage?.getItem(KEY);
@@ -77,27 +66,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items]);
 
+  // One step at a time (lib/quantity.ts); the first "Add" is the product's minimum (1 kg of papaya).
   const add = useCallback((product: Product) => {
     setDropped([]); // the "removed from your cart" notice has been seen
-    setItems((prev) => {
-      const current = prev[product.id]?.qty ?? 0;
-      const step = stepOf(product);
-      const min = product.min_qty ?? 0;
-      // First add: start at min_qty when it's larger than one step.
-      const qty = current === 0 && min > step ? round(min) : round(current + step);
-      return { ...prev, [product.id]: { product, qty } };
-    });
+    setItems((prev) => ({ ...prev, [product.id]: { product, qty: moreQty(product, prev[product.id]?.qty ?? 0) } }));
   }, []);
 
+  // Out of the cart once it would go under the minimum (or zero).
   const remove = useCallback((product: Product) => {
     setItems((prev) => {
-      const current = prev[product.id]?.qty ?? 0;
-      const step = stepOf(product);
-      const min = product.min_qty ?? 0;
-      const qty = round(current - step);
+      const qty = lessQty(product, prev[product.id]?.qty ?? 0);
       const next = { ...prev };
-      // Remove from cart entirely if qty would drop below min_qty (or zero).
-      if (qty <= 0 || (min > 0 && qty < min)) delete next[product.id];
+      if (qty <= 0) delete next[product.id];
       else next[product.id] = { product, qty };
       return next;
     });
@@ -124,11 +104,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
       for (const line of Object.values(items)) {
         const fresh = byId.get(line.product.id);
         if (!fresh || !fresh.available || !fresh.shown) dropped.push(`${line.product.name} (no longer available)`);
-        // Sold a different way now (by the piece instead of by the kg): the old amount means nothing
-        // in the new unit (4 kg isn't 4 pieces), so it comes out and the customer adds it again.
+        // Sold a different way now (by the kg instead of by the piece): the old amount means nothing
+        // in the new unit (4 pieces aren't 4 kg), so it comes out and the customer adds it again.
         else if (fresh.unit !== line.product.unit) dropped.push(`${fresh.name} (now sold ${SOLD_BY[fresh.unit]}: please add it again)`);
-        // On the product's steps: a cart saved before a rule change (0.5 bunch).
-        else next[fresh.id] = { product: fresh, qty: onSteps(line.qty, fresh) };
+        // On the product's steps and minimum: a cart saved before a rule change (0.5 bunch).
+        else next[fresh.id] = { product: fresh, qty: onSteps(fresh, line.qty) };
       }
       const changed =
         dropped.length > 0 ||
@@ -140,10 +120,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
             p.price !== was?.price ||
             p.unit !== was?.unit ||
             l.qty !== old?.qty ||
-            // how it's weighed (a weight of one piece set or changed in Farm → Products)
-            p.kind !== was?.kind ||
-            p.piece_min_g !== was?.piece_min_g ||
-            p.piece_max_g !== was?.piece_max_g
+            // its minimum (the cart's − / + read it from here) and how it's weighed
+            p.min_qty !== was?.min_qty ||
+            p.kind !== was?.kind
           );
         });
       if (changed) setItems(next);
@@ -158,7 +137,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return {
       lines,
       count: lines.length,
-      total: round(lines.reduce((sum, l) => sum + roughPrice(l.product, l.qty), 0)),
+      total: round(lines.reduce((sum, l) => sum + l.qty * Number(l.product.price), 0)),
       qtyOf: (id) => items[id]?.qty ?? 0,
       add,
       remove,

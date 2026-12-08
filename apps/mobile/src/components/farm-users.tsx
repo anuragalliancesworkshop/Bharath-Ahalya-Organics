@@ -16,12 +16,12 @@ import { Linking, Pressable, ScrollView, Text, View, type ViewStyle } from 'reac
 import { Button, Chip, Field, Loading, Notice } from '@/components/ui';
 import { feeLabel } from '@/lib/delivery';
 import { createCustomer } from '@/lib/farmAccounts';
-import { displayPhone, friendlyError, money, qtyLabel } from '@/lib/format';
+import { displayPhone, friendlyError, money, perUnit, qtyLabel } from '@/lib/format';
 import { byTerritory, cleanPincode, parsePincodes, PIN_START, territoryOf } from '@/lib/location';
 import { tenDigitPhone } from '@/lib/phoneAuth';
-import { pricePer } from '@/lib/pricing';
+import { lessQty, moreQty } from '@/lib/quantity';
 import { supabase } from '@/lib/supabase';
-import { UNIT_STEP, type Product, type Profile, type Territory } from '@/lib/types';
+import type { Product, Profile, Territory } from '@/lib/types';
 import { useCategories, useProducts, useZones } from '@/lib/useProducts';
 import { useAuth } from '@/providers/auth';
 import { colors, fonts, radius, themed } from '@/theme';
@@ -383,9 +383,10 @@ function CreateAccount({ territories, onCreated }: { territories: Territory[]; o
   // The delivery area: picked by hand, else the one named like their territory (Channapatna…).
   const area = zone ?? zones.find((z) => z.name.toLowerCase() === territory?.name.toLowerCase())?.name ?? null;
 
+  // As in the shop: one step at a time, from the product's minimum (1 kg of papaya) (lib/quantity.ts).
   const step = (p: Product, dir: 1 | -1) => {
     setMsg(null);
-    setQty((q) => ({ ...q, [p.id]: Math.max(0, Math.round(((q[p.id] ?? 0) + dir * UNIT_STEP[p.unit]) * 100) / 100) }));
+    setQty((q) => ({ ...q, [p.id]: (dir > 0 ? moreQty : lessQty)(p, q[p.id] ?? 0) }));
   };
 
   async function create() {
@@ -461,7 +462,7 @@ function CreateAccount({ territories, onCreated }: { territories: Territory[]; o
                   {p.emoji ?? '🌱'} {p.name}
                   <Text style={st.miniPrice}>
                     {'  '}
-                    {money(p.price)} {pricePer(p)}
+                    {money(p.price)} {perUnit(p.unit)}
                   </Text>
                 </Text>
                 {!p.available ? (

@@ -8,8 +8,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Linking, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { ProductThumb, Stepper } from '@/components/ui';
-import { money } from '@/lib/format';
-import { pieceNote, pricePer } from '@/lib/pricing';
+import { money, perUnit } from '@/lib/format';
+import { minNote } from '@/lib/quantity';
 import type { Product } from '@/lib/types';
 import { useCart } from '@/providers/cart';
 import { colors, fonts, radius, themed } from '@/theme';
@@ -71,9 +71,9 @@ export function ProductRow({ product, onInfo }: { product: Product; onInfo: () =
           )}
         </View>
         {/* Under the whole row, so it stays on one line beside a narrow phone's Add button */}
-        {pieceNote(product) ? (
-          <Text style={st.per} testID="piece-note">
-            {pieceNote(product)}
+        {minNote(product) ? (
+          <Text style={st.per} testID="min-note">
+            {minNote(product)}
           </Text>
         ) : null}
       </View>
@@ -82,15 +82,15 @@ export function ProductRow({ product, onInfo }: { product: Product; onInfo: () =
 }
 
 /**
- * "₹27 per kg", "₹19 per bunch"; a piece priced by the kilo (Bharath's choice, 2026-12-08) says how
- * much one weighs, on a line of its own: "₹34 per kg" / "about 700–900 g each" (`withNote`).
+ * "₹27 per kg", "₹19 per bunch"; with a minimum (Papaya, owner's rule 2026-12-08: the first Add is
+ * 1 kg), a line of its own says so: "₹34 per kg" / "Minimum 1 kg" (`withNote`).
  */
 function Price({ product, withNote = true }: { product: Product; withNote?: boolean }) {
-  const note = withNote ? pieceNote(product) : null;
+  const note = withNote ? minNote(product) : null;
   return (
     <View style={st.priceBox}>
       <Text style={st.price}>
-        {money(product.price)} <Text style={st.per}>{pricePer(product)}</Text>
+        {money(product.price)} <Text style={st.per}>{perUnit(product.unit)}</Text>
       </Text>
       {note ? <Text style={st.per}>{note}</Text> : null}
     </View>

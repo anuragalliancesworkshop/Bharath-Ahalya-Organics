@@ -7,8 +7,9 @@
 // Each item takes two lines (Bharath's request, 2026-12-08: on a phone the actual weight box and the
 // − / + didn't line up): the name and − / + first, then what was ordered and the actual weight box.
 // The − / + and the box are the same width, in one column on the right, so every item lines up.
-// Every weighed item gets the box, solo and group alike (a piece priced by the kilo is weighed in kg);
-// greens never do (his groups, 2026-12-08: lib/pricing.ts).
+// Every item but greens gets the box (owner's rule, 2026-12-08: all of it is sold by weight, papaya
+// and wood apple too); greens never do (lib/pricing.ts). So does an older order's item sold by the
+// kilo; one it has by the piece is priced each, with no box.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
@@ -16,7 +17,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { num, qtyLabel } from '@/lib/format';
 import { doneQty, laterQty, nowQty, restQty } from '@/lib/partial';
-import { expectedWeight, farOff, isExact, isWeighed, nowAmount, parseWeight, rangeLabel, total, weighUnit, weightLabel } from '@/lib/pricing';
+import { farOff, isExact, isWeighed, nowAmount, parseWeight, rangeLabel, total, weighUnit, weightLabel } from '@/lib/pricing';
 import { UNIT_STEP, type Order, type OrderItem } from '@/lib/types';
 import { colors, fonts, themed } from '@/theme';
 
@@ -150,9 +151,8 @@ function ActualWeightInput({
   const [text, setText] = useState(saved !== null ? String(saved) : '');
   const typed = text.trim() ? parseWeight(text, unit) : null;
   const dirty = text.trim() !== '' && typed !== saved;
-  // The hint: what was ordered (0.5), or for pieces about what they should weigh (≈2.4).
-  const expected = expectedWeight(item, now);
-  const hint = item.unit === unit ? num(now) : expected ? `≈${num((expected.min + expected.max) / 2)}` : '';
+  // The hint: what's going today, as chosen (0.5), in the box's unit (the item's own: kg or g).
+  const hint = num(now);
 
   // Enter and leaving the box both fire: save once. Free again when the save is over (to try again if it failed).
   const sending = useRef(false);

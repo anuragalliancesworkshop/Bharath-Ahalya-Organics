@@ -29,7 +29,7 @@ Bharath:  Start harvesting ──► short of something? − keeps it for later 
 
 What's kept back and what's delivered are stored on each item (`later`, `done`), and the database checks every change (`supabase/schema.sql` → `orders_before_update`). `lib/partial.ts` turns them into the parts both sides see.
 
-**Weighing** (Bharath's request, 2026-12-08). Every product is solo (one big piece: papaya, coconut), group (many at a time: bananas, onions) or leaf (greens). While harvesting, Bharath types what each solo or group item weighed in its Actual box (kg; "455" is read as 455 g); greens are never weighed. Until then the bill shows a range: ± the farm's margin (Farm → Settings → Weighing, 10 % to start) for produce sold by the kilo, or the weight of one piece (Farm → Products) for a piece priced by the kilo ("₹34 per kg · about 700–900 g each"). Each order item keeps how it's weighed from when it was placed. All the money sums are in `lib/pricing.ts`.
+**Weighing** (Bharath's request, 2026-12-08). Every product is solo (one big piece: papaya, coconut), group (many at a time: bananas, onions) or leaf (greens). Everything but greens is sold by weight, 250 g at a time (never by the piece: the owner's rule, 2026-12-08; the database refuses it), from a product's minimum if it has one (Papaya: 1 kg, then 1.25, 1.5…; `lib/quantity.ts`). While harvesting, Bharath types what each solo or group item weighed in its Actual box (kg; "455" is read as 455 g); greens are never weighed. Until then the bill shows a range: ± the farm's margin (Farm → Settings → Weighing, 10 % to start). Each order item keeps how it's weighed from when it was placed. All the money sums are in `lib/pricing.ts`.
 
 The Farm tab only appears for admin accounts. Making the first admin, adding more, and resetting a password: [supabase/README.md](../../supabase/README.md) → Admins.
 
@@ -150,7 +150,8 @@ src/
 │                             # location (pin codes, Google Maps links, territory matching),
 │                             # farmAccounts (an admin makes a customer's account + order, staying signed in),
 │                             # partial (partial delivery: today / later / delivered parts of an order),
-│                             # pricing (what each line and order costs: a range until it's weighed)
+│                             # pricing (what each line and order costs: a range until it's weighed),
+│                             # quantity (the cart's steps and a product's minimum: Papaya from 1 kg)
 ├── providers/                # auth (session + profile + admin flags), cart (persisted), shop (Shop tab data)
 └── theme.ts                  # brand colours (light + dark palettes, the Dark mode switch, themed()) + fonts
 e2e/                          # end-to-end tests: cdp.mjs (tiny browser driver), common.mjs (shared setup),

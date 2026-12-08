@@ -106,7 +106,8 @@ export function friendlyError(message: string | undefined): string {
   if (m.includes('duplicate key') && m.includes('categories')) return 'There’s already a category with that name.';
   if (m.includes('duplicate key') && m.includes('delivery_zones')) return 'Two delivery areas have the same name.';
   if (m.includes('products_category_fkey')) return 'This category still has products. Move or delete them first.';
-  if (m.includes('products_piece_weight')) return 'The weight of one piece is only for something sold by the piece (not greens): from and to in grams, 1 to 20000, the first no more than the second.';
+  if (m.includes('products_sold_by_weight')) return 'Everything but greens is sold by weight: choose kg (or g). Only Leaf (greens) can be sold by the bunch, piece, dozen or pack.';
+  if (m.includes('products_min_qty')) return 'The minimum order is in whole steps: 1, 1.25, 1.5 kg… or whole bunches. Leave it empty for no minimum.';
   if (m.includes('products_kind')) return 'Choose Solo, Group or Leaf.';
   if (m.includes('app_settings_weigh_margin')) return 'Enter a whole number from 0 to 50.';
   if (m.includes('pincode_check')) return 'Please enter a 6-digit pin code.';
