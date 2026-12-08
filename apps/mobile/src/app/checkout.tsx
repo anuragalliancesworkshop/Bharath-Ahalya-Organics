@@ -75,8 +75,10 @@ export default function Checkout() {
       .from('orders')
       .insert({
         user_id: session.user.id,
-        // The database fills in names, units and prices from the product list.
-        items: cart.lines.map(({ product, qty }) => ({ product_id: product.id, name: product.name, qty })),
+        // The database fills in names, units and prices from the product list. The unit is the one the
+        // cart shows: if the product is sold another way now ("2 pieces" vs kg), the order is refused,
+        // and the re-sync below takes it out of the cart with a note.
+        items: cart.lines.map(({ product, qty }) => ({ product_id: product.id, name: product.name, qty, unit: product.unit })),
         delivery_name: name.trim(),
         phone: digits,
         address: [address.trim(), area.trim()].filter(Boolean).join(', '),

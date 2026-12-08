@@ -15,6 +15,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { friendlyError } from './format';
 import { loginKind, signUpWithPhone } from './phoneAuth';
 import { supabase } from './supabase';
+import type { Unit } from './types';
 
 let helper: SupabaseClient | null = null;
 /** One for the app's lifetime, with its own storage key (supabase-js warns when two clients share one). */
@@ -31,8 +32,9 @@ export interface NewCustomer {
   name: string;
   /** 6 digits */
   pincode: string;
-  /** what they want; may be empty (just the account) */
-  items: { product_id: number; name: string; qty: number }[];
+  /** what they want; may be empty (just the account). The unit as shown: the database refuses an
+   *  amount in a unit the product isn't sold by any more. */
+  items: { product_id: number; name: string; qty: number; unit: Unit }[];
   /** the delivery area, when there are items */
   zone: string | null;
   /** false until the database has the orders' pin code column (schema.sql, 2026-12-06) */

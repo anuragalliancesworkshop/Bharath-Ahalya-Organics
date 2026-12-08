@@ -3,7 +3,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { lessQty, moreQty, onSteps } from '@/lib/quantity';
+import { qtyLabel } from '@/lib/format';
+import { leastQty, lessQty, moreQty, onSteps, underMin } from '@/lib/quantity';
 import { storage } from '@/lib/storage';
 import type { Product, Unit } from '@/lib/types';
 
@@ -107,7 +108,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         // Sold a different way now (by the kg instead of by the piece): the old amount means nothing
         // in the new unit (4 pieces aren't 4 kg), so it comes out and the customer adds it again.
         else if (fresh.unit !== line.product.unit) dropped.push(`${fresh.name} (now sold ${SOLD_BY[fresh.unit]}: please add it again)`);
-        // On the product's steps and minimum: a cart saved before a rule change (0.5 bunch).
+        // Under a minimum set since (500 g of papaya, now from 1 kg): out, with the reason, rather than
+        // doubled without a word; the next Add starts at the minimum.
+        else if (underMin(fresh, line.qty)) dropped.push(`${fresh.name} (now from ${qtyLabel(leastQty(fresh), fresh.unit)}: please add it again)`);
+        // On the product's steps: a cart saved before a rule change (0.5 bunch).
         else next[fresh.id] = { product: fresh, qty: onSteps(fresh, line.qty) };
       }
       const changed =

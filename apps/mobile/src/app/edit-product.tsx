@@ -5,7 +5,8 @@
 // /edit-product adds a new one; /edit-product?id=3 edits product 3.
 // Kind (solo, group, leaf) shows once the database has it (Bharath's request, 2026-12-08). Everything
 // but greens is sold by weight, never by the piece (owner's rule, 2026-12-08): for Solo and Group,
-// "Sold by" offers kg and g only; greens (Leaf) can be sold any way (lib/types.ts → unitsFor).
+// "Sold by" offers kg and g only; greens (Leaf) can be sold any way (lib/types.ts → unitsFor). A new
+// product put in Greens starts as Leaf, by the bunch, until Kind is tapped.
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -131,8 +132,19 @@ export default function EditProduct() {
   const byWeight = WEIGHT_UNITS.includes(form.unit);
   const step = qtyLabel(UNIT_STEP[form.unit], form.unit);
   // Solo or group: by weight. Picked while it's sold by the bunch (or the piece…): by the kg instead.
-  const pickKind = (kind: Kind) =>
+  const kindTapped = useRef(false);
+  const pickKind = (kind: Kind) => {
+    kindTapped.current = true;
     setForm((f) => ({ ...f, kind, unit: unitsFor(kind).includes(f.unit) ? f.unit : 'kg' }));
+  };
+  // A new product's kind follows its category until Kind is tapped: Greens → Leaf, by the bunch (never
+  // weighed); anything else → Group, by weight. So a new green isn't weighed by mistake.
+  const pickCategory = (name: string) =>
+    setForm((f) => {
+      if (editing || !hasKinds || kindTapped.current) return { ...f, category: name };
+      const kind: Kind = name.trim().toLowerCase() === 'greens' ? 'leaf' : 'group';
+      return { ...f, category: name, kind, unit: kind === 'leaf' ? 'bunch' : unitsFor(kind).includes(f.unit) ? f.unit : 'kg' };
+    });
 
   async function save() {
     setError(null);
@@ -241,7 +253,7 @@ export default function EditProduct() {
               ) : (
                 <View style={st.chips}>
                   {categories.map((c) => (
-                    <Chip key={c.id} label={`${c.emoji ?? ''} ${c.name}`.trim()} active={c.name === category} onPress={() => set('category', c.name)} />
+                    <Chip key={c.id} label={`${c.emoji ?? ''} ${c.name}`.trim()} active={c.name === category} onPress={() => pickCategory(c.name)} />
                   ))}
                 </View>
               )}
@@ -287,8 +299,8 @@ export default function EditProduct() {
               value={form.minQty}
               onChangeText={(v) => set('minQty', v)}
               keyboardType="decimal-pad"
-              placeholder={form.unit === 'kg' ? 'e.g. 1' : 'e.g. 2'}
-              hint={`The first Add puts this much in the cart, and customers can’t order less (papaya: 1). Leave it empty to start at ${step}.`}
+              placeholder={form.unit === 'kg' ? 'e.g. 1' : form.unit === 'g' ? 'e.g. 1000' : 'e.g. 2'}
+              hint={`The first Add puts this much in the cart, and customers can’t order less${form.unit === 'kg' ? ' (papaya: 1)' : ''}. Leave it empty to start at ${step}.`}
             />
 
             <Field label="Short note (under the name)" value={form.note} onChangeText={(v) => set('note', v)} placeholder="e.g. Naturally ripened" maxLength={60} />

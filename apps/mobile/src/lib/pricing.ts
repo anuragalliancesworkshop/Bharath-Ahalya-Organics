@@ -176,6 +176,26 @@ export function billSum(order: Pick<Order, 'items' | 'status'>, produce: Range) 
   return { chosen, weighing, missed, weighed: items.some(hasWeight) };
 }
 
+// ── One number, never a range (owner's rule, 2026-12-08: "don't show the amount varying") ──
+// Customers never see a min–max range or "may vary" note; only what they chose, or, once weighed,
+// the real amount. Farm (admin) screens still show ranges: that uncertainty is useful to Bharath.
+
+/** `range`, once it's exact (weighed); else `chosen`, what was picked for it — never a range. */
+export const settledAmount = (range: Range, chosen: number): number => (isExact(range) ? range.min : paise(chosen));
+
+/** The produce total a customer is shown: real where weighed, what they chose otherwise, never a range. */
+export function settledProduce(order: Pick<Order, 'items' | 'status'>): number {
+  const produce = produceAmount(order);
+  const sum = billSum(order, produce);
+  return paise(sum.chosen + sum.weighing - sum.missed);
+}
+
+/** What the customer owes in all: settledProduce + delivery; 0 if cancelled. */
+export function payableTotal(order: Pick<Order, 'items' | 'status' | 'delivery_fee'>): number {
+  if (order.status === 'cancelled') return 0;
+  return paise(settledProduce(order) + Number(order.delivery_fee ?? 0));
+}
+
 /**
  * How a line of an order or bill shows its amount: once weighed, the weight it came to, with what
  * the customer chose under it ("You chose 500 g", or "500 g of your 1 kg" for one delivery of a

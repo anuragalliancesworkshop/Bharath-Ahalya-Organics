@@ -404,7 +404,7 @@ function CreateAccount({ territories, onCreated }: { territories: Territory[]; o
         phone: ten,
         name: name.trim(),
         pincode,
-        items: chosen.map((p) => ({ product_id: p.id, name: p.name, qty: qty[p.id] })),
+        items: chosen.map((p) => ({ product_id: p.id, name: p.name, qty: qty[p.id], unit: p.unit })),
         zone: chosen.length ? area : null,
         orderPincode: profile?.pincode !== undefined,
       });

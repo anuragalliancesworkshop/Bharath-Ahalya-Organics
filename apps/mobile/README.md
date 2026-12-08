@@ -151,7 +151,7 @@ src/
 │                             # farmAccounts (an admin makes a customer's account + order, staying signed in),
 │                             # partial (partial delivery: today / later / delivered parts of an order),
 │                             # pricing (what each line and order costs: a range until it's weighed),
-│                             # quantity (the cart's steps and a product's minimum: Papaya from 1 kg)
+│                             # quantity (the cart's steps and a product's minimum: Papaya from 1 kg; a saved cart under a new minimum loses that item, with a note)
 ├── providers/                # auth (session + profile + admin flags), cart (persisted), shop (Shop tab data)
 └── theme.ts                  # brand colours (light + dark palettes, the Dark mode switch, themed()) + fonts
 e2e/                          # end-to-end tests: cdp.mjs (tiny browser driver), common.mjs (shared setup),

@@ -206,5 +206,12 @@ export interface Order {
   pincode?: string | null;
   /** the customer's Google Maps link when they ordered (copied by the database from their profile) */
   location_url?: string | null;
+  /**
+   * When any admin tapped "Completed" on a delivered order (owner's rule, 2026-12-08): it then
+   * leaves every admin's "Open" list, not just the one who tapped it. null while it's still
+   * delivered-but-not-dismissed, or not delivered. The database clears it again if the order
+   * leaves 'delivered' (e.g. Undo), so a re-delivery shows up to be completed again.
+   */
+  completed_at?: string | null;
   created_at: string;
 }

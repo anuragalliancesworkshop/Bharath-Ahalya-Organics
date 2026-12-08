@@ -4,9 +4,9 @@
 import { Linking } from 'react-native';
 
 import { deliveryLine } from './delivery';
-import { qtyLabel } from './format';
-import { orderParts } from './partial';
-import { isExact, produceAmount, rangeLabel } from './pricing';
+import { money, qtyLabel } from './format';
+import { orderParts, type OrderPart } from './partial';
+import { lineLabel, payableTotal } from './pricing';
 import type { Order, OrderItem, OrderStatus } from './types';
 
 /** "98765 43210", "+91 98765-43210", "098765 43210" or "919876543210" → "919876543210". Returns null if unusable. */
@@ -35,6 +35,25 @@ export function openOrderChat(number: string, order: Order, customerName?: strin
   return Linking.openURL(`https://wa.me/${number}?text=${encodeURIComponent(text)}`);
 }
 
+/**
+ * Each item as it finally came out: the weight Bharath typed once it's weighed (with "You chose …"
+ * under it if that differs), else what was chosen — never a range (owner's rule, 2026-12-08: no
+ * "may vary" anywhere a customer sees). A split order's parts (today, later…) list separately.
+ */
+function finalLines(order: Order): string {
+  const line = (it: OrderItem, qty: number, key: OrderPart['key']) => {
+    const label = lineLabel(key, it, qty);
+    return `• ${it.emoji ?? '🌱'} ${it.name} – ${label.qty}${label.note ? ` (${label.note})` : ''}`;
+  };
+  const parts = orderParts(order);
+  return parts
+    ? parts
+        .filter((p) => p.key !== 'missed') // nothing to deliver, and not charged
+        .map((p) => `${p.title}:\n${p.lines.map((l) => line(l.item, l.qty, p.key)).join('\n')}`)
+        .join('\n')
+    : order.items.map((it) => line(it, it.qty, it.done !== undefined ? 'done' : 'now')).join('\n');
+}
+
 /** Opens the customer's WhatsApp with a short status-update message for each stage. */
 export function openCustomerUpdate(order: Order, forStatus: OrderStatus) {
   const phone = normaliseWhatsApp(order.phone);
@@ -42,26 +61,23 @@ export function openCustomerUpdate(order: Order, forStatus: OrderStatus) {
   const name = order.delivery_name ?? 'there';
   const id = `#${order.id}`;
   const simpleLines = order.items.map((it) => `• ${it.emoji ?? '🌱'} ${it.name} – ${qtyLabel(it.qty, it.unit)}`).join('\n');
-  const estimate = produceAmount(order);
+  const fee = Number(order.delivery_fee ?? 0);
 
   let text: string;
   switch (forStatus) {
     case 'confirmed':
-      // A range until Bharath weighs it at harvest (lib/pricing.ts).
-      text = `Hi ${name}! 🌿 Your order ${id} has been accepted.\n\nWe'll start harvesting your fresh produce soon!\n\nYour order:\n${simpleLines}\n\n${
-        isExact(estimate)
-          ? `Estimate: ${rangeLabel(estimate)}`
-          : `Estimate: ${rangeLabel(estimate)}. Bharath will weigh your produce at harvest and update the bill in the app.`
-      }\n\n– Ahalya Organics`;
+      // Nothing weighed yet: what was chosen, as one number (never a range: owner's rule, 2026-12-08).
+      text = `Hi ${name}! 🌿 Your order ${id} has been accepted.\n\nWe'll start harvesting your fresh produce soon!\n\nYour order:\n${simpleLines}\n\nEstimated total: ${money(payableTotal(order))}${fee ? ` (incl. ${money(fee)} delivery)` : ''}\n\n– Ahalya Organics`;
       break;
     case 'harvesting':
       text = `Hi ${name}! 🌾 We have started harvesting your order ${id}. We will deliver soon!\n\n– Ahalya Organics`;
       break;
     case 'out_for_delivery':
-      text = `Hi ${name}! 🛵 Your order ${id} is out for delivery!\n\n– Ahalya Organics`;
+      // Weighed by now: these are the items, final, with the total payable (Bharath's request, 2026-12-08).
+      text = `Hi ${name}! 🛵 Your order ${id} is out for delivery!\n\nYour order:\n${finalLines(order)}\n\nTotal payable: ${money(payableTotal(order))}${fee ? ` (incl. ${money(fee)} delivery)` : ''}\n\n– Ahalya Organics`;
       break;
     case 'delivered':
-      text = `Hi ${name}! 🌿 Your order ${id} has been delivered. Thank you for ordering from Ahalya Organics! 🙏\n\n– Ahalya Organics`;
+      text = `Hi ${name}! 🌿 Your order ${id} has been delivered.\n\nYour order:\n${finalLines(order)}\n\nTotal payable: ${money(payableTotal(order))}${fee ? ` (incl. ${money(fee)} delivery)` : ''}\n\nThank you for ordering from Ahalya Organics! 🙏\n\n– Ahalya Organics`;
       break;
     default:
       text = `Hi ${name}! Your order ${id} has been updated.\n\n– Ahalya Organics`;

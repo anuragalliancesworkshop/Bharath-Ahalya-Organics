@@ -8,10 +8,10 @@
 //     chosen under it, its price and its + / −). Shown once something is weighed. A split order
 //     shows its deliveries here instead (delivered, today, later, not delivered);
 //   - the sum: you chose, + / − for the weighing, − what wasn't delivered, delivery, total.
-// Until Bharath weighs the produce at harvest, the total is a range ("₹71 – ₹92"), with a note that
-// he'll update the bill. See lib/pricing.ts.
+// Never a range or a "may vary" note (owner's rule, 2026-12-08: customers aren't shown the amount
+// varying): every amount here is one number — the real one where it's weighed, what was chosen
+// otherwise. See lib/pricing.ts → settledAmount.
 
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Logo } from '@/components/ui';
@@ -26,11 +26,9 @@ import {
   itemAmount,
   lineLabel,
   lineWeight,
-  NONE,
   partAmount,
-  plus,
   produceAmount,
-  rangeLabel,
+  settledAmount,
   signedMoney,
   total,
   weighDiff,
@@ -47,10 +45,10 @@ export function BillSheet({ order, onClose }: { order: Order; onClose: () => voi
   const cancelled = order.status === 'cancelled';
   const parts = orderParts(order);
   const produce = produceAmount(order);
-  // Everything the customer pays: not what didn't come when the order was closed; nothing if cancelled.
-  const grand = cancelled ? NONE : plus(produce, { min: fee, max: fee });
-  const unweighed = !cancelled && !isExact(grand);
   const sum = billSum(order, produce);
+  // Everything the customer pays, as one number: never a range (owner's rule, 2026-12-08). The real
+  // amount where it's weighed, else what was chosen — not what didn't come when the order was closed.
+  const payable = cancelled ? 0 : sum.chosen + sum.weighing - sum.missed + fee;
 
   // As the customer chose it: the amount × the price.
   const chosenRow = (it: OrderItem, i: number) => (
@@ -86,7 +84,7 @@ export function BillSheet({ order, onClose }: { order: Order; onClose: () => voi
         <Text style={[st.itemQty, weighed && st.weighedQty]}>{label.qty}</Text>
         <View style={st.priceCol}>
           <Text style={st.itemPrice} testID="bill-line-price">
-            {amount ? rangeLabel(amount) : ''}
+            {amount ? money(settledAmount(amount, chosenAmount(it, qty))) : ''}
           </Text>
           {diff ? (
             <Text style={[st.diff, { color: diffColor(diff) }]} testID="bill-line-diff">
@@ -142,12 +140,13 @@ export function BillSheet({ order, onClose }: { order: Order; onClose: () => voi
                 ? parts.map((p) => {
                     const missed = p.key === 'missed';
                     const amounts = p.lines.map((l) => partAmount(p.key, l.item, l.qty));
+                    const partChosen = p.lines.reduce((s, l) => s + chosenAmount(l.item, l.qty), 0);
                     return (
                       <View key={p.key} style={st.section} testID={`bill-part-${p.key}`}>
                         <View style={st.sectionHead}>
                           <Text style={[st.sectionTitle, missed && { color: colors.tomato500 }]}>{p.title}</Text>
                           <Text style={[st.sectionSub, missed && { color: colors.tomato500 }]}>
-                            {missed ? 'Not charged' : rangeLabel(total(amounts))}
+                            {missed ? 'Not charged' : money(settledAmount(total(amounts), partChosen))}
                           </Text>
                         </View>
                         {p.lines.map((l, i) => actualRow(l.item, l.qty, p.key, missed ? null : amounts[i], i))}
@@ -158,7 +157,7 @@ export function BillSheet({ order, onClose }: { order: Order; onClose: () => voi
                     <View style={st.section} testID="bill-actual">
                       <View style={st.sectionHead}>
                         <Text style={st.sectionTitle}>Actual, after weighing</Text>
-                        <Text style={st.sectionSub}>{rangeLabel(produce)}</Text>
+                        <Text style={st.sectionSub}>{money(sum.chosen + sum.weighing - sum.missed)}</Text>
                       </View>
                       {order.items.map((it, i) =>
                         // Over several deliveries, everything arrived: each item is all "done".
@@ -203,21 +202,10 @@ export function BillSheet({ order, onClose }: { order: Order; onClose: () => voi
               <View style={st.grandRow}>
                 <Text style={st.grandLabel}>TOTAL</Text>
                 <Text style={st.grandValue} testID="bill-total">
-                  {cancelled ? money(0) : rangeLabel(grand)}
+                  {money(payable)}
                 </Text>
               </View>
             </View>
-
-            {/* Until it's all weighed (Bharath's words, 2026-12-08) */}
-            {unweighed ? (
-              <View style={st.weighNote} testID="bill-weigh-note">
-                <Ionicons name="scale-outline" size={18} color={colors.forest800} />
-                <Text style={st.weighText}>
-                  Your amount may vary from {money(grand.min)} to {money(grand.max)}. Bharath will weigh your produce at harvest and
-                  update this bill as per the weight.
-                </Text>
-              </View>
-            ) : null}
 
             <Text style={st.payNote}>{cancelled ? 'Order cancelled · Nothing to pay' : 'Pay on delivery · Thank you 🌿'}</Text>
           </ScrollView>
@@ -309,17 +297,6 @@ const st = themed(() => ({
   },
   grandLabel: { fontFamily: fonts.displayBold, fontSize: 17, color: colors.forest900 },
   grandValue: { flexShrink: 1, textAlign: 'right' as const, fontFamily: fonts.displayBold, fontSize: 17, color: colors.forest900 },
-  weighNote: {
-    flexDirection: 'row' as const,
-    alignItems: 'flex-start' as const,
-    gap: 8,
-    marginHorizontal: 20,
-    marginBottom: 2,
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: colors.sage100,
-  },
-  weighText: { flex: 1, fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.forest900 },
   payNote: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft, textAlign: 'center' as const, paddingVertical: 10 },
   closeBtn: {
     marginHorizontal: 20,

@@ -3,7 +3,9 @@
 --
 -- Complete database setup. Paste this whole file into
 -- Supabase Dashboard → SQL Editor → New query → Run.
--- Safe to run more than once: it only adds what's missing and never deletes data.
+-- Safe to run more than once: it adds what's missing and keeps the farm's data. (Two one-time
+-- changes, 2026-12-08: it dropped the never-used columns for the weight of one piece, and put the
+-- products sold by the piece, other than greens, on the kilo. See "Weighing".)
 --
 -- Tables
 --   categories      – shop tiles (Vegetables, Fruits…); admins add/rename/reorder them in the app
@@ -209,6 +211,13 @@ alter table public.orders drop constraint if exists orders_status_check;
 alter table public.orders add constraint orders_status_check
   check (status in ('placed', 'confirmed', 'harvesting', 'out_for_delivery', 'partly_delivered', 'delivered', 'cancelled'));
 
+-- Delivered orders stay on every admin's shared "Open" list (so there's time to notify the customer
+-- first), until any admin taps "Completed" (owner's rule, 2026-12-08: it was a local, per-phone
+-- thing before, so one admin's phone could still show it after another's had already completed it).
+-- Cleared by orders_before_update whenever the order leaves 'delivered' (e.g. Undo), so a re-delivery
+-- shows up to be completed again.
+alter table public.orders add column if not exists completed_at timestamptz;
+
 create index if not exists orders_user_id_idx on public.orders (user_id, created_at desc);
 
 -- ─────────────────────────────────────────────────────────────
@@ -291,6 +300,21 @@ returns numeric
 language sql immutable
 as $$
   select (case p_unit when 'kg' then 0.25 when 'g' then 250 when 'litre' then 0.5 else 1 end)::numeric;
+$$;
+
+-- An amount as the app writes it (qtyLabel in apps/mobile/src/lib/format.ts), for messages:
+-- "500 g", "1.25 kg", "2 bunches", "1 dozen".
+create or replace function public.qty_label(p_qty numeric, p_unit text)
+returns text
+language sql immutable
+as $$
+  select case
+    when p_unit = 'kg' and p_qty < 1 then trim_scale(p_qty * 1000) || ' g'
+    when p_unit = 'g' and p_qty >= 1000 then trim_scale(p_qty / 1000) || ' kg'
+    when p_qty <> 1 and p_unit = 'bunch' then trim_scale(p_qty) || ' bunches'
+    when p_qty <> 1 and p_unit in ('piece', 'pack', 'litre') then trim_scale(p_qty) || ' ' || p_unit || 's'
+    else trim_scale(p_qty) || ' ' || p_unit
+  end;
 $$;
 
 -- Keep updated_at fresh
@@ -518,9 +542,9 @@ revoke all on function public.restore_account(text, text, text) from public;
 grant execute on function public.restore_account(text, text, text) to anon, authenticated;
 
 -- Every new order is checked and completed here, never trusted from the app:
--- items rebuilt from the products table (name, unit, price), quantities checked (whole
--- steps of unit_step, and at least the product's min_qty), delivery fee taken from the farm's own
--- areas and settings.
+-- items rebuilt from the products table (name, unit, price), quantities checked (in the unit the
+-- product is sold by now, whole steps of unit_step, and at least the product's min_qty), delivery
+-- fee taken from the farm's own areas and settings.
 -- Each item also keeps how it will be weighed at harvest (Bharath's request, 2026-12-08), for the
 -- bill's range until then (apps/mobile/src/lib/pricing.ts):
 --   kind:  solo, group or leaf (see "Weighing" below);
@@ -559,6 +583,13 @@ begin
     if not found or not prod.available or not prod.shown then
       raise exception 'Sorry, % is no longer available. Please check your cart.', coalesce(prod.name, item ->> 'name', 'an item');
     end if;
+    -- Sold another way since it went in the cart (by the kg, not by the piece): its amount meant
+    -- something else ("2 pieces" isn't 2 kg, 500 g isn't 500 kg), so it's added again. The app sends
+    -- the unit it showed (2026-12-08); older versions send none, and aren't checked.
+    if item ->> 'unit' is not null and item ->> 'unit' <> prod.unit then
+      raise exception '% is sold % now: please add it again.', prod.name,
+        case prod.unit when 'g' then 'by weight' else 'by the ' || prod.unit end;
+    end if;
     qty := (item ->> 'qty')::numeric;
     -- At least one step, in whole steps: 250 g, 500 g…; 1, 2 bunches… (never half a bunch).
     if qty is null or qty <= 0 or qty % public.unit_step(prod.unit) <> 0 then
@@ -566,9 +597,7 @@ begin
     end if;
     -- Never less than the product's minimum: papaya from 1 kg (owner's rule, 2026-12-08).
     if qty < coalesce(prod.min_qty, 0) then
-      raise exception '% starts at %. Please check your cart.', prod.name,
-        case when prod.unit = 'kg' and prod.min_qty < 1 then trim_scale(prod.min_qty * 1000) || ' g'
-             else trim_scale(prod.min_qty) || ' ' || prod.unit end;
+      raise exception '% starts at %. Please check your cart.', prod.name, public.qty_label(prod.min_qty, prod.unit);
     end if;
     weighing := case
       when prod.kind = 'leaf' then '{}'::jsonb
@@ -647,6 +676,13 @@ declare
   this_delivery numeric;
   kept       numeric := 0;
 begin
+  -- 0. "Completed" (orders.completed_at) only means something for a delivered order, shared across
+  -- every admin's phone. Leaving 'delivered' (e.g. Undo) clears it, so a re-delivery of the same
+  -- order shows up to be completed again, instead of vanishing from the Open list at once.
+  if new.status is distinct from 'delivered' then
+    new.completed_at := null;
+  end if;
+
   -- 1. Only `later` and `actual` can change while harvesting; everything else is locked.
   if new.items is distinct from old.items then
     if old.status <> 'harvesting' or new.status <> 'harvesting' then

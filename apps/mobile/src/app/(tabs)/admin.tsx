@@ -208,28 +208,22 @@ function OrdersAdmin() {
   const [fetching, setFetching] = useState(false);
   // Closing a partly delivered order without the rest takes two taps.
   const [confirmClose, setConfirmClose] = useState<number | null>(null);
-  // Delivered orders stay on the open list until "Completed" is tapped, so the customer can be
-  // told on WhatsApp first. A ref, so reloads (pull-down, live updates) keep them.
-  const awaitingDone = useRef(new Map<number, Order>());
 
+  // Delivered orders stay on the OPEN list, for every admin, until any admin taps "Completed"
+  // (orders.completed_at): so there's time to notify the customer first, and so one admin's phone
+  // marking it complete is seen by every other admin's phone too (owner's report, 2026-12-08: it
+  // used to be kept per-phone, so a second admin never saw it was delivered at all).
   const load = useCallback(async () => {
     setFetching(true);
     let q = supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(100);
-    if (filter === 'open') q = q.not('status', 'in', '(delivered,cancelled)');
+    if (filter === 'open') q = q.neq('status', 'cancelled').or('status.neq.delivered,completed_at.is.null');
     else if (filter !== 'all') q = q.eq('status', filter);
     const { data, error } = await q;
     setFetching(false);
     if (error) setError(friendlyError(error.message));
     else {
       setError(null);
-      const fresh = (data ?? []) as Order[];
-      if (filter === 'open') {
-        // Back in the open list (undone on another phone): no longer waiting for "Completed".
-        for (const o of fresh) awaitingDone.current.delete(o.id);
-        fresh.push(...awaitingDone.current.values());
-        fresh.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-      }
-      setOrders(fresh);
+      setOrders((data ?? []) as Order[]);
     }
   }, [filter]);
 
@@ -260,20 +254,16 @@ function OrdersAdmin() {
     setBusyId(null);
     if (error) return setError(friendlyError(error.message));
     const saved = data as Order;
-    if (saved.status === 'delivered') awaitingDone.current.set(saved.id, saved);
-    else awaitingDone.current.delete(saved.id);
-    // Cancelled leaves the open list at once; delivered waits for "Completed".
-    const gone = saved.status === 'cancelled' && filter === 'open';
+    // Cancelled leaves the open list at once; so does a delivered order once it's completed
+    // (completed_at set) — on every admin's phone, via the realtime reload, not just this one.
+    const gone = filter === 'open' && (saved.status === 'cancelled' || (saved.status === 'delivered' && !!saved.completed_at));
     setOrders((os) => (gone ? os.filter((o) => o.id !== saved.id) : os.map((o) => (o.id === saved.id ? saved : o))));
   }
   const setStatus = (order: Order, status: OrderStatus) => {
     setConfirmClose(null);
     return save(order, { status });
   };
-  const complete = (id: number) => {
-    awaitingDone.current.delete(id);
-    setOrders((os) => os.filter((o) => o.id !== id));
-  };
+  const complete = (order: Order) => save(order, { completed_at: new Date().toISOString() });
   // Partial delivery: keep `later` of one item back for another day (the database checks it).
   const keepForLater = (order: Order, index: number, later: number) => save(order, { items: withLater(order.items, index, later) });
   // Actual weight: Bharath types the real weighed amount while harvesting.
@@ -429,7 +419,8 @@ function OrdersAdmin() {
                       <Button
                         title="Completed"
                         icon="checkmark-done"
-                        onPress={() => complete(item.id)}
+                        onPress={() => complete(item)}
+                        loading={busyId === item.id}
                         disabled={busyId === item.id}
                         style={{ flex: 1, minHeight: 44 }}
                       />
@@ -481,8 +472,10 @@ function DeliveryAdmin() {
   const [error, setError] = useState<string | null>(null);
   const [zone, setZone] = useState<string | null>(null);
 
+  // Harvesting orders too, so the Summary can show either (owner's request, 2026-12-08): the zone
+  // list and its chips are still out-for-delivery only (`delivering` below).
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('orders').select('*').eq('status', 'out_for_delivery').order('created_at', { ascending: true });
+    const { data, error } = await supabase.from('orders').select('*').in('status', ['harvesting', 'out_for_delivery']).order('created_at', { ascending: true });
     if (error) setError(friendlyError(error.message));
     else { setError(null); setOrders((data ?? []) as Order[]); }
   }, []);
@@ -499,7 +492,8 @@ function DeliveryAdmin() {
 
   const sortedZones = [...zones].sort((a, b) => a.sort_order - b.sort_order);
   const isSummary = zone === '__summary__';
-  const filtered = isSummary ? [] : (zone ? orders.filter((o) => o.delivery_zone === zone) : orders);
+  const delivering = orders.filter((o) => o.status === 'out_for_delivery');
+  const filtered = isSummary ? [] : (zone ? delivering.filter((o) => o.delivery_zone === zone) : delivering);
 
   return (
     <FlatList
@@ -517,15 +511,15 @@ function DeliveryAdmin() {
       ListHeaderComponent={
         <View style={{ gap: 10 }}>
           <Text style={st.muted}>
-            {loading ? '' : orders.length === 0 ? 'No out-for-delivery orders.' : `${orders.length} order${orders.length !== 1 ? 's' : ''} out for delivery`}
+            {loading ? '' : delivering.length === 0 ? 'No out-for-delivery orders.' : `${delivering.length} order${delivering.length !== 1 ? 's' : ''} out for delivery`}
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={st.chips}>
               <Chip label="All" active={!zone} onPress={() => setZone(null)} />
               {sortedZones
-                .filter((z) => orders.some((o) => o.delivery_zone === z.name))
+                .filter((z) => delivering.some((o) => o.delivery_zone === z.name))
                 .map((z) => {
-                  const count = orders.filter((o) => o.delivery_zone === z.name).length;
+                  const count = delivering.filter((o) => o.delivery_zone === z.name).length;
                   return <Chip key={z.id} label={`${z.name} (${count})`} active={zone === z.name} onPress={() => setZone(z.name)} />;
                 })}
               <Chip label="Summary" active={isSummary} onPress={() => setZone(isSummary ? null : '__summary__')} />
@@ -575,10 +569,21 @@ function DeliveryAdmin() {
 
 /* ── Delivery summary ─────────────────────────────────── */
 
+// Harvesting (default) or out for delivery (owner's request, 2026-12-08): what's left to harvest,
+// or what's going out, combined across every order in that stage. `orders` holds both.
+const SUMMARY_FILTERS: { key: 'harvesting' | 'out_for_delivery'; label: string }[] = [
+  { key: 'harvesting', label: 'Harvesting' },
+  { key: 'out_for_delivery', label: 'Out for delivery' },
+];
+
 function DeliverySummary({ orders }: { orders: Order[] }) {
+  const [status, setStatus] = useState<'harvesting' | 'out_for_delivery'>('harvesting');
+  const [showFilter, setShowFilter] = useState(false);
+  const scoped = orders.filter((o) => o.status === status);
+
   type TotalRow = { name: string; unit: Unit; emoji: string | null; total: number };
   const totals = new Map<string, TotalRow>();
-  for (const order of orders) {
+  for (const order of scoped) {
     for (const it of order.items) {
       // What's going in this delivery: its weight once typed, for produce sold by weight.
       const now = nowQty(it);
@@ -591,12 +596,25 @@ function DeliverySummary({ orders }: { orders: Order[] }) {
     }
   }
   const rows = [...totals.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const title = status === 'harvesting' ? 'to harvest' : 'out for delivery';
 
   return (
     <View style={st.summaryCard}>
-      <Text style={st.summaryTitle}>
-        {orders.length} order{orders.length !== 1 ? 's' : ''} out for delivery today
-      </Text>
+      <View style={st.filterRow}>
+        <Text style={[st.summaryTitle, { flex: 1, marginBottom: 0 }]}>
+          {scoped.length} order{scoped.length !== 1 ? 's' : ''} {title}
+        </Text>
+        <Pressable onPress={() => setShowFilter((v) => !v)} hitSlop={8}>
+          <Text style={st.link}>Filter</Text>
+        </Pressable>
+      </View>
+      {showFilter ? (
+        <View style={st.chips}>
+          {SUMMARY_FILTERS.map((f) => (
+            <Chip key={f.key} label={f.label} active={status === f.key} onPress={() => setStatus(f.key)} />
+          ))}
+        </View>
+      ) : null}
       {rows.map((row, i) => (
         <View key={i} style={st.summaryRow}>
           <Text style={st.summaryName}>{row.emoji ?? '🌱'} {row.name}</Text>

@@ -38,5 +38,9 @@ export function onSteps(p: Sized, qty: number): number {
   return Math.max(leastQty(p), round(Math.round(qty / step) * step));
 }
 
+/** Under a minimum set since it went in the cart (500 g of papaya, now from 1 kg)? The cart takes it
+ *  out and says why (providers/cart.tsx → sync), rather than doubling it without a word. */
+export const underMin = (p: Sized, qty: number) => leastQty(p) > stepOf(p) && qty < leastQty(p);
+
 /** "Minimum 1 kg", for a product whose minimum is more than one step; else null. */
 export const minNote = (p: Sized) => (leastQty(p) > stepOf(p) ? `Minimum ${qtyLabel(leastQty(p), p.unit)}` : null);

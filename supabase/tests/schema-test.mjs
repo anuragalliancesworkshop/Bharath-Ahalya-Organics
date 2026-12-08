@@ -310,7 +310,7 @@ const newOrder = async (items) => {
   } finally { await db.exec('reset role'); }
 };
 const asAdmin = async (sql) => { await db.exec(`${as(farmer)} ${sql}`); await db.exec('reset role'); };
-const got = async (id) => (await q(`select status, items from public.orders where id = ${id}`))[0];
+const got = async (id) => (await q(`select status, items, completed_at from public.orders where id = ${id}`))[0];
 const setStatus = (id, ...statuses) => statuses.map((s) => `update public.orders set status = '${s}' where id = ${id};`).join(' ');
 // What the app sends: the items as it read them, with "later" set on some.
 const keep = (items, later) => `'${JSON.stringify(items.map((it, i) => {
@@ -512,7 +512,28 @@ ok(pk.items.map((it) => `${it.name} ${it.qty} ${it.unit}`).join(', ') === 'Papay
 await asAdmin(`update public.products set min_qty = 0.5 where name = 'Banana'`);
 try { await order(customer, { zone: 'Channapatna', items: [{ product_id: banana, qty: 0.25 }] }); ok(false, 'under a 500 g minimum rejected (expected an error)'); }
 catch (e) { ok(e.message.includes('Banana starts at 500 g'), `250 g under a 500 g minimum rejected → "${e.message}"`); }
-await asAdmin(`update public.products set min_qty = null where name = 'Banana'`);
+await asAdmin(`update public.products set min_qty = null where name = 'Banana'; update public.products set min_qty = 2 where name = 'Curry Leaves'`);
+try { await order(customer, { zone: 'Channapatna', items: [{ product_id: curry, qty: 1 }] }); ok(false, 'under a 2-bunch minimum rejected (expected an error)'); }
+catch (e) { ok(e.message.includes('Curry Leaves starts at 2 bunches.'), `1 bunch under a 2-bunch minimum rejected, in the app's words → "${e.message}"`); }
+await asAdmin(`update public.products set min_qty = null where name = 'Curry Leaves'`);
+const labels = (await q(`select public.qty_label(v.q, v.u) l from (values (0.25, 'kg'), (1, 'kg'), (1.25, 'kg'), (750, 'g'), (1250, 'g'),
+  (1, 'bunch'), (2, 'bunch'), (3, 'piece'), (1.5, 'litre'), (2, 'dozen'), (2, 'pack')) v(q, u)`)).map((r) => r.l).join(', ');
+ok(labels === '250 g, 1 kg, 1.25 kg, 750 g, 1.25 kg, 1 bunch, 2 bunches, 3 pieces, 1.5 litres, 2 dozen, 2 packs', `amounts read as in the app (qtyLabel): ${labels}`);
+// The unit the app showed (2026-12-08): an amount from a cart filled before the product changed how
+// it's sold isn't taken in the new unit ("2 pieces" of papaya as 2 kg; 500 g as 500 kg).
+const mushroom = (await q(`select id from public.products where name = 'Mushroom'`))[0].id;
+await asAdmin(`update public.products set unit = 'g', step = 250 where id = ${mushroom}`);
+for (const [items, label, match] of [
+  [[{ product_id: papaya, qty: 2, unit: 'piece' }], '"2 pieces" of papaya, now sold by the kg', 'Papaya is sold by the kg now: please add it again.'],
+  [[{ product_id: banana, qty: 0.5, unit: 'kg' }, { product_id: mushroom, qty: 0.5, unit: 'kg' }], '500 g of mushroom from before it went by the gram', 'Mushroom is sold by weight now: please add it again.'],
+  [[{ product_id: curry, qty: 1, unit: 'kg' }], 'curry leaves from a cart that had them by the kg', 'Curry Leaves is sold by the bunch now'],
+]) {
+  try { await order(customer, { zone: 'Channapatna', items }); ok(false, `${label} rejected (expected an error)`); }
+  catch (e) { ok(e.message.includes(match), `${label} rejected → "${e.message}"`); }
+}
+await asAdmin(`update public.products set unit = 'kg', step = 0.25 where id = ${mushroom}`);
+const sameUnit = await order(customer, { zone: 'Channapatna', items: [{ product_id: papaya, qty: 1, unit: 'kg' }, { product_id: curry, qty: 1, unit: 'bunch' }, { product_id: banana, qty: 0.25 }] });
+ok(sameUnit.items.map((it) => `${it.qty} ${it.unit}`).join(', ') === '1 kg, 1 bunch, 0.25 kg', `the unit the product is sold by, or none (an older app), accepted: ${sameUnit.items.map((it) => `${it.qty} ${it.unit}`).join(', ')}`);
 
 const margin = async () => (await q('select weigh_margin m from public.app_settings'))[0].m;
 ok(await margin() === 10, 'weighed produce may vary by ±10 % to start with');
@@ -565,6 +586,21 @@ const w4 = await newOrder([{ product_id: banana, qty: 0.5 }]);
 await asAdmin(`${setStatus(w4, 'confirmed', 'harvesting')} update public.orders set items = ${items((await got(w4)).items, [{ actual: 0.46 }])} where id = ${w4}; ${setStatus(w4, 'out_for_delivery', 'delivered')}`);
 wg = await got(w4);
 ok(wg.status === 'delivered' && JSON.stringify(wg.items.map(weighOf)) === '["-/-/-/0.46"]', `a plain order keeps its weight as typed (${weighOf(wg.items[0])})`);
+
+// "Completed" (completed_at): shared across every admin's phone, not kept on just one (owner's
+// report, 2026-12-08: a second admin never saw a delivered order at all).
+const w5 = await newOrder([{ product_id: banana, qty: 0.5 }]);
+await asAdmin(`${setStatus(w5, 'confirmed', 'harvesting', 'out_for_delivery', 'delivered')}`);
+ok((await got(w5)).completed_at === null, 'freshly delivered: not completed yet (stays on every admin\'s Open list)');
+await asAdmin(`update public.orders set completed_at = now() where id = ${w5}`);
+ok((await got(w5)).completed_at !== null, 'an admin taps "Completed": completed_at is set');
+await asAdmin(setStatus(w5, 'out_for_delivery')); // Undo, back off "delivered"
+ok((await got(w5)).completed_at === null, 'Undo (off "delivered") clears it: a re-delivery needs completing again');
+await asAdmin(setStatus(w5, 'delivered'));
+ok((await got(w5)).completed_at === null, 're-delivered: not completed yet, even though it was before');
+// RLS lets only admins update orders at all, so this reaches no row (not an error): nothing changes.
+await db.exec(`${as(customer)} update public.orders set completed_at = now() where id = ${w5}`); await db.exec('reset role');
+ok((await got(w5)).completed_at === null, "a customer's update reaches no row (RLS): completed_at stays null");
 
 // Re-running the schema keeps the admins' choices.
 await asAdmin(`update public.products set kind = 'solo' where name = 'Kopra'; update public.products set min_qty = null where name = 'Papaya';
