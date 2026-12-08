@@ -52,8 +52,6 @@ export default function Checkout() {
   // ₹0 until an area is picked; it updates as soon as one is.
   const fee = picked ? deliveryFee(picked, chosenTime) : 0;
   const daySlots = slotsFor(day);
-  // Area tiles all the same size: up to three to a row (two rows of two for four areas).
-  const perRow = zones.length === 4 ? 2 : Math.min(3, Math.max(1, zones.length));
 
   async function placeOrder() {
     setError(null);
@@ -135,17 +133,10 @@ export default function Checkout() {
           {zonesLoading ? (
             <Loading inline label="Loading delivery areas…" />
           ) : (
+            // One area to a row (owner's request, 2026-12-08: three across made names wrap unevenly).
             <View style={st.zoneGrid} accessibilityRole="radiogroup">
-              {rowsOf(zones, perRow).map((row, i) => (
-                <View key={i} style={st.zoneRow}>
-                  {row.map((z, j) =>
-                    z ? (
-                      <ZoneTile key={z.id} zone={z} fee={deliveryFee(z, chosenTime)} active={z.name === zone} onPress={() => setZone(z.name)} />
-                    ) : (
-                      <View key={`blank${j}`} style={st.zoneBlank} />
-                    ),
-                  )}
-                </View>
+              {zones.map((z) => (
+                <ZoneTile key={z.id} zone={z} fee={deliveryFee(z, chosenTime)} active={z.name === zone} onPress={() => setZone(z.name)} />
               ))}
             </View>
           )}
@@ -232,18 +223,7 @@ export default function Checkout() {
   );
 }
 
-/** Rows of `size`, the last one padded with blanks so every tile keeps the same width. */
-function rowsOf<T>(items: T[], size: number): (T | null)[][] {
-  const rows: (T | null)[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    const row: (T | null)[] = items.slice(i, i + size);
-    while (row.length < size) row.push(null);
-    rows.push(row);
-  }
-  return rows;
-}
-
-/** A delivery area: name over its fee (for the "When" picked), every tile the same size. */
+/** A delivery area: its name on the left, the fee (for the "When" picked) on the right, one to a row. */
 function ZoneTile({ zone, fee, active, onPress }: { zone: DeliveryZone; fee: number; active: boolean; onPress: () => void }) {
   return (
     <Pressable
@@ -251,9 +231,7 @@ function ZoneTile({ zone, fee, active, onPress }: { zone: DeliveryZone; fee: num
       accessibilityState={{ checked: active }}
       onPress={onPress}
       style={[st.zone, active && st.picked]}>
-      <Text style={st.zoneName} numberOfLines={2}>
-        {zone.name}
-      </Text>
+      <Text style={st.zoneName}>{zone.name}</Text>
       <Text style={st.zoneFee}>{feeLabel(fee)}</Text>
     </Pressable>
   );
@@ -284,22 +262,19 @@ const st = themed(() => ({
   itemQty: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest800 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   zoneGrid: { gap: 8 },
-  zoneRow: { flexDirection: 'row', gap: 8 },
   zone: {
-    flex: 1,
-    minWidth: 0,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    paddingVertical: 12,
-    paddingHorizontal: 6,
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: colors.cream300,
     backgroundColor: colors.cream50,
   },
-  zoneBlank: { flex: 1, minWidth: 0 },
-  zoneName: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.forest900, textAlign: 'center' },
+  zoneName: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest900 },
   zoneFee: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest700 },
   picked: { borderColor: colors.forest700, backgroundColor: colors.sage100 },
   option:{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.cream300, backgroundColor: colors.cream50 },

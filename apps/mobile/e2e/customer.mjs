@@ -179,7 +179,7 @@ try {
       .filter((e) => /^(Channapatna|Ramanagara|Bangalore)\\n/.test(e.innerText))
       .map((e) => { const r = e.getBoundingClientRect(); return { text: e.innerText.replace(/\\n/g, ' · '), w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) }; }))()`);
 
-  await step('Cart → Checkout: "Loading delivery areas…", area tiles all one size, nothing preselected', async () => {
+  await step('Cart → Checkout: "Loading delivery areas…", area tiles one to a row, nothing preselected', async () => {
     await page.click({ text: 'View cart' });
     await page.waitText('Bharath weighs your order');
     await sleep(300);
@@ -190,7 +190,10 @@ try {
     const tiles = await areaTiles();
     expect(tiles.length === 3, `expected 3 area tiles, found ${JSON.stringify(tiles)}`);
     expect(new Set(tiles.map((t) => t.w)).size === 1 && new Set(tiles.map((t) => t.h)).size === 1, `area tiles differ in size: ${JSON.stringify(tiles)}`);
-    expect(new Set(tiles.map((t) => t.top)).size === 1, `area tiles are not in one row: ${JSON.stringify(tiles)}`);
+    // One area to a row (owner's request, 2026-12-08: three across made names wrap unevenly), top to
+    // bottom in the order they're listed: Channapatna, Ramanagara, Bangalore.
+    expect(new Set(tiles.map((t) => t.top)).size === 3 && tiles.every((t, i) => i === 0 || t.top > tiles[i - 1].top),
+      `area tiles are not three separate rows, top to bottom: ${JSON.stringify(tiles)}`);
     const checked = await page.eval(`document.querySelectorAll('[role="radio"][aria-checked="true"]').length`);
     expect(checked === 0, `${checked} choices were preselected`);
     expect((await page.text()).includes('Delivery fee\n₹0'), 'the fee does not read ₹0 before an area is picked');
