@@ -9,13 +9,15 @@ import { BillSheet } from '@/components/bill-sheet';
 import { Card, StatusPill } from '@/components/ui';
 import { deliveryLine, feeLabel } from '@/lib/delivery';
 import { money, qtyLabel, shortDate } from '@/lib/format';
-import { actualQty, orderParts } from '@/lib/partial';
+import { orderParts, type OrderPart } from '@/lib/partial';
+import { isExact, itemAmount, partAmount, produceAmount, rangeLabel, total, weightNote, type Range } from '@/lib/pricing';
 import type { Order, OrderItem } from '@/lib/types';
 import { colors, fonts, themed } from '@/theme';
 
 /**
- * An order: items with quantities and how it's delivered. Customers see no produce prices;
- * admins (showPrices) also see each line at the price of the moment and the estimate.
+ * An order: items with quantities and how it's delivered. Customers see no produce prices (only in
+ * the Bill); admins (showPrices) also see each line's price, a range until it's weighed (lib/pricing.ts).
+ * Under an item: what it weighed, or how much one piece weighs while it isn't weighed yet.
  * Once part of it is kept for later, the items show in parts: delivered, today, later (lib/partial.ts).
  * `editor` (the Farm tab, while harvesting) takes the items' place.
  */
@@ -33,23 +35,20 @@ export function OrderCard({
   const [showBill, setShowBill] = useState(false);
   const fee = Number(order.delivery_fee ?? 0);
   const parts = orderParts(order);
-  // `useActualPrice`: for plain (non-partial) admin view, bill at the actual weight, not ordered qty.
-  const line = (it: OrderItem, qty: number, key: number, useActualPrice = false) => {
-    const actual = actualQty(it);
-    const hasActual = it.actual != null && actual !== Number(it.qty);
-    const billedQty = useActualPrice ? actual : qty;
+  const produce = produceAmount(order);
+  // `amount` null: no price on the line (not delivered: not charged).
+  const line = (it: OrderItem, qty: number, part: OrderPart['key'], amount: Range | null, key: number) => {
+    const note = weightNote(part, it);
     return (
       <View key={key} style={st.itemRow}>
         <View style={{ flex: 1 }}>
           <Text style={st.item}>
             {it.emoji ?? '🌱'} {it.name}
           </Text>
-          {hasActual ? (
-            <Text style={st.actualNote}>Actual: {qtyLabel(actual, it.unit)}</Text>
-          ) : null}
+          {note ? <Text style={st.actualNote}>{note}</Text> : null}
         </View>
         <Text style={st.qty}>{qtyLabel(qty, it.unit)}</Text>
-        {showPrices ? <Text style={st.itemPrice}>{money(billedQty * it.price)}</Text> : null}
+        {showPrices ? <Text style={st.itemPrice}>{amount ? rangeLabel(amount) : ''}</Text> : null}
       </View>
     );
   };
@@ -71,21 +70,27 @@ export function OrderCard({
       {editor ??
         (parts ? (
           <View style={{ gap: 12 }}>
-            {parts.map((p) => (
-              <View key={p.key} style={{ gap: 4 }} testID={`order-part-${p.key}`}>
-                <View style={st.partHead}>
-                  <Text style={[st.partTitle, p.key === 'missed' && { color: colors.tomato500 }]}>{p.title}</Text>
-                  {showPrices ? (
-                    <Text style={st.itemPrice}>≈ {money(p.lines.reduce((sum, l) => sum + l.qty * l.item.price, 0))}</Text>
-                  ) : null}
+            {parts.map((p) => {
+              const missed = p.key === 'missed';
+              const amounts = p.lines.map((l) => partAmount(p.key, l.item, l.qty));
+              return (
+                <View key={p.key} style={{ gap: 4 }} testID={`order-part-${p.key}`}>
+                  <View style={st.partHead}>
+                    <Text style={[st.partTitle, missed && { color: colors.tomato500 }]}>{p.title}</Text>
+                    {showPrices ? <Text style={st.itemPrice}>{missed ? 'Not charged' : rangeLabel(total(amounts))}</Text> : null}
+                  </View>
+                  {p.lines.map((l, i) => line(l.item, l.qty, p.key, missed ? null : amounts[i], i))}
+                  {p.note && !showPrices ? <Text style={st.partNote}>{p.note}</Text> : null}
                 </View>
-                {p.lines.map((l, i) => line(l.item, l.qty, i))}
-                {p.note && !showPrices ? <Text style={st.partNote}>{p.note}</Text> : null}
-              </View>
-            ))}
+              );
+            })}
           </View>
         ) : (
-          <View style={{ gap: 4 }}>{order.items.map((it, i) => line(it, it.qty, i, true))}</View>
+          <View style={{ gap: 4 }}>
+            {order.items.map((it, i) =>
+              line(it, it.qty, it.done !== undefined ? 'done' : 'now', itemAmount(it, order.status === 'cancelled' ? 'placed' : order.status), i),
+            )}
+          </View>
         ))}
       <View style={st.foot}>
         <View style={st.delivery}>
@@ -93,9 +98,11 @@ export function OrderCard({
           <Text style={st.deliveryText}>{deliveryLine(order)}</Text>
           <Text style={st.fee}>{feeLabel(fee)}</Text>
         </View>
-        {showPrices ? (
+        {showPrices && order.status !== 'cancelled' ? (
           <Text style={st.estimate}>
-            Produce ≈ {money(order.items.reduce((s, it) => s + actualQty(it) * Number(it.price), 0))} at listed prices{fee ? ` + ${money(fee)} delivery` : ''}
+            Produce {rangeLabel(produce)}
+            {fee ? ` + ${money(fee)} delivery` : ''}
+            {isExact(produce) ? '' : ', until it’s weighed'}
           </Text>
         ) : null}
       </View>

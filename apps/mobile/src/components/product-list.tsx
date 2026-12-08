@@ -8,7 +8,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Linking, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { ProductThumb, Stepper } from '@/components/ui';
-import { money, perUnit } from '@/lib/format';
+import { money } from '@/lib/format';
+import { pieceNote, pricePer } from '@/lib/pricing';
 import type { Product } from '@/lib/types';
 import { useCart } from '@/providers/cart';
 import { colors, fonts, radius, themed } from '@/theme';
@@ -60,9 +61,7 @@ export function ProductRow({ product, onInfo }: { product: Product; onInfo: () =
           </Text>
         ) : null}
         <View style={st.buyRow}>
-          <Text style={st.price}>
-            {money(product.price)} <Text style={st.per}>{perUnit(product.unit)}</Text>
-          </Text>
+          <Price product={product} withNote={false} />
           {out ? (
             <View style={st.outPill}>
               <Text style={st.outText}>Out of stock</Text>
@@ -71,7 +70,29 @@ export function ProductRow({ product, onInfo }: { product: Product; onInfo: () =
             <Stepper qty={qty} unit={product.unit} onAdd={() => cart.add(product)} onRemove={() => cart.remove(product)} />
           )}
         </View>
+        {/* Under the whole row, so it stays on one line beside a narrow phone's Add button */}
+        {pieceNote(product) ? (
+          <Text style={st.per} testID="piece-note">
+            {pieceNote(product)}
+          </Text>
+        ) : null}
       </View>
+    </View>
+  );
+}
+
+/**
+ * "₹27 per kg", "₹19 per bunch"; a piece priced by the kilo (Bharath's choice, 2026-12-08) says how
+ * much one weighs, on a line of its own: "₹34 per kg" / "about 700–900 g each" (`withNote`).
+ */
+function Price({ product, withNote = true }: { product: Product; withNote?: boolean }) {
+  const note = withNote ? pieceNote(product) : null;
+  return (
+    <View style={st.priceBox}>
+      <Text style={st.price}>
+        {money(product.price)} <Text style={st.per}>{pricePer(product)}</Text>
+      </Text>
+      {note ? <Text style={st.per}>{note}</Text> : null}
     </View>
   );
 }
@@ -99,9 +120,7 @@ export function ProductInfo({
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={st.sheetName}>{product.name}</Text>
                 {product.note ? <Text style={st.note}>{product.note}</Text> : null}
-                <Text style={st.price}>
-                  {money(product.price)} <Text style={st.per}>{perUnit(product.unit)}</Text>
-                </Text>
+                <Price product={product} />
               </View>
               <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
                 <Ionicons name="close" size={24} color={colors.forest800} />
@@ -156,7 +175,8 @@ const st = themed(() => ({
   name: { fontFamily: fonts.displayBold, fontSize: 17, lineHeight: 22, color: colors.forest900 },
   note: { fontFamily: fonts.body, fontSize: 13, color: colors.inkSoft },
   buyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 },
-  price: { flexShrink: 1, fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest800 },
+  priceBox: { flexShrink: 1, gap: 1 },
+  price: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.forest800 },
   per: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
   outPill: { backgroundColor: colors.cream200, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill },
   outText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.soil500 },

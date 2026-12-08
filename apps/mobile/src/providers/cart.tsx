@@ -3,8 +3,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { roughPrice } from '@/lib/pricing';
 import { storage } from '@/lib/storage';
-import { UNIT_STEP, type Product } from '@/lib/types';
+import { UNIT_STEP, type Product, type Unit } from '@/lib/types';
 
 export interface CartLine {
   product: Product;
@@ -14,6 +15,7 @@ export interface CartLine {
 interface CartState {
   lines: CartLine[];
   count: number;
+  /** a rough ₹ (pieces priced by the kilo at the middle of their weight); not shown to customers */
   total: number;
   qtyOf: (productId: number) => number;
   add: (product: Product) => void;
@@ -22,7 +24,7 @@ interface CartState {
   clear: () => void;
   /** Refresh prices/stock from the latest product list; drops items that are no longer available. Returns names dropped. */
   sync: (products: Product[]) => string[];
-  /** names the last sync dropped (out of stock or removed), to tell the customer */
+  /** what the last sync took out of the cart, each with its reason ("Papaya (no longer available)"), to tell the customer */
   dropped: string[];
 }
 
@@ -30,6 +32,17 @@ const KEY = 'ahalya-cart-v1';
 const CartContext = createContext<CartState | null>(null);
 
 const round = (n: number) => Math.round(n * 100) / 100;
+
+/** How each unit is sold, for the notice when a product's unit changes. */
+const SOLD_BY: Record<Unit, string> = {
+  kg: 'by the kg',
+  g: 'by weight',
+  bunch: 'by the bunch',
+  dozen: 'by the dozen',
+  piece: 'by the piece',
+  litre: 'by the litre',
+  pack: 'by the pack',
+};
 
 /** One "+" for this product: 250 g, one bunch… (see UNIT_STEP). */
 const stepOf = (product: Product) => UNIT_STEP[product.unit] ?? 1;
@@ -110,15 +123,28 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const next: Record<number, CartLine> = {};
       for (const line of Object.values(items)) {
         const fresh = byId.get(line.product.id);
-        if (!fresh || !fresh.available || !fresh.shown) dropped.push(line.product.name);
-        // On the product's steps: a cart saved before a rule change (0.5 bunch) or a unit change.
+        if (!fresh || !fresh.available || !fresh.shown) dropped.push(`${line.product.name} (no longer available)`);
+        // Sold a different way now (by the piece instead of by the kg): the old amount means nothing
+        // in the new unit (4 kg isn't 4 pieces), so it comes out and the customer adds it again.
+        else if (fresh.unit !== line.product.unit) dropped.push(`${fresh.name} (now sold ${SOLD_BY[fresh.unit]}: please add it again)`);
+        // On the product's steps: a cart saved before a rule change (0.5 bunch).
         else next[fresh.id] = { product: fresh, qty: onSteps(line.qty, fresh) };
       }
       const changed =
         dropped.length > 0 ||
         Object.values(next).some((l) => {
           const old = items[l.product.id];
-          return l.product.price !== old?.product.price || l.product.unit !== old?.product.unit || l.qty !== old?.qty;
+          const p = l.product;
+          const was = old?.product;
+          return (
+            p.price !== was?.price ||
+            p.unit !== was?.unit ||
+            l.qty !== old?.qty ||
+            // how it's weighed (a weight of one piece set or changed in Farm → Products)
+            p.kind !== was?.kind ||
+            p.piece_min_g !== was?.piece_min_g ||
+            p.piece_max_g !== was?.piece_max_g
+          );
         });
       if (changed) setItems(next);
       if (dropped.length) setDropped(dropped);
@@ -132,7 +158,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return {
       lines,
       count: lines.length,
-      total: round(lines.reduce((sum, l) => sum + l.qty * Number(l.product.price), 0)),
+      total: round(lines.reduce((sum, l) => sum + roughPrice(l.product, l.qty), 0)),
       qtyOf: (id) => items[id]?.qty ?? 0,
       add,
       remove,

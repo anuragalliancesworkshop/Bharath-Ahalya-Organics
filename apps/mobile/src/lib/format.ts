@@ -1,7 +1,10 @@
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
-import type { OrderStatus, Unit } from './types';
+import type { Kind, OrderStatus, Unit } from './types';
+
+/** Bharath's three kinds of produce (2026-12-08), as Farm → Products shows them. */
+export const KIND_LABEL: Record<Kind, string> = { solo: 'Solo', group: 'Group', leaf: 'Leaf' };
 
 /** ₹1,250 or ₹62.50, with Indian digit grouping. */
 export function money(n: number): string {
@@ -103,6 +106,9 @@ export function friendlyError(message: string | undefined): string {
   if (m.includes('duplicate key') && m.includes('categories')) return 'There’s already a category with that name.';
   if (m.includes('duplicate key') && m.includes('delivery_zones')) return 'Two delivery areas have the same name.';
   if (m.includes('products_category_fkey')) return 'This category still has products. Move or delete them first.';
+  if (m.includes('products_piece_weight')) return 'The weight of one piece is only for something sold by the piece (not greens): from and to in grams, 1 to 20000, the first no more than the second.';
+  if (m.includes('products_kind')) return 'Choose Solo, Group or Leaf.';
+  if (m.includes('app_settings_weigh_margin')) return 'Enter a whole number from 0 to 50.';
   if (m.includes('pincode_check')) return 'Please enter a 6-digit pin code.';
   if (m.includes('location_url_check')) return 'That isn’t a Google Maps link. In Google Maps: Share → Copy link, then paste it here.';
   if (m.includes('territories_name_key')) return 'There’s already a territory with that name.';

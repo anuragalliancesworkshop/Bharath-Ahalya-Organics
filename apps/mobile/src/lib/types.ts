@@ -13,6 +13,14 @@ export type Unit = (typeof UNITS)[number];
  */
 export const UNIT_STEP: Record<Unit, number> = { kg: 0.25, g: 250, bunch: 1, dozen: 1, piece: 1, litre: 0.5, pack: 1 };
 
+/**
+ * Bharath's three kinds of produce (2026-12-08): solo, one big piece at a time (papaya, coconut);
+ * group, many at a time (bananas, onions, mushroom); leaf, greens, never weighed. Solo and group
+ * produce sold by weight is weighed at harvest (lib/pricing.ts).
+ */
+export const KINDS = ['solo', 'group', 'leaf'] as const;
+export type Kind = (typeof KINDS)[number];
+
 export interface Product {
   id: number;
   name: string;
@@ -32,6 +40,14 @@ export interface Product {
   sort_order: number;
   /** minimum order quantity: customers can't order less (null = no minimum beyond one step) */
   min_qty?: number | null;
+  /** solo, group or leaf. Undefined until the database has the column (2026-12-08). */
+  kind?: Kind;
+  /**
+   * Sold by the piece but priced by the kilo: the weight of one piece in grams, from–to (both or
+   * neither). Then `price` is per kg. Undefined until the database has the columns.
+   */
+  piece_min_g?: number | null;
+  piece_max_g?: number | null;
 }
 
 /**
@@ -116,11 +132,26 @@ export interface OrderItem {
   later?: number;
   done?: number;
   /**
-   * Actual measured weight/qty for this delivery round (Bharath's request, 2026-12-07): set
-   * by the admin while harvesting when the real weight differs from what was ordered.
-   * Shown to the customer on their order and used for the bill price.
+   * What this delivery weighed (Bharath's request, 2026-12-07), typed by an admin while harvesting:
+   * kg (grams for something sold by the gram; kg for a piece priced by the kilo). The bill uses it.
    */
   actual?: number;
+  /**
+   * Set by the database once a split order's delivery is made (2026-12-08): what the deliveries so
+   * far weighed, of those that were weighed, and how much of `done` that covers (in `unit`).
+   */
+  done_actual?: number;
+  done_weighed?: number;
+  /**
+   * How it's weighed, copied from the product when the order was placed (lib/pricing.ts). Orders from
+   * before 2026-12-08 have none of these.
+   */
+  kind?: Kind;
+  /** sold by the kilo: may weigh ± this percent until weighed */
+  vary?: number;
+  /** sold by the piece, priced by the kilo: the weight of one piece in grams */
+  piece_min_g?: number;
+  piece_max_g?: number;
 }
 
 export const ORDER_STATUSES = [
@@ -152,6 +183,8 @@ export interface AppSettings {
   harvest_place: string | null;
   /** a Google Maps link to the harvest place (https://), opened from the ⓘ info. Undefined until the database has the column. */
   harvest_map_url?: string | null;
+  /** produce sold by the kilo may weigh ± this percent until it's weighed (0–50). Undefined until the database has the column. */
+  weigh_margin?: number;
 }
 
 export interface Order {

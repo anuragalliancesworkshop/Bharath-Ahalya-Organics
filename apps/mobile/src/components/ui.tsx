@@ -204,13 +204,19 @@ export function Stepper({
     );
   }
   return (
+    // The whole end of the pill is the button, not just the small circle: browsers ignore hitSlop,
+    // so on a phone a finger landing just beside a 30 px circle did nothing (owner's report, 2026-12-08).
     <View style={s.stepper}>
-      <Pressable accessibilityLabel="Less" onPress={onRemove} hitSlop={8} style={s.stepBtn}>
-        <Ionicons name="remove" size={18} color={colors.forest800} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Less" onPress={onRemove} hitSlop={4} style={s.stepHit}>
+        <View style={s.stepBtn}>
+          <Ionicons name="remove" size={18} color={colors.forest800} />
+        </View>
       </Pressable>
       <Text style={s.stepQty}>{qtyLabel(qty, unit)}</Text>
-      <Pressable accessibilityLabel="More" onPress={onAdd} hitSlop={8} style={s.stepBtn}>
-        <Ionicons name="add" size={18} color={colors.forest800} />
+      <Pressable accessibilityRole="button" accessibilityLabel="More" onPress={onAdd} hitSlop={4} style={s.stepHit}>
+        <View style={s.stepBtn}>
+          <Ionicons name="add" size={18} color={colors.forest800} />
+        </View>
       </Pressable>
     </View>
   );
@@ -293,9 +299,12 @@ export const s = themed(() => ({
   noticeText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 19 },
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.forest800, paddingHorizontal: 14, height: 38, borderRadius: radius.pill },
   addText: { fontFamily: fonts.bodyBold, color: colors.cream50, fontSize: 14 },
-  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.sage100, borderRadius: radius.pill, height: 38, paddingHorizontal: 4 },
+  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.sage100, borderRadius: radius.pill, height: 38 },
+  // 40 × 46: wider than the circle and a little taller than the pill (the negative margin keeps the pill 38 high).
+  stepHit: { width: 40, height: 46, marginVertical: -4, alignItems: 'center', justifyContent: 'center' },
   stepBtn: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cream50 },
-  stepQty: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest900, minWidth: 64, textAlign: 'center' },
+  // 52 + two 40 px ends: the pill is as wide as before the bigger buttons (132 px).
+  stepQty: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest900, minWidth: 52, textAlign: 'center' },
   thumb: { backgroundColor: colors.sage100, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   pill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
   pillText: { fontFamily: fonts.bodyBold, fontSize: 12 },

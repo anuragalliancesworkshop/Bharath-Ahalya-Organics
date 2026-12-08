@@ -16,9 +16,10 @@ import { Linking, Pressable, ScrollView, Text, View, type ViewStyle } from 'reac
 import { Button, Chip, Field, Loading, Notice } from '@/components/ui';
 import { feeLabel } from '@/lib/delivery';
 import { createCustomer } from '@/lib/farmAccounts';
-import { displayPhone, friendlyError, money, perUnit, qtyLabel } from '@/lib/format';
+import { displayPhone, friendlyError, money, qtyLabel } from '@/lib/format';
 import { byTerritory, cleanPincode, parsePincodes, PIN_START, territoryOf } from '@/lib/location';
 import { tenDigitPhone } from '@/lib/phoneAuth';
+import { pricePer } from '@/lib/pricing';
 import { supabase } from '@/lib/supabase';
 import { UNIT_STEP, type Product, type Profile, type Territory } from '@/lib/types';
 import { useCategories, useProducts, useZones } from '@/lib/useProducts';
@@ -460,7 +461,7 @@ function CreateAccount({ territories, onCreated }: { territories: Territory[]; o
                   {p.emoji ?? '🌱'} {p.name}
                   <Text style={st.miniPrice}>
                     {'  '}
-                    {money(p.price)} {perUnit(p.unit)}
+                    {money(p.price)} {pricePer(p)}
                   </Text>
                 </Text>
                 {!p.available ? (

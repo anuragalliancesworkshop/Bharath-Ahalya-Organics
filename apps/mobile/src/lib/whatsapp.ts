@@ -4,8 +4,9 @@
 import { Linking } from 'react-native';
 
 import { deliveryLine } from './delivery';
-import { money, qtyLabel } from './format';
+import { qtyLabel } from './format';
 import { orderParts } from './partial';
+import { isExact, produceAmount, rangeLabel } from './pricing';
 import type { Order, OrderItem, OrderStatus } from './types';
 
 /** "98765 43210", "+91 98765-43210", "098765 43210" or "919876543210" → "919876543210". Returns null if unusable. */
@@ -41,11 +42,17 @@ export function openCustomerUpdate(order: Order, forStatus: OrderStatus) {
   const name = order.delivery_name ?? 'there';
   const id = `#${order.id}`;
   const simpleLines = order.items.map((it) => `• ${it.emoji ?? '🌱'} ${it.name} – ${qtyLabel(it.qty, it.unit)}`).join('\n');
+  const estimate = produceAmount(order);
 
   let text: string;
   switch (forStatus) {
     case 'confirmed':
-      text = `Hi ${name}! 🌿 Your order ${id} has been accepted.\n\nWe'll start harvesting your fresh produce soon!\n\nYour order:\n${simpleLines}\n\nEstimate: ${money(Number(order.total_estimate))}\n\n– Ahalya Organics`;
+      // A range until Bharath weighs it at harvest (lib/pricing.ts).
+      text = `Hi ${name}! 🌿 Your order ${id} has been accepted.\n\nWe'll start harvesting your fresh produce soon!\n\nYour order:\n${simpleLines}\n\n${
+        isExact(estimate)
+          ? `Estimate: ${rangeLabel(estimate)}`
+          : `Estimate: ${rangeLabel(estimate)}. Bharath will weigh your produce at harvest and update the bill in the app.`
+      }\n\n– Ahalya Organics`;
       break;
     case 'harvesting':
       text = `Hi ${name}! 🌾 We have started harvesting your order ${id}. We will deliver soon!\n\n– Ahalya Organics`;

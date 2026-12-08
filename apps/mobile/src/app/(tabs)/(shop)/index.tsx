@@ -80,7 +80,7 @@ export default function ShopHome() {
           <View style={{ gap: 12 }}>
             {shop.error ? <Notice text={shop.error} /> : null}
             {shop.dropped.length ? (
-              <Notice tone="info" text={`Removed from your cart (no longer available): ${shop.dropped.join(', ')}`} />
+              <Notice tone="info" text={`Removed from your cart: ${shop.dropped.join(', ')}`} />
             ) : null}
             {!shop.loading && tiles.length ? (
               <>

@@ -28,8 +28,9 @@ import { UsersAdmin } from '@/components/farm-users';
 import { HarvestEditor } from '@/components/harvest-editor';
 import { OrderCard } from '@/components/order-card';
 import { Button, Card, Chip, Empty, Field, Header, Loading, Notice, ProductThumb, Screen } from '@/components/ui';
-import { actionLabel, displayPhone, friendlyError, nextStatus, prevStatus, perUnit, qtyLabel, statusInfo } from '@/lib/format';
-import { actualQty, withActual, withLater } from '@/lib/partial';
+import { actionLabel, displayPhone, friendlyError, KIND_LABEL, nextStatus, num, prevStatus, qtyLabel, statusInfo } from '@/lib/format';
+import { nowQty, withActual, withLater } from '@/lib/partial';
+import { DEFAULT_MARGIN, isWeighed, pricePer, weighedByPiece } from '@/lib/pricing';
 import { tenDigitPhone } from '@/lib/phoneAuth';
 import { liveTopic, supabase } from '@/lib/supabase';
 import {
@@ -578,7 +579,11 @@ function DeliverySummary({ orders }: { orders: Order[] }) {
   const totals = new Map<string, TotalRow>();
   for (const order of orders) {
     for (const it of order.items) {
-      const qty = actualQty(it);
+      // What's going in this delivery: its weight once typed, for produce sold by the kilo (a piece
+      // priced by the kilo still counts in pieces, its weight being in kg).
+      const now = nowQty(it);
+      if (now <= 0) continue;
+      const qty = it.actual != null && isWeighed(it) && !weighedByPiece(it) ? Number(it.actual) : now;
       const key = `${it.name}__${it.unit}`;
       const existing = totals.get(key);
       if (existing) existing.total += qty;
@@ -720,6 +725,7 @@ function ProductAdminRow({
           </Text>
           <Text style={st.muted}>
             {product.category}
+            {product.kind ? `  ·  ${KIND_LABEL[product.kind]}` : null}
             {shown ? null : <Text style={st.hiddenTag}>{'  ·  '}Hidden from the shop</Text>}
           </Text>
         </View>
@@ -737,7 +743,7 @@ function ProductAdminRow({
             editable={!busy}
             accessibilityLabel={`Price of ${product.name}`}
           />
-          <Text style={st.muted}>{perUnit(product.unit)}</Text>
+          <Text style={st.muted}>{pricePer(product)}</Text>
         </View>
         <View style={st.stockRow}>
           {busy ? (
@@ -1025,6 +1031,8 @@ function SettingsAdmin() {
     <ScrollView style={scrollArea} contentContainerStyle={st.list} keyboardShouldPersistTaps="handled">
       {loaded ? <ContactCard settings={settings} onSaved={reload} /> : <Loading label="Loading settings…" />}
       {loaded ? <DeliveryCard /> : null}
+      {/* Once the database has the setting (2026-12-08) */}
+      {loaded && settings.weigh_margin !== undefined ? <WeighCard margin={settings.weigh_margin} onSaved={reload} /> : null}
       <AdminsCard />
       <Card style={{ gap: 14 }}>
         <Text style={st.cardTitle}>My password</Text>
@@ -1145,6 +1153,53 @@ function ContactCard({ settings, onSaved }: { settings: AppSettings; onSaved: ()
           hint="In Google Maps: Share → Copy link. Customers open it from the ⓘ info; the website links to it too."
         />
       ) : null}
+      {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
+      <Button title={saving ? 'Saving…' : 'Save'} onPress={save} loading={saving} />
+    </Card>
+  );
+}
+
+/**
+ * How much produce sold by the kilo may weigh more or less than ordered, until it's weighed at harvest
+ * (owner's choice, 2026-12-08: ±10 % for everything). The bill shows it as a range. Each order keeps
+ * the value it was placed with.
+ */
+function WeighCard({ margin, onSaved }: { margin: number; onSaved: () => Promise<void> }) {
+  const [value, setValue] = useState(String(margin ?? DEFAULT_MARGIN));
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<Msg>(null);
+  const n = Number(value.trim());
+  const valid = value.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 50;
+  // An example the farmer knows: 500 g of bananas.
+  const example = valid ? `500 g of bananas shows as ${num(500 * (1 - n / 100))}–${num(500 * (1 + n / 100))} g` : null;
+
+  async function save() {
+    setMsg(null);
+    if (!valid) return setMsg({ tone: 'error', text: 'Enter a whole number from 0 to 50.' });
+    setSaving(true);
+    const { error } = await supabase.from('app_settings').update({ weigh_margin: n }).eq('id', 1);
+    setSaving(false);
+    if (error) return setMsg({ tone: 'error', text: friendlyError(error.message) });
+    await onSaved();
+    setMsg({ tone: 'success', text: 'Saved. New orders use it; orders already placed keep theirs.' });
+  }
+
+  return (
+    <Card style={{ gap: 14 }}>
+      <Text style={st.cardTitle}>Weighing</Text>
+      <Text style={st.muted}>
+        Until you weigh it at harvest (the Actual box in Orders), the bill shows produce sold by the kilo as a range. Pieces
+        priced by the kilo use the weight of one piece instead, set in Products. Greens are never weighed.
+      </Text>
+      <Field
+        label="Weight may vary by (± %)"
+        value={value}
+        onChangeText={(v) => setValue(v.replace(/[^0-9]/g, ''))}
+        keyboardType="number-pad"
+        maxLength={2}
+        placeholder="e.g. 10"
+        hint={example ? `${example} until it’s weighed.` : '0 to 50.'}
+      />
       {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
       <Button title={saving ? 'Saving…' : 'Save'} onPress={save} loading={saving} />
     </Card>

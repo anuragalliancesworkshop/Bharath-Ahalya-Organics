@@ -20,21 +20,22 @@ export const nowQty = (it: OrderItem) => round(Number(it.qty) - doneQty(it) - la
 /** Not delivered yet. */
 export const restQty = (it: OrderItem) => round(Number(it.qty) - doneQty(it));
 
-/** The items with `index` keeping `later` back (0 = none), as the database expects them. */
+/**
+ * The items with `index` keeping `later` back (0 = none), as the database expects them. Its typed
+ * weight goes too: it was for a different amount, so it's weighed again (lib/pricing.ts).
+ */
 export function withLater(items: OrderItem[], index: number, later: number): OrderItem[] {
   return items.map((it, i) => {
     if (i !== index) return it;
     const next = { ...it };
     if (later > 0) next.later = round(later);
     else delete next.later;
+    delete next.actual;
     return next;
   });
 }
 
-/** Effective qty for billing: the actual weighed amount, or the ordered qty if not set. */
-export const actualQty = (it: OrderItem) => Number(it.actual ?? it.qty);
-
-/** The items with `index` using `actual` weight (null = remove the override). */
+/** The items with `index` weighing `actual` in this delivery (null = not weighed): see lib/pricing.ts. */
 export function withActual(items: OrderItem[], index: number, actual: number | null): OrderItem[] {
   return items.map((it, i) => {
     if (i !== index) return it;

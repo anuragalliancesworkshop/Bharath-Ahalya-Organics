@@ -232,6 +232,17 @@ alter table public.app_settings add column if not exists harvest_place text;
 -- delivery; now each area has its own (delivery_zones.scheduled_fee). Kept so app versions from
 -- before that still load; it can be dropped once they're gone.
 alter table public.app_settings add column if not exists scheduled_delivery_fee numeric(10,2) not null default 300;
+-- How much produce sold by the kilo may weigh more or less than ordered, ± percent (owner's choice,
+-- 2026-12-08: 10 for everything). Until Bharath weighs it at harvest, the bill shows 500 g of bananas
+-- as 450–550 g. Each order keeps the value it was placed with (orders_before_insert). Admins change
+-- it in Farm → Settings.
+alter table public.app_settings add column if not exists weigh_margin int not null default 10;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'app_settings_weigh_margin') then
+    alter table public.app_settings add constraint app_settings_weigh_margin check (weigh_margin between 0 and 50);
+  end if;
+end $$;
 
 insert into public.app_settings (id) values (1) on conflict (id) do nothing;
 
@@ -508,6 +519,12 @@ grant execute on function public.restore_account(text, text, text) to anon, auth
 -- Every new order is checked and completed here, never trusted from the app:
 -- items rebuilt from the products table (name, unit, price), quantities checked (whole
 -- steps of unit_step), delivery fee taken from the farm's own areas and settings.
+-- Each item also keeps how it will be weighed at harvest (Bharath's request, 2026-12-08), for the
+-- bill's range until then (apps/mobile/src/lib/pricing.ts):
+--   kind:                      solo, group or leaf (see "Weighing" below);
+--   piece_min_g, piece_max_g:  sold by the piece, priced by the kilo: the weight of one piece;
+--   vary:                      sold by the kilo: ± percent (app_settings.weigh_margin);
+--   neither:                   greens, bunches, dozens, packs, pieces priced each: exact.
 create or replace function public.orders_before_insert()
 returns trigger
 language plpgsql security definer set search_path = public
@@ -521,7 +538,12 @@ declare
   zone_scheduled_fee numeric;
   prof_pin text;
   prof_loc text;
+  margin int;
+  weighing jsonb;
 begin
+  select s.weigh_margin into margin from public.app_settings s where s.id = 1;
+  margin := coalesce(margin, 10);
+
   -- A deleted account can't order, e.g. from a phone still signed in after it was deleted on another.
   if exists (select 1 from public.profiles where id = new.user_id and deleted = 1) then
     raise exception 'This account was deleted. Sign in again with your number to bring it back.';
@@ -541,13 +563,23 @@ begin
     if qty is null or qty <= 0 or qty % public.unit_step(prod.unit) <> 0 then
       raise exception 'Please check the quantity of %.', prod.name;
     end if;
-    clean := clean || jsonb_build_object(
+    weighing := case
+      when prod.kind = 'leaf' then '{}'::jsonb
+      when prod.unit = 'piece' and prod.piece_min_g is not null and prod.piece_max_g is not null
+        then jsonb_build_object('piece_min_g', prod.piece_min_g, 'piece_max_g', prod.piece_max_g)
+      when prod.unit in ('kg', 'g') then jsonb_build_object('vary', margin)
+      else '{}'::jsonb end;
+    clean := clean || (jsonb_build_object(
       'product_id', prod.id, 'name', prod.name, 'emoji', prod.emoji,
-      'unit', prod.unit, 'qty', qty, 'price', prod.price);
+      'unit', prod.unit, 'qty', qty, 'price', prod.price, 'kind', prod.kind) || weighing);
   end loop;
 
   new.items := clean;
-  new.total_estimate := (select coalesce(sum((x ->> 'qty')::numeric * (x ->> 'price')::numeric), 0)
+  -- A piece priced by the kilo counts at the middle of its weight (3 papayas of 700–900 g: 2.4 kg).
+  new.total_estimate := (select coalesce(sum((x ->> 'price')::numeric * case
+                             when x ? 'piece_min_g'
+                               then (x ->> 'qty')::numeric * ((x ->> 'piece_min_g')::numeric + (x ->> 'piece_max_g')::numeric) / 2000
+                             else (x ->> 'qty')::numeric end), 0)
                            from jsonb_array_elements(clean) x);
   new.created_at := now();
 
@@ -590,7 +622,13 @@ create trigger orders_check before insert on public.orders
 -- This delivery = qty − done − later. "Mark delivered" with anything kept back makes the order
 -- partly_delivered; "Start harvesting" then brings the rest, which can be split again. From
 -- partly_delivered, "delivered" closes the order without the rest (it isn't coming).
--- Plain orders are never touched: their items stay exactly as placed.
+--   actual:       what this delivery weighed, typed by Bharath while harvesting (kg; grams for
+--                 something sold by the gram; kg for a piece priced by the kilo).
+-- Once a split order's delivery is made, its weight moves to what's delivered, so the next delivery
+-- starts unweighed and the bill keeps both (2026-12-08):
+--   done_actual:  what the deliveries made so far weighed, of those that were weighed;
+--   done_weighed: how much of `done` that covers (in the item's own unit: kg, pieces…).
+-- Plain orders are never touched: their items stay exactly as placed (plus `actual`).
 create or replace function public.orders_before_update()
 returns trigger
 language plpgsql set search_path = public
@@ -654,9 +692,17 @@ begin
      and exists (select 1 from jsonb_array_elements(new.items) x where x ? 'later' or x ? 'done') then
     fixed := '[]'::jsonb;
     for n in select * from jsonb_array_elements(new.items) loop
-      qty   := (n ->> 'qty')::numeric;
-      later := coalesce((n ->> 'later')::numeric, 0);
-      fixed := fixed || ((n - 'later') || jsonb_build_object('done', qty - later));
+      qty    := (n ->> 'qty')::numeric;
+      done   := coalesce((n ->> 'done')::numeric, 0);
+      later  := coalesce((n ->> 'later')::numeric, 0);
+      actual := (n ->> 'actual')::numeric;
+      item_fixed := ((n - 'later') - 'actual') || jsonb_build_object('done', qty - later);
+      if actual is not null and qty - done - later > 0 then
+        item_fixed := item_fixed || jsonb_build_object(
+          'done_actual',  coalesce((n ->> 'done_actual')::numeric, 0) + actual,
+          'done_weighed', coalesce((n ->> 'done_weighed')::numeric, 0) + (qty - done - later));
+      end if;
+      fixed := fixed || item_fixed;
       kept  := kept + later;
     end loop;
     new.items := fixed;
@@ -900,6 +946,44 @@ begin
       cardinality(points) = 3
       and coalesce(points[1] ~ '\S' and points[2] ~ '\S' and points[3] ~ '\S', false)
       and char_length(points[1]) <= 140 and char_length(points[2]) <= 140 and char_length(points[3]) <= 140);
+  end if;
+end $$;
+
+-- ─────────────────────────────────────────────────────────────
+-- Weighing (Bharath's request, 2026-12-08). Every product is one of three kinds:
+--   solo:  one big piece at a time: papaya, coconut, banana stem, banana flower;
+--   group: many at a time: bananas, wood apple, onions, mushroom, kopra;
+--   leaf:  greens, never weighed.
+-- Solo and group produce sold by weight is weighed at harvest: Farm → Orders has an Actual box for
+-- it, and until then the bill shows a range. Set from the names the first time this runs (anything
+-- else is group, greens are leaf); later runs keep what the admins chose in Farm → Products.
+-- ─────────────────────────────────────────────────────────────
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'products' and column_name = 'kind') then
+    alter table public.products add column kind text not null default 'group'
+      constraint products_kind check (kind in ('solo', 'group', 'leaf'));
+    update public.products set kind = case
+      when name in ('Papaya', 'Coconut', 'Banana Stem', 'Banana Flower') then 'solo'
+      when category = 'Greens' or name = 'Curry Leaves' then 'leaf'
+      else 'group' end;
+  end if;
+end $$;
+
+-- Sold by the piece but priced by the kilo (owner's choice, 2026-12-08, e.g. papaya): the weight of one
+-- piece, from–to in grams. Customers pick pieces; the shop says "₹34 per kg · about 700–900 g each",
+-- and the bill shows that range until Bharath types the weighed kg at harvest. Both or neither:
+-- without them, a piece is priced each and never weighed. Not for greens.
+alter table public.products add column if not exists piece_min_g int;
+alter table public.products add column if not exists piece_max_g int;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'products_piece_weight') then
+    alter table public.products add constraint products_piece_weight check (
+      (piece_min_g is null and piece_max_g is null)
+      or (piece_min_g is not null and piece_max_g is not null and unit = 'piece' and kind <> 'leaf'
+          and piece_min_g between 1 and 20000 and piece_max_g between piece_min_g and 20000));
   end if;
 end $$;
 
