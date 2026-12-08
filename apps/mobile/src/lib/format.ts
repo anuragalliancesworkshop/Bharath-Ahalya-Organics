@@ -6,14 +6,14 @@ import { UNIT_STEP, type Kind, type OrderStatus, type Unit } from './types';
 /** Bharath's three kinds of produce (2026-12-08), as Farm → Products shows them. */
 export const KIND_LABEL: Record<Kind, string> = { solo: 'Solo', group: 'Group', leaf: 'Leaf' };
 
-/** ₹1,250 or ₹62.50, with Indian digit grouping. */
+/** ₹1,250 or ₹63, with Indian digit grouping. No decimals anywhere (owner's rule, 2026-12-08):
+ *  round to the nearest rupee, 0.5 rounding up. */
 export function money(n: number): string {
-  const fixed = Math.round(n * 100) / 100;
-  const [whole, dec] = fixed.toFixed(2).split('.');
+  const whole = String(Math.round(n));
   const lastThree = whole.slice(-3);
   const rest = whole.slice(0, -3);
   const grouped = rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + lastThree : lastThree;
-  return `₹${grouped}${dec === '00' ? '' : '.' + dec}`;
+  return `₹${grouped}`;
 }
 
 /** Trim float noise: 1.5000000001 → "1.5". */

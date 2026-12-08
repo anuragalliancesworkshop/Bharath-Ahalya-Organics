@@ -6,7 +6,7 @@ import { Linking } from 'react-native';
 import { deliveryLine } from './delivery';
 import { money, qtyLabel } from './format';
 import { orderParts, type OrderPart } from './partial';
-import { lineLabel, payableTotal } from './pricing';
+import { lineLabel, partAmount, payableTotal } from './pricing';
 import type { Order, OrderItem, OrderStatus } from './types';
 import { upiPayLink } from './upi';
 
@@ -39,12 +39,14 @@ export function openOrderChat(number: string, order: Order, customerName?: strin
 /**
  * Each item as it finally came out: the weight Bharath typed once it's weighed (with "You chose …"
  * under it if that differs), else what was chosen — never a range (owner's rule, 2026-12-08: no
- * "may vary" anywhere a customer sees). A split order's parts (today, later…) list separately.
+ * "may vary" anywhere a customer sees) — with its price, each in its own row (Bharath's request,
+ * 2026-12-08). A split order's parts (today, later…) list separately.
  */
 function finalLines(order: Order): string {
   const line = (it: OrderItem, qty: number, key: OrderPart['key']) => {
     const label = lineLabel(key, it, qty);
-    return `• ${it.emoji ?? '🌱'} ${it.name} – ${label.qty}${label.note ? ` (${label.note})` : ''}`;
+    const price = money(partAmount(key, it, qty).min);
+    return `• ${it.emoji ?? '🌱'} ${it.name} – ${label.qty}${label.note ? ` (${label.note})` : ''} – ${price}`;
   };
   const parts = orderParts(order);
   return parts
