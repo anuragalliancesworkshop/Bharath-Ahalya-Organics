@@ -338,12 +338,13 @@ function TerritoryForm({
       ) : null}
       {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
       <View style={st.formButtons}>
-        <Button title={busy ? 'Saving…' : territory ? 'Save' : 'Add territory'} onPress={save} loading={busy} style={{ flex: 1 }} />
-        {territory ? <Button title="Delete" variant="danger" onPress={remove} disabled={busy} /> : null}
+        <Button title={busy ? 'Saving…' : territory ? 'Save' : 'Add territory'} onPress={save} loading={busy} style={st.formBtn} />
+        {territory ? <Button title="Delete" variant="danger" onPress={remove} disabled={busy} style={st.formBtn} /> : null}
         <Button
           title="Cancel"
           variant="ghost"
           disabled={busy}
+          style={st.formBtn}
           onPress={() => {
             setConfirmDelete(false);
             setMsg(null);
@@ -561,7 +562,11 @@ const st = themed(() => ({
   mapPin: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.forest700 },
   addLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 },
   form: { gap: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.cream100, borderWidth: 1, borderColor: colors.cream200 },
+  // Save, Delete and Cancel all the same size (owner's report, 2026-12-08: Save was stretched long,
+  // the others shrink-wrapped): each a third of the row, any width, shrinking to fit a phone before
+  // wrapping (minWidth), so it scales the same way on a phone or a laptop.
   formButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  formBtn: { flex: 1, minWidth: 96 },
   card: { gap: 12, padding: 16, backgroundColor: colors.cream50, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.cream200 },
   cardTitle: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.forest900 },
   catLabel: { fontFamily: fonts.bodyBold, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', color: colors.forest600, marginTop: 4 },
