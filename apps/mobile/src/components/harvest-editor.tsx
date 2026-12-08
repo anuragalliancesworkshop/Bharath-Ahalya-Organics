@@ -15,9 +15,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
-import { num, qtyLabel } from '@/lib/format';
+import { money, num, qtyLabel } from '@/lib/format';
 import { doneQty, laterQty, nowQty, restQty } from '@/lib/partial';
-import { farOff, isExact, isWeighed, nowAmount, parseWeight, rangeLabel, total, weighUnit, weightLabel } from '@/lib/pricing';
+import { chosenAmount, farOff, isWeighed, nowAmount, parseWeight, settledAmount, weighUnit, weightLabel } from '@/lib/pricing';
 import { UNIT_STEP, type Order, type OrderItem } from '@/lib/types';
 import { colors, fonts, themed } from '@/theme';
 
@@ -39,7 +39,8 @@ export function HarvestEditor({
   const rows = order.items.map((it, i) => ({ it, i })).filter(({ it }) => restQty(it) > 0);
   const kept = order.items.filter((it) => laterQty(it) > 0);
   const delivered = order.items.filter((it) => doneQty(it) > 0);
-  const today = total(order.items.map(nowAmount));
+  // One number, never a range (owner's rule, 2026-12-08: no one, not even Bharath, sees "may vary").
+  const todayAmount = order.items.reduce((s, it) => s + settledAmount(nowAmount(it), chosenAmount(it, nowQty(it))), 0);
   return (
     <View style={{ gap: 10 }}>
       <Text style={st.hint}>Short of something? Tap − to keep it for a later delivery. It stays in this order.</Text>
@@ -120,9 +121,7 @@ export function HarvestEditor({
           Delivered already: {delivered.map((it) => `${it.name} ${qtyLabel(doneQty(it), it.unit)}`).join(', ')}
         </Text>
       ) : null}
-      <Text style={st.sub} testID="harvest-today">
-        {isExact(today) ? `This delivery: ${rangeLabel(today)}` : `This delivery ≈ ${rangeLabel(today)} until it’s weighed`}
-      </Text>
+      <Text style={st.sub} testID="harvest-today">This delivery: {money(todayAmount)}</Text>
     </View>
   );
 }

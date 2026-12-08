@@ -34,7 +34,7 @@ export default function Privacy() {
           which is stored securely, hashed, by our sign-in provider.)
         </Bullet>
         <Bullet>
-          <B>Delivery details:</B> address, area, pin code, the mobile number for delivery, and any note you add to an order.
+          <B>Delivery details:</B> address, pin code, the mobile number for delivery, and any note you add to an order.
           If you choose to, a Google Maps link to your home that you paste in yourself.
         </Bullet>
         <Bullet>

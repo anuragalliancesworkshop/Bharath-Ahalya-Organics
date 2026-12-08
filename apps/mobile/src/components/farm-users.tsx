@@ -223,7 +223,7 @@ function TerritoryCard({
 /** One account: name, number (tap to call), address and pin code; the pin opens their map link. */
 function PersonRow({ person }: { person: Profile }) {
   const name = person.full_name || 'No name';
-  const where = [[person.address, person.area].filter(Boolean).join(', '), person.pincode ? `PIN ${person.pincode}` : null].filter(Boolean).join(' · ');
+  const where = [person.address, person.pincode ? `PIN ${person.pincode}` : null].filter(Boolean).join(' · ');
   return (
     <View style={st.person} testID="person-row">
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>

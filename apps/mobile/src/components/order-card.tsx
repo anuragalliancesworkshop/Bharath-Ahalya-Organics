@@ -10,13 +10,15 @@ import { Card, StatusPill } from '@/components/ui';
 import { deliveryLine, feeLabel } from '@/lib/delivery';
 import { money, shortDate } from '@/lib/format';
 import { orderParts, type OrderPart } from '@/lib/partial';
-import { isExact, itemAmount, lineLabel, partAmount, produceAmount, rangeLabel, total, type Range } from '@/lib/pricing';
+import { billSum, chosenAmount, itemAmount, lineLabel, partAmount, produceAmount, settledAmount, total, type Range } from '@/lib/pricing';
 import type { Order, OrderItem } from '@/lib/types';
 import { colors, fonts, themed } from '@/theme';
 
 /**
  * An order: items with quantities and how it's delivered. Customers see no produce prices (only in
- * the Bill); admins (showPrices) also see each line's price, a range until it's weighed (lib/pricing.ts).
+ * the Bill); admins (showPrices) also see each line's price — never a range (owner's rule,
+ * 2026-12-08: no one, not even Bharath, sees "may vary"): the real amount once it's weighed, else
+ * what was chosen (lib/pricing.ts → settledAmount).
  * Once an item is weighed, its line shows the weight it came to, with "You chose 500 g" under it
  * (Bharath's request, 2026-12-08).
  * Once part of it is kept for later, the items show in parts: delivered, today, later (lib/partial.ts).
@@ -37,6 +39,9 @@ export function OrderCard({
   const fee = Number(order.delivery_fee ?? 0);
   const parts = orderParts(order);
   const produce = produceAmount(order);
+  const sum = billSum(order, produce);
+  // One number, never a range: the real amount where it's weighed, else what was chosen.
+  const produceSettled = sum.chosen + sum.weighing - sum.missed;
   // `amount` null: no price on the line (not delivered: not charged).
   // Once weighed, the line shows the weight it came to, with what the customer chose under it.
   const line = (it: OrderItem, qty: number, part: OrderPart['key'], amount: Range | null, key: number) => {
@@ -50,7 +55,7 @@ export function OrderCard({
           {label.note ? <Text style={st.actualNote}>{label.note}</Text> : null}
         </View>
         <Text style={st.qty}>{label.qty}</Text>
-        {showPrices ? <Text style={st.itemPrice}>{amount ? rangeLabel(amount) : ''}</Text> : null}
+        {showPrices ? <Text style={st.itemPrice}>{amount ? money(settledAmount(amount, chosenAmount(it, qty))) : ''}</Text> : null}
       </View>
     );
   };
@@ -75,11 +80,12 @@ export function OrderCard({
             {parts.map((p) => {
               const missed = p.key === 'missed';
               const amounts = p.lines.map((l) => partAmount(p.key, l.item, l.qty));
+              const partChosen = p.lines.reduce((s, l) => s + chosenAmount(l.item, l.qty), 0);
               return (
                 <View key={p.key} style={{ gap: 4 }} testID={`order-part-${p.key}`}>
                   <View style={st.partHead}>
                     <Text style={[st.partTitle, missed && { color: colors.tomato500 }]}>{p.title}</Text>
-                    {showPrices ? <Text style={st.itemPrice}>{missed ? 'Not charged' : rangeLabel(total(amounts))}</Text> : null}
+                    {showPrices ? <Text style={st.itemPrice}>{missed ? 'Not charged' : money(settledAmount(total(amounts), partChosen))}</Text> : null}
                   </View>
                   {p.lines.map((l, i) => line(l.item, l.qty, p.key, missed ? null : amounts[i], i))}
                   {p.note && !showPrices ? <Text style={st.partNote}>{p.note}</Text> : null}
@@ -102,9 +108,8 @@ export function OrderCard({
         </View>
         {showPrices && order.status !== 'cancelled' ? (
           <Text style={st.estimate}>
-            Produce {rangeLabel(produce)}
+            Produce {money(produceSettled)}
             {fee ? ` + ${money(fee)} delivery` : ''}
-            {isExact(produce) ? '' : ', until it’s weighed'}
           </Text>
         ) : null}
       </View>

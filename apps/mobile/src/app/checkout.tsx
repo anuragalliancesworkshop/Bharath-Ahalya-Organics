@@ -34,7 +34,6 @@ export default function Checkout() {
   const [name, setName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');
   const [address, setAddress] = useState(profile?.address ?? '');
-  const [area, setArea] = useState(profile?.area ?? '');
   const [pincode, setPincode] = useState(profile?.pincode || PIN_START);
   // The pin code box shows once the database has its column (schema.sql, 2026-12-06).
   const hasPin = profile?.pincode !== undefined;
@@ -81,7 +80,7 @@ export default function Checkout() {
         items: cart.lines.map(({ product, qty }) => ({ product_id: product.id, name: product.name, qty, unit: product.unit })),
         delivery_name: name.trim(),
         phone: digits,
-        address: [address.trim(), area.trim()].filter(Boolean).join(', '),
+        address: address.trim(),
         note: note.trim() || null,
         delivery_zone: zone,
         delivery_date: when === 'scheduled' ? day : null,
@@ -104,7 +103,7 @@ export default function Checkout() {
     // In the background: the order is saved, so don't keep the customer waiting on this.
     supabase
       .from('profiles')
-      .update({ full_name: name.trim(), address: address.trim(), area: area.trim() || null, ...(hasPin ? { pincode: pin } : {}) })
+      .update({ full_name: name.trim(), address: address.trim(), ...(hasPin ? { pincode: pin } : {}) })
       .eq('id', session.user.id)
       .then(() => refreshProfile());
 
@@ -193,7 +192,6 @@ export default function Checkout() {
           <Field label="Name" value={name} onChangeText={setName} placeholder="Who should we deliver to?" autoComplete="name" />
           <Field label="Mobile number" value={phone} onChangeText={setPhone} placeholder="10-digit number" keyboardType="phone-pad" maxLength={16} />
           <Field label="Address" value={address} onChangeText={setAddress} placeholder="House no., street, landmark" multiline autoComplete="street-address" />
-          <Field label="Area / locality" value={area} onChangeText={setArea} placeholder="e.g. Jayanagar" />
           {hasPin ? (
             <Field
               label="Pin code"

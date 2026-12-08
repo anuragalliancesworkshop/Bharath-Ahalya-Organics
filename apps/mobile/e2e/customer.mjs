@@ -264,7 +264,7 @@ try {
     expect(title >= 0 && !/\d{5} \d{5}/.test(lines[title - 1] ?? ''), `a number sits above the title: "${lines[title - 1]}"`);
     expect(lines[lines.indexOf('Your ID') + 1] === `+91 ${PHONE.slice(0, 5)} ${PHONE.slice(5)}`, 'the ID does not show the mobile number');
     await page.shot('13b-account');
-    await page.type('e.g. Jayanagar', 'Kengeri');
+    await page.type('House no., street, landmark', 'Kengeri');
     const w = await page.clickAndWatch({ text: 'Save details' }, 'Saving…', '14-saving');
     await page.waitText('Saved.');
     return spin('Account: save', w);

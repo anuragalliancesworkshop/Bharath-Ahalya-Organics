@@ -48,7 +48,6 @@ export default function Account() {
 
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
-  const [area, setArea] = useState('');
   const [pincode, setPincode] = useState('');
   const [mapUrl, setMapUrl] = useState('');
   const [saving, setSaving] = useState(false);
@@ -72,7 +71,6 @@ export default function Account() {
     if (edited.current) return;
     setName(profile?.full_name ?? '');
     setAddress(profile?.address ?? '');
-    setArea(profile?.area ?? '');
     setPincode(profile?.pincode || PIN_START);
     setMapUrl(profile?.location_url ?? '');
   }, [profile]);
@@ -93,7 +91,6 @@ export default function Account() {
       .update({
         full_name: name.trim(),
         address: address.trim() || null,
-        area: area.trim() || null,
         ...(hasPin ? { pincode: pin } : {}),
         ...(hasMap ? { location_url: link || null } : {}),
       })
@@ -154,7 +151,6 @@ export default function Account() {
                   <Text style={st.section}>Delivery details</Text>
                   <Field label="Name" value={name} onChangeText={edit(setName)} autoComplete="name" />
                   <Field label="Address" value={address} onChangeText={edit(setAddress)} multiline placeholder="House no., street, landmark" />
-                  <Field label="Area / locality" value={area} onChangeText={edit(setArea)} placeholder="e.g. Jayanagar" />
                   {hasPin ? (
                     <Field
                       label="Pin code"
