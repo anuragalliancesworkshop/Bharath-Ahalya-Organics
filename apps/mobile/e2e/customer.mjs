@@ -222,7 +222,10 @@ try {
 
   await step('Place order: "Placing order…", then My orders', async () => {
     const w = await page.clickAndWatch({ text: 'Place order' }, 'Placing order…', '10-placing');
-    await page.waitText('sent to Bharath!', 20000);
+    // No "Order #… sent to Bharath" banner any more (owner's report, 2026-12-08: it never updated,
+    // so it kept saying "awaiting confirmation" after Bharath had already accepted the order).
+    await page.waitText('My orders', 20000);
+    await page.waitText('Awaiting confirmation', 20000);
     await page.waitText('Bangalore · Usual delivery', 20000);
     await sleep(300);
     await page.shot('11-orders');

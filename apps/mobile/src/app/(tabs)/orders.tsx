@@ -84,12 +84,6 @@ export default function Orders() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.forest700} />}
         ListHeaderComponent={
           <View style={{ gap: 10 }}>
-            {placed ? (
-              <Notice
-                tone="success"
-                text={`Order #${placed} sent to Bharath! It’s awaiting his confirmation. This page updates by itself when he accepts it.`}
-              />
-            ) : null}
             {waitingForNew && orders.length > 0 ? <Loading inline label="Loading your new order…" /> : null}
             {error ? <Notice text={error} /> : null}
           </View>
