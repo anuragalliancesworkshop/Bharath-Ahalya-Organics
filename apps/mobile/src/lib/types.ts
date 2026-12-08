@@ -184,6 +184,9 @@ export interface AppSettings {
   harvest_map_url?: string | null;
   /** produce sold by the kilo may weigh ± this percent until it's weighed (0–50). Undefined until the database has the column. */
   weigh_margin?: number;
+  /** the farm's UPI ID ("name@bank", e.g. 9535001169@upi), for the Account payment QR and the
+   *  "Out for delivery" / "Delivered" WhatsApp messages. Undefined until the database has the column. */
+  upi_id?: string | null;
 }
 
 export interface Order {

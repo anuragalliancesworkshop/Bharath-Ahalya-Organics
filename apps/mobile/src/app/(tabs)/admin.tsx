@@ -198,6 +198,7 @@ const FILTER_DESC: Record<OrderFilter, string> = {
 
 function OrdersAdmin() {
   const scrollArea = useScrollArea();
+  const { settings } = useSettings();
   const [orders, setOrders] = useState<Order[]>([]);
   const [filter, setFilter] = useState<OrderFilter>('open');
   const [showFilters, setShowFilters] = useState(false);
@@ -385,7 +386,7 @@ function OrdersAdmin() {
                     {next && item.phone ? (
                       <Pressable
                         style={st.waBtn}
-                        onPress={() => openCustomerUpdate(item, item.status)}
+                        onPress={() => openCustomerUpdate(item, item.status, settings.upi_id)}
                         hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel="Notify customer on WhatsApp">
@@ -428,7 +429,7 @@ function OrdersAdmin() {
                     {item.phone ? (
                       <Pressable
                         style={st.waBtn}
-                        onPress={() => openCustomerUpdate(item, item.status)}
+                        onPress={() => openCustomerUpdate(item, item.status, settings.upi_id)}
                         hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel="Notify customer on WhatsApp">
@@ -466,6 +467,7 @@ function OrdersAdmin() {
 function DeliveryAdmin() {
   const scrollArea = useScrollArea();
   const { zones } = useZones();
+  const { settings } = useSettings();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -548,7 +550,7 @@ function DeliveryAdmin() {
                 </Pressable>
               ) : null}
               {item.phone ? (
-                <Pressable style={st.call} onPress={() => openCustomerUpdate(item, item.status)} accessibilityRole="button" accessibilityLabel="Notify customer on WhatsApp">
+                <Pressable style={st.call} onPress={() => openCustomerUpdate(item, item.status, settings.upi_id)} accessibilityRole="button" accessibilityLabel="Notify customer on WhatsApp">
                   <Ionicons name="logo-whatsapp" size={15} color={colors.forest800} />
                   <Text style={st.callText}>WhatsApp</Text>
                 </Pressable>

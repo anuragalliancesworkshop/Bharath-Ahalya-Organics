@@ -120,6 +120,7 @@ export function friendlyError(message: string | undefined): string {
   if (m.includes('products_min_qty')) return 'The minimum order is in whole steps: 1, 1.25, 1.5 kg… or whole bunches. Leave it empty for no minimum.';
   if (m.includes('products_kind')) return 'Choose Solo, Group or Leaf.';
   if (m.includes('app_settings_weigh_margin')) return 'Enter a whole number from 0 to 50.';
+  if (m.includes('app_settings_upi_id')) return 'That doesn’t look like a UPI ID: name@bank, e.g. 9535001169@upi.';
   if (m.includes('pincode_check')) return 'Please enter a 6-digit pin code.';
   if (m.includes('location_url_check')) return 'That isn’t a Google Maps link. In Google Maps: Share → Copy link, then paste it here.';
   if (m.includes('territories_name_key')) return 'There’s already a territory with that name.';

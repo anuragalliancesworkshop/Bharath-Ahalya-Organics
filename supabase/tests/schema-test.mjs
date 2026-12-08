@@ -541,6 +541,16 @@ await db.exec(`${as(customer)} update public.app_settings set weigh_margin = 40 
 ok(await margin() === 10, "a customer can't change the ± margin");
 for (const m of [-1, 51]) await throws(`${as(farmer)} update public.app_settings set weigh_margin = ${m} where id = 1`, `a margin of ${m} % rejected`, 'check constraint');
 
+// The farm's UPI ID, for the Account payment QR and the "Out for delivery" / "Delivered" WhatsApp
+// messages (owner's request, 2026-12-08). Null (no UPI ID set) is fine; a wrongly shaped one isn't.
+const upiId = async () => (await q('select upi_id u from public.app_settings'))[0].u;
+await asAdmin(`update public.app_settings set upi_id = '9535001169@upi' where id = 1`);
+ok(await upiId() === '9535001169@upi', 'a UPI ID (name@bank) is accepted');
+for (const bad of ['not-a-upi-id', '@upi', 'x@', 'a b@upi']) await throws(`${as(farmer)} update public.app_settings set upi_id = '${bad}' where id = 1`, `"${bad}" rejected as a UPI ID`, 'check constraint');
+await asAdmin(`update public.app_settings set upi_id = null where id = 1`);
+ok(await upiId() === null, 'clearing the UPI ID (no QR shown) is fine');
+await asAdmin(`update public.app_settings set upi_id = 'bharath.farm@oksbi' where id = 1`);
+
 // What an order keeps of it.
 const w1 = await order(customer, { zone: 'Channapatna', items: [
   { product_id: banana, qty: 0.5, vary: 99, piece_min_g: 1 }, { product_id: papaya, qty: 1.25, done_actual: 9 }, { product_id: curry, qty: 1 }, { product_id: coconut, qty: 0.5, piece_max_g: 900 }] });
@@ -609,6 +619,7 @@ await db.exec(schema);
 const kept = await soldAs();
 ok(await kindOf('Kopra') === 'solo' && await margin() === 15 && kept.Papaya.endsWith('min null') && kept['Wood Apple'].endsWith('min 0.75'),
   `re-running schema.sql keeps the groups, the minimums (Papaya's cleared, Wood Apple's 750 g) and the margin as the admins left them: ${kept.Papaya}; ${kept['Wood Apple']}`);
+ok(await upiId() === 'bharath.farm@oksbi', `…and the UPI ID: ${await upiId()}`);
 
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

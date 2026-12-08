@@ -8,9 +8,12 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Button, Card, Field, Header, Loading, Notice, Screen } from '@/components/ui';
+import { QrCode } from '@/components/qr-code';
 import { displayPhone, friendlyError } from '@/lib/format';
 import { cleanPincode, mapsLink, PIN_START } from '@/lib/location';
 import { supabase } from '@/lib/supabase';
+import { freshRef, looksLikeUpiId, upiPayLink } from '@/lib/upi';
+import { useSettings } from '@/lib/useSettings';
 import { useAuth } from '@/providers/auth';
 import { useCart } from '@/providers/cart';
 import { colors, fonts, radius, setThemeMode, themed, useThemeMode } from '@/theme';
@@ -42,8 +45,82 @@ function ThemeSwitch() {
   );
 }
 
+/**
+ * Admins only: a "pay me" QR for the farm's UPI ID (Bharath's request, 2026-12-08) — someone paying
+ * in person scans it with any UPI app (GPay, PhonePe, Paytm…), already filled in. No payment gateway
+ * and nothing of ours in the middle: it only ever opens the other person's own UPI app. It carries no
+ * amount (there's no order here to know one), so it never expires; "New code" just changes how it
+ * looks, since the owner didn't want it to look like a single fixed, unchanging poster. The same UPI
+ * ID also goes out, this time with the order's exact amount, on the "Out for delivery" and
+ * "Delivered" WhatsApp messages (lib/whatsapp.ts).
+ */
+function PaymentCard() {
+  const { settings, reload } = useSettings();
+  const hasUpi = settings.upi_id !== undefined; // the database doesn't have the column yet
+  const [upi, setUpi] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [ref, setRef] = useState(freshRef);
+  const edited = useRef(false);
+
+  useEffect(() => {
+    if (!edited.current) setUpi(settings.upi_id ?? '');
+  }, [settings.upi_id]);
+
+  async function save() {
+    setMsg(null);
+    const id = upi.trim();
+    if (id && !looksLikeUpiId(id)) {
+      return setMsg({ tone: 'error', text: 'That doesn’t look like a UPI ID: name@bank, e.g. 9535001169@upi.' });
+    }
+    setSaving(true);
+    const { error } = await supabase.from('app_settings').update({ upi_id: id || null }).eq('id', 1);
+    setSaving(false);
+    if (error) return setMsg({ tone: 'error', text: friendlyError(error.message) });
+    edited.current = false;
+    setRef(freshRef());
+    await reload();
+    setMsg({ tone: 'success', text: 'Saved.' });
+  }
+
+  if (!hasUpi) return null;
+
+  const link = settings.upi_id ? upiPayLink({ vpa: settings.upi_id, payee: 'Ahalya Organics', ref }) : null;
+
+  return (
+    <Card style={{ gap: 14 }}>
+      <Text style={st.section}>Payment QR</Text>
+      <Text style={st.muted}>
+        Show this to someone paying you in person: any UPI app scans it straight to your UPI ID. It also goes out, with
+        the order's amount, on the "Out for delivery" and "Delivered" WhatsApp messages.
+      </Text>
+      <Field
+        label="Your UPI ID"
+        value={upi}
+        onChangeText={(v) => {
+          edited.current = true;
+          setUpi(v);
+        }}
+        placeholder="e.g. 9535001169@upi"
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+      {msg ? <Notice tone={msg.tone} text={msg.text} /> : null}
+      <Button title={saving ? 'Saving…' : 'Save'} onPress={save} loading={saving} />
+      {link ? (
+        <View style={{ alignItems: 'center', gap: 10 }}>
+          <QrCode value={link} />
+          <Pressable onPress={() => setRef(freshRef())} accessibilityRole="button" accessibilityLabel="Show a different-looking code">
+            <Text style={st.link}>New code</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
 export default function Account() {
-  const { session, profile, refreshProfile, signOut } = useAuth();
+  const { session, profile, isAdmin, refreshProfile, signOut } = useAuth();
   const cart = useCart();
 
   const [name, setName] = useState('');
@@ -146,6 +223,8 @@ export default function Account() {
                   <Text style={st.phone}>{profile.phone ? displayPhone(profile.phone) : '–'}</Text>
                   <Text style={st.muted}>Your mobile number is your ID. You sign in with it, so it can’t be changed here.</Text>
                 </Card>
+
+                {isAdmin ? <PaymentCard /> : null}
 
                 <Card style={{ gap: 14 }}>
                   <Text style={st.section}>Delivery details</Text>

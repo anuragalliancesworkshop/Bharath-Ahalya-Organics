@@ -8,6 +8,7 @@ import { money, qtyLabel } from './format';
 import { orderParts, type OrderPart } from './partial';
 import { lineLabel, payableTotal } from './pricing';
 import type { Order, OrderItem, OrderStatus } from './types';
+import { upiPayLink } from './upi';
 
 /** "98765 43210", "+91 98765-43210", "098765 43210" or "919876543210" → "919876543210". Returns null if unusable. */
 export function normaliseWhatsApp(input: string | null | undefined): string | null {
@@ -54,8 +55,22 @@ function finalLines(order: Order): string {
     : order.items.map((it) => line(it, it.qty, it.done !== undefined ? 'done' : 'now')).join('\n');
 }
 
-/** Opens the customer's WhatsApp with a short status-update message for each stage. */
-export function openCustomerUpdate(order: Order, forStatus: OrderStatus) {
+/**
+ * A tappable "pay now" link, plus the UPI ID itself, so the customer can either tap straight into
+ * their own UPI app (amount and payee already filled in) or type the ID in by hand (Bharath's
+ * request, 2026-12-08). Nothing of ours is in the middle: the app never sees or handles the money.
+ */
+function payBlock(order: Order, upiId: string): string {
+  const link = upiPayLink({ vpa: upiId, payee: 'Ahalya Organics', amount: payableTotal(order), note: `Order #${order.id}`, ref: `AHALYA${order.id}` });
+  return `\n\nPay by UPI — tap to pay ${money(payableTotal(order))}:\n${link}\n\nOr pay to this UPI ID: ${upiId}`;
+}
+
+/**
+ * Opens the customer's WhatsApp with a short status-update message for each stage. `upiId`: the
+ * farm's UPI ID (app_settings.upi_id); included, with a tap-to-pay link, once an order is out for
+ * delivery or delivered (by when it's weighed, so the total is final) — omit it to leave that out.
+ */
+export function openCustomerUpdate(order: Order, forStatus: OrderStatus, upiId?: string | null) {
   const phone = normaliseWhatsApp(order.phone);
   if (!phone) return;
   const name = order.delivery_name ?? 'there';
@@ -74,10 +89,10 @@ export function openCustomerUpdate(order: Order, forStatus: OrderStatus) {
       break;
     case 'out_for_delivery':
       // Weighed by now: these are the items, final, with the total payable (Bharath's request, 2026-12-08).
-      text = `Hi ${name}! 🛵 Your order ${id} is out for delivery!\n\nYour order:\n${finalLines(order)}\n\nTotal payable: ${money(payableTotal(order))}${fee ? ` (incl. ${money(fee)} delivery)` : ''}\n\n– Ahalya Organics`;
+      text = `Hi ${name}! 🛵 Your order ${id} is out for delivery!\n\nYour order:\n${finalLines(order)}\n\nTotal payable: ${money(payableTotal(order))}${fee ? ` (incl. ${money(fee)} delivery)` : ''}${upiId ? payBlock(order, upiId) : ''}\n\n– Ahalya Organics`;
       break;
     case 'delivered':
-      text = `Hi ${name}! 🌿 Your order ${id} has been delivered.\n\nYour order:\n${finalLines(order)}\n\nTotal payable: ${money(payableTotal(order))}${fee ? ` (incl. ${money(fee)} delivery)` : ''}\n\nThank you for ordering from Ahalya Organics! 🙏\n\n– Ahalya Organics`;
+      text = `Hi ${name}! 🌿 Your order ${id} has been delivered.\n\nYour order:\n${finalLines(order)}\n\nTotal payable: ${money(payableTotal(order))}${fee ? ` (incl. ${money(fee)} delivery)` : ''}${upiId ? payBlock(order, upiId) : ''}\n\nThank you for ordering from Ahalya Organics! 🙏\n\n– Ahalya Organics`;
       break;
     default:
       text = `Hi ${name}! Your order ${id} has been updated.\n\n– Ahalya Organics`;

@@ -254,6 +254,14 @@ begin
   end if;
 end $$;
 
+-- The farm's UPI ID ("virtual payment address"), e.g. 9535001169@upi (Bharath's request, 2026-12-08):
+-- shown as a QR code in Account (admins only), and on the "Out for delivery" / "Delivered" WhatsApp
+-- messages, so a customer can pay straight into it from their own UPI app. No payment gateway and
+-- nothing charged by the app: the QR and the link only open the customer's own UPI app, filled in.
+alter table public.app_settings add column if not exists upi_id text check (upi_id ~ '^[A-Za-z0-9.+_-]{2,64}@[A-Za-z][A-Za-z0-9.-]{1,64}$');
+alter table public.app_settings drop constraint if exists app_settings_upi_id_check;
+alter table public.app_settings add constraint app_settings_upi_id_check check (upi_id ~ '^[A-Za-z0-9.+_-]{2,64}@[A-Za-z][A-Za-z0-9.-]{1,64}$');
+
 insert into public.app_settings (id) values (1) on conflict (id) do nothing;
 
 -- A Google Maps link to the harvest place: the website's farmer section links to it, and the app's
