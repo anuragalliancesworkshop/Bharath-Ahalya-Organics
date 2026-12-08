@@ -34,11 +34,6 @@ export const plus = (a: Range, b: Range): Range => ({ min: paise(a.min + b.min),
 export const total = (ranges: Range[]) => ranges.reduce(plus, NONE);
 export const isExact = (r: Range) => Math.abs(r.max - r.min) < 0.005;
 
-/** "₹82.50", or "₹71 – ₹92" while it may still change. */
-export function rangeLabel(r: Range): string {
-  return isExact(r) ? money(r.min) : `${money(r.min)} – ${money(r.max)}`;
-}
-
 /**
  * How much an order item may weigh more or less than chosen until it's weighed at harvest, ± percent;
  * null if it's never weighed (its price is exact).

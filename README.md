@@ -9,7 +9,7 @@ One repo, three products, built in phases:
 | # | Product | Folder | Status | Hosting |
 |---|---------|--------|--------|---------|
 | 1 | **Landing website**: tells the farm's story, takes orders via WhatsApp | [`apps/landing`](apps/landing) | ✅ Built | Vercel (static, free tier) |
-| 2 | **Ordering app**: sign in by mobile number, browse produce by category, cart, place order, follow it live | [`apps/mobile`](apps/mobile) | ✅ Built; web version live, Google Play pending | Google Play (Expo) + web on Vercel |
+| 2 | **Ordering app**: sign in by mobile number, browse produce by category, cart, place order, follow it live | [`apps/mobile`](apps/mobile) | ✅ Built; web version live, Google Play closed testing | Google Play (Expo) + web on Vercel |
 | – | **Backend**: products, categories, customers, orders, delivery fees | [`supabase`](supabase) | ✅ Live | Supabase free plan |
 
 Shared code lives in [`packages/`](packages):
@@ -29,6 +29,7 @@ Shared code lives in [`packages/`](packages):
 │   └── tests/          # local test of schema.sql (never touches the live database)
 ├── docs/
 │   └── ARCHITECTURE.md # how the three pieces fit together
+├── release-notes/      # what changed, per version (also the Play Store "what's new" text)
 └── package.json        # npm workspaces root
 ```
 
