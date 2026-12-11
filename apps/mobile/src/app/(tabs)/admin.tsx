@@ -633,7 +633,6 @@ function DeliverySummary({ orders }: { orders: Order[] }) {
 function ProductsAdmin() {
   const scrollArea = useScrollArea();
   const { products, loading, refreshing, error, refresh, reload, replace } = useProducts();
-  const { categories } = useCategories();
   const [saveError, setSaveError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -663,31 +662,19 @@ function ProductsAdmin() {
     return true;
   }
 
-  // Grouped by category, in the shop's own category order (and "Everything we have" order too,
-  // since both read `products.sort_order`): a header per category, the orphaned rest last. Moving a
-  // product up/down only ever reorders it within its own group; renumbering every product this way
-  // keeps the two lists in step with each other (owner's request, 2026-12-11: "if I want banana to be
-  // up, I'll add banana... I need a reorder section accordingly").
-  const catOrder = categories.map((c) => c.name);
-  const groups = [...new Set(products.map((p) => p.category))]
-    .sort((a, b) => {
-      const ia = catOrder.indexOf(a);
-      const ib = catOrder.indexOf(b);
-      return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib) || a.localeCompare(b);
-    })
-    .map((name) => ({ name, items: products.filter((p) => p.category === name) }));
-
-  async function move(groupIndex: number, itemIndex: number, dir: -1 | 1) {
-    const group = groups[groupIndex];
-    const items = [...group.items];
-    const j = itemIndex + dir;
-    if (j < 0 || j >= items.length) return;
-    [items[itemIndex], items[j]] = [items[j], items[itemIndex]];
-    const reordered = groups.map((g, i) => (i === groupIndex ? items : g.items));
+  // One flat, freely reorderable list, with no tie to category at all (owner's rule, 2026-12-11: the
+  // shop's category tiles "should not be linked to the product making up and down" — a green can sit
+  // above a vegetable in "Everything we have" if that's wanted). The arrows move a product anywhere in
+  // this list; each category page still shows only its own products, in whatever order they land in
+  // here (both read the same `products.sort_order`).
+  async function move(index: number, dir: -1 | 1) {
+    const order = [...products];
+    const j = index + dir;
+    if (j < 0 || j >= order.length) return;
+    [order[index], order[j]] = [order[j], order[index]];
     setMoving(true);
     const results = await Promise.all(
-      reordered
-        .flat()
+      order
         .map((p, i) => ({ p, sort: (i + 1) * 10 }))
         .filter(({ p, sort }) => p.sort_order !== sort)
         .map(({ p, sort }) => supabase.from('products').update({ sort_order: sort }).eq('id', p.id)),
@@ -699,36 +686,37 @@ function ProductsAdmin() {
   }
 
   return (
-    <ScrollView
+    <FlatList
+      data={products}
+      // Price, stock and shown are in the key, so a row starts fresh once a change is saved.
+      keyExtractor={(p) => `${p.id}:${p.price}:${p.available}:${p.shown}`}
       style={scrollArea}
       contentContainerStyle={st.list}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.forest700} />}>
-      <Button title="Add a product" icon="add-circle-outline" onPress={() => router.push('/edit-product')} />
-      <Text style={st.muted}>
-        Change a price, switch stock, or hide something out of season; customers see it straight away. The arrows move a
-        product up or down within its category — the same order customers see in the shop. Tap a product to edit its name,
-        category, its three ⓘ points and more.
-      </Text>
-      {syncing && !refreshing ? <Loading inline label="Updating the list…" /> : null}
-      {moving ? <Loading inline label="Saving the new order…" /> : null}
-      {error || saveError ? <Notice text={(error ?? saveError)!} /> : null}
-      {loading ? <Loading label="Loading products…" /> : null}
-      {groups.map((g, gi) => (
-        <View key={g.name} style={{ gap: 8 }}>
-          <Text style={st.catLabel}>{g.name}</Text>
-          {g.items.map((p, i) => (
-            <ProductAdminRow
-              key={`${p.id}:${p.price}:${p.available}:${p.shown}`}
-              product={p}
-              onUpdate={update}
-              first={i === 0 || moving}
-              last={i === g.items.length - 1 || moving}
-              onMove={(dir) => move(gi, i, dir)}
-            />
-          ))}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.forest700} />}
+      ListHeaderComponent={
+        <View style={{ gap: 10 }}>
+          <Button title="Add a product" icon="add-circle-outline" onPress={() => router.push('/edit-product')} />
+          <Text style={st.muted}>
+            Change a price, switch stock, or hide something out of season; customers see it straight away. The arrows move a
+            product up or down in this list — the order in "Everything we have" and within its own category, with no tie to
+            the category tiles above. Tap a product to edit its name, category, its three ⓘ points and more.
+          </Text>
+          {syncing && !refreshing ? <Loading inline label="Updating the list…" /> : null}
+          {moving ? <Loading inline label="Saving the new order…" /> : null}
+          {error || saveError ? <Notice text={(error ?? saveError)!} /> : null}
         </View>
-      ))}
-    </ScrollView>
+      }
+      ListEmptyComponent={loading ? <Loading label="Loading products…" /> : undefined}
+      renderItem={({ item, index }) => (
+        <ProductAdminRow
+          product={item}
+          onUpdate={update}
+          first={index === 0 || moving}
+          last={index === products.length - 1 || moving}
+          onMove={(dir) => move(index, dir)}
+        />
+      )}
+    />
   );
 }
 

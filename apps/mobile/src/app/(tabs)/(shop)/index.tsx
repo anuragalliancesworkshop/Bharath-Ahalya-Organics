@@ -2,10 +2,11 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 // Shop home: a tile per category (plus "All"), then everything on sale with prices.
-// On a phone "All" is one big tile across the full width and the categories go two to a row below
-// it (owner's request, 2026-12-06: five tiles don't pair up evenly); on a laptop all the tiles share
-// one row across the full width, and the products below go two to a row. Tap a tile to see just
-// that category.
+// The tiles are small, compact rows, not cards (owner's rule, 2026-12-11: "way too small" — small
+// enough that every tile and a couple of products both fit on one phone screen). On a phone "All" is
+// one full-width row and the categories go two to a row below it (owner's request, 2026-12-06: five
+// tiles don't pair up evenly); on a laptop all the tiles share one row across the full width, and the
+// products below go two to a row. Tap a tile to see just that category.
 
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -60,9 +61,6 @@ export default function ShopHome() {
     for (let i = 0; i < padded.length; i += tileCols) rows.push(padded.slice(i, i + tileCols));
     return rows;
   }, [tiles, tileCols, wide]);
-  // The big "All" tile shows the categories' emojis in its spare space.
-  const peek = useMemo(() => tiles.flatMap((t) => (t.name && t.name !== ALL ? [t.emoji] : [])), [tiles]);
-
   const cells = useMemo(() => toCells(shop.products, cols), [shop.products, cols]);
 
   return (
@@ -89,7 +87,7 @@ export default function ShopHome() {
                     {/* Every tile and blank sits in an identical bare cell, so all columns are exactly the same width. */}
                     {row.map((t, i) => (
                       <View key={t.name ?? `blank-${i}`} style={st.tileCell}>
-                        {t.name === null ? null : <CategoryTile tile={t} peek={row.length === 1 && !wide ? peek : undefined} />}
+                        {t.name === null ? null : <CategoryTile tile={t} />}
                       </View>
                     ))}
                   </View>
@@ -114,8 +112,10 @@ export default function ShopHome() {
   );
 }
 
-/** A category tile. `peek`: the big, full-width "All" tile on a phone, with the categories' emojis on its right. */
-function CategoryTile({ tile, peek }: { tile: { name: string; emoji: string; count: number }; peek?: string[] }) {
+/** A category tile: a compact row (emoji, name, count), not a tall card — owner's rule, 2026-12-11:
+ *  "way too small", so that on one phone screen he can see every tile and still see a couple of
+ *  products below them. */
+function CategoryTile({ tile }: { tile: { name: string; emoji: string; count: number } }) {
   const all = tile.name === ALL;
   return (
     <Pressable
@@ -123,48 +123,38 @@ function CategoryTile({ tile, peek }: { tile: { name: string; emoji: string; cou
       accessibilityLabel={`${tile.name}, ${tile.count} ${tile.count === 1 ? 'item' : 'items'}`}
       onPress={() => router.push({ pathname: '/category/[name]', params: { name: tile.name } })}
       style={({ pressed }) => [st.tile, all && st.tileAll, pressed && { transform: [{ scale: 0.97 }] }]}>
-      {peek?.length ? (
-        <View style={st.peek} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {peek.slice(0, 5).map((e, i) => (
-            <View key={i} style={[st.peekDot, i > 0 && { marginLeft: -12 }]}>
-              <Text style={st.peekEmoji}>{e}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
       <View style={[st.emojiWrap, all && { backgroundColor: colors.forest700 }]}>
         <Text style={st.emoji}>{tile.emoji}</Text>
       </View>
-      <Text style={[st.name, all && { color: colors.cream50 }]} numberOfLines={2}>
+      <Text style={[st.name, all && { color: colors.cream50 }]} numberOfLines={1}>
         {tile.name}
       </Text>
-      <Text style={[st.count, all && { color: colors.sage300 }]}>{tile.count === 1 ? '1 item' : `${tile.count} items`}</Text>
+      <Text style={[st.count, all && { color: colors.sage300 }]}>{tile.count}</Text>
     </Pressable>
   );
 }
 
 const st = themed(() => ({
-  list: { gap: 10, paddingHorizontal: 20, paddingTop: 20, maxWidth: SHOP_MAX_WIDTH, width: '100%', alignSelf: 'center' },
-  tileRow: { flexDirection: 'row', gap: 12 },
+  list: { gap: 8, paddingHorizontal: 20, paddingTop: 20, maxWidth: SHOP_MAX_WIDTH, width: '100%', alignSelf: 'center' },
+  tileRow: { flexDirection: 'row', gap: 8 },
   tileCell: { flex: 1, minWidth: 0 },
   tile: {
     flexGrow: 1,
-    minHeight: 92,
-    padding: 12,
-    gap: 2,
-    justifyContent: 'flex-end',
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
     backgroundColor: colors.cream50,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.cream200,
   },
   tileAll: { backgroundColor: colors.forest800, borderColor: colors.forest800 },
-  emojiWrap: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.sage100, alignItems: 'center', justifyContent: 'center', marginBottom: 'auto' },
-  emoji: { fontSize: 22 },
-  peek: { position: 'absolute', top: 10, right: 10, flexDirection: 'row' },
-  peekDot: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.forest700, borderWidth: 2, borderColor: colors.forest800, alignItems: 'center', justifyContent: 'center' },
-  peekEmoji: { fontSize: 15 },
-  name: { fontFamily: fonts.displayBold, fontSize: 15, color: colors.forest900, marginTop: 6 },
-  count: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.inkSoft },
-  section: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.forest900, marginTop: 10 },
+  emojiWrap: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.sage100, alignItems: 'center', justifyContent: 'center' },
+  emoji: { fontSize: 14 },
+  name: { flex: 1, minWidth: 0, fontFamily: fonts.displayBold, fontSize: 12, color: colors.forest900 },
+  count: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.inkSoft },
+  section: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.forest900, marginTop: 8 },
 }));
