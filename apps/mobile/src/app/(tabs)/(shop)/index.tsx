@@ -2,15 +2,15 @@
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
 // Shop home: a tile per category (plus "All"), then everything on sale with prices.
-// The tiles are small, compact rows, not cards (owner's rule, 2026-12-11: "way too small" — small
-// enough that every tile and a couple of products both fit on one phone screen). On a phone "All" is
-// one full-width row and the categories go two to a row below it (owner's request, 2026-12-06: five
-// tiles don't pair up evenly); on a laptop all the tiles share one row across the full width, and the
-// products below go two to a row. Tap a tile to see just that category.
+// The tiles are one slide-by, horizontally scrolling row — All, then each category, same as the Farm
+// tab's own Orders / Delivery / Products / Categories switcher, and the same colours as the tiles had
+// before (owner's rule, 2026-12-11: the old grid "doesn't look good"; "do it like slide wise how it
+// is [the Farm tab], and keep the same colors"). That also fixes the earlier "way too small" request
+// (2026-12-11): the row takes one short line, so a couple of products are on screen below it too.
 
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
 import { ProductCellView, ProductInfo, SHOP_MAX_WIDTH, toCells, useProductColumns } from '@/components/product-list';
@@ -21,13 +21,12 @@ import { useCart } from '@/providers/cart';
 import { useShop } from '@/providers/shop';
 import { colors, fonts, radius, themed } from '@/theme';
 
-type Tile = { name: string; emoji: string; count: number } | { name: null };
+type Tile = { name: string; emoji: string; count: number };
 
 export default function ShopHome() {
   const shop = useShop();
   const cart = useCart();
   const { settings } = useSettings();
-  const { width } = useWindowDimensions();
   const cols = useProductColumns();
   const [info, setInfo] = useState<Product | null>(null);
 
@@ -49,18 +48,6 @@ export default function ShopHome() {
     return list;
   }, [shop.products, shop.categories]);
 
-  // Laptop: every tile in one row (up to 6 a row). Phone: "All" alone across the full width, then
-  // the categories two a row.
-  const wide = width >= 720;
-  const tileCols = wide ? Math.min(Math.max(tiles.length, 1), 6) : 2;
-  const tileRows = useMemo(() => {
-    const first = !wide && tiles[0]?.name === ALL ? [[tiles[0]]] : [];
-    const padded: Tile[] = tiles.slice(first.length);
-    while (padded.length % tileCols) padded.push({ name: null }); // keep the last row's tiles the same size
-    const rows: Tile[][] = [...first];
-    for (let i = 0; i < padded.length; i += tileCols) rows.push(padded.slice(i, i + tileCols));
-    return rows;
-  }, [tiles, tileCols, wide]);
   const cells = useMemo(() => toCells(shop.products, cols), [shop.products, cols]);
 
   return (
@@ -82,16 +69,11 @@ export default function ShopHome() {
             ) : null}
             {!shop.loading && tiles.length ? (
               <>
-                {tileRows.map((row, r) => (
-                  <View key={r} style={st.tileRow}>
-                    {/* Every tile and blank sits in an identical bare cell, so all columns are exactly the same width. */}
-                    {row.map((t, i) => (
-                      <View key={t.name ?? `blank-${i}`} style={st.tileCell}>
-                        {t.name === null ? null : <CategoryTile tile={t} />}
-                      </View>
-                    ))}
-                  </View>
-                ))}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.tileBar} contentContainerStyle={st.tileRow}>
+                  {tiles.map((t) => (
+                    <CategoryTile key={t.name} tile={t} />
+                  ))}
+                </ScrollView>
                 <Text style={st.section}>Everything we have</Text>
               </>
             ) : null}
@@ -112,9 +94,8 @@ export default function ShopHome() {
   );
 }
 
-/** A category tile: a compact row (emoji, name, count), not a tall card — owner's rule, 2026-12-11:
- *  "way too small", so that on one phone screen he can see every tile and still see a couple of
- *  products below them. */
+/** A category tile, in the horizontally scrolling row — same colours the grid tiles had: cream with a
+ *  sage emoji badge, "All" picked out in the farm's dark green. */
 function CategoryTile({ tile }: { tile: { name: string; emoji: string; count: number } }) {
   const all = tile.name === ALL;
   return (
@@ -136,25 +117,24 @@ function CategoryTile({ tile }: { tile: { name: string; emoji: string; count: nu
 
 const st = themed(() => ({
   list: { gap: 8, paddingHorizontal: 20, paddingTop: 20, maxWidth: SHOP_MAX_WIDTH, width: '100%', alignSelf: 'center' },
-  tileRow: { flexDirection: 'row', gap: 8 },
-  tileCell: { flex: 1, minWidth: 0 },
+  tileBar: { flexGrow: 0 },
+  tileRow: { flexDirection: 'row', gap: 10, paddingRight: 4 },
   tile: {
-    flexGrow: 1,
-    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
+    height: 44,
     paddingVertical: 6,
-    paddingHorizontal: 8,
+    paddingHorizontal: 12,
     backgroundColor: colors.cream50,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
     borderColor: colors.cream200,
   },
   tileAll: { backgroundColor: colors.forest800, borderColor: colors.forest800 },
-  emojiWrap: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.sage100, alignItems: 'center', justifyContent: 'center' },
-  emoji: { fontSize: 14 },
-  name: { flex: 1, minWidth: 0, fontFamily: fonts.displayBold, fontSize: 12, color: colors.forest900 },
-  count: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.inkSoft },
+  emojiWrap: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.sage100, alignItems: 'center', justifyContent: 'center' },
+  emoji: { fontSize: 16 },
+  name: { fontFamily: fonts.displayBold, fontSize: 14, color: colors.forest900 },
+  count: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.inkSoft },
   section: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.forest900, marginTop: 8 },
 }));
