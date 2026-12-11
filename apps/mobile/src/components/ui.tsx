@@ -149,6 +149,19 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
   );
 }
 
+/** Press, hold, then drag to reorder a row (`lib/dragReorder.ts`). `active`: lifted, mid-drag. */
+export function DragHandle({ panHandlers, active, label }: { panHandlers: Record<string, unknown>; active: boolean; label: string }) {
+  return (
+    <View
+      {...panHandlers}
+      hitSlop={8}
+      accessibilityLabel={`Drag to reorder ${label}`}
+      style={[s.dragHandle, active && { backgroundColor: colors.sage100 }]}>
+      <Ionicons name="reorder-three" size={20} color={colors.forest700} />
+    </View>
+  );
+}
+
 /* ── Forms ────────────────────────────────────────────── */
 
 export function Field({ label, hint, ...input }: TextInputProps & { label: string; hint?: string }) {
@@ -292,6 +305,7 @@ export const s = themed(() => ({
   btnText: { fontFamily: fonts.bodyBold, fontSize: 16, letterSpacing: 0.3 },
   chip: { paddingHorizontal: 16, height: 38, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.forest800 },
   chipText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
+  dragHandle: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cream100 },
   label: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.forest800 },
   hint: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
   input: { fontFamily: fonts.body, fontSize: 16, color: colors.ink, backgroundColor: colors.cream50, borderWidth: 1.5, borderColor: colors.cream300, borderRadius: radius.sm, paddingHorizontal: 14, paddingVertical: 12 },

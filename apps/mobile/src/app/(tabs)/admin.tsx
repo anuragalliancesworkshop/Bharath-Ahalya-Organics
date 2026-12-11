@@ -10,6 +10,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Linking,
   Platform,
@@ -27,7 +28,8 @@ import {
 import { UsersAdmin } from '@/components/farm-users';
 import { HarvestEditor } from '@/components/harvest-editor';
 import { OrderCard } from '@/components/order-card';
-import { Button, Card, Chip, Empty, Field, Header, Loading, Notice, ProductThumb, Screen } from '@/components/ui';
+import { Button, Card, Chip, DragHandle, Empty, Field, Header, Loading, Notice, ProductThumb, Screen } from '@/components/ui';
+import { useDragReorder } from '@/lib/dragReorder';
 import { actionLabel, displayPhone, friendlyError, KIND_LABEL, nextStatus, num, perUnit, prevStatus, qtyLabel, statusInfo } from '@/lib/format';
 import { nowQty, withActual, withLater } from '@/lib/partial';
 import { DEFAULT_MARGIN, isWeighed } from '@/lib/pricing';
@@ -664,17 +666,14 @@ function ProductsAdmin() {
 
   // One flat, freely reorderable list, with no tie to category at all (owner's rule, 2026-12-11: the
   // shop's category tiles "should not be linked to the product making up and down" — a green can sit
-  // above a vegetable in "Everything we have" if that's wanted). The arrows move a product anywhere in
-  // this list; each category page still shows only its own products, in whatever order they land in
-  // here (both read the same `products.sort_order`).
-  async function move(index: number, dir: -1 | 1) {
-    const order = [...products];
-    const j = index + dir;
-    if (j < 0 || j >= order.length) return;
-    [order[index], order[j]] = [order[j], order[index]];
+  // above a vegetable in "Everything we have" if that's wanted). Each category page still shows only
+  // its own products, in whatever order they land in here (both read the same `products.sort_order`).
+  // Two ways to reorder: the arrows (still there, fine for a few items), and press-and-hold-then-drag
+  // on the handle (owner's rule, same day: with "hundreds of products" the arrows alone don't scale).
+  async function saveOrder(ordered: Product[]) {
     setMoving(true);
     const results = await Promise.all(
-      order
+      ordered
         .map((p, i) => ({ p, sort: (i + 1) * 10 }))
         .filter(({ p, sort }) => p.sort_order !== sort)
         .map(({ p, sort }) => supabase.from('products').update({ sort_order: sort }).eq('id', p.id)),
@@ -685,12 +684,23 @@ function ProductsAdmin() {
     setMoving(false);
   }
 
+  function move(index: number, dir: -1 | 1) {
+    const order = [...products];
+    const j = index + dir;
+    if (j < 0 || j >= order.length) return;
+    [order[index], order[j]] = [order[j], order[index]];
+    saveOrder(order);
+  }
+
+  const drag = useDragReorder(products, (p) => p.id, saveOrder);
+
   return (
     <FlatList
-      data={products}
+      data={drag.order}
       // Price, stock and shown are in the key, so a row starts fresh once a change is saved.
       keyExtractor={(p) => `${p.id}:${p.price}:${p.available}:${p.shown}`}
       style={scrollArea}
+      scrollEnabled={!drag.dragging}
       contentContainerStyle={st.list}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.forest700} />}
       ListHeaderComponent={
@@ -698,8 +708,9 @@ function ProductsAdmin() {
           <Button title="Add a product" icon="add-circle-outline" onPress={() => router.push('/edit-product')} />
           <Text style={st.muted}>
             Change a price, switch stock, or hide something out of season; customers see it straight away. The arrows move a
-            product up or down in this list — the order in "Everything we have" and within its own category, with no tie to
-            the category tiles above. Tap a product to edit its name, category, its three ⓘ points and more.
+            product up or down in this list, or press and hold the ⠿ handle and drag it where it should go — the order in
+            "Everything we have" and within its own category, with no tie to the category tiles above. Tap a product to edit
+            its name, category, its three ⓘ points and more.
           </Text>
           {syncing && !refreshing ? <Loading inline label="Updating the list…" /> : null}
           {moving ? <Loading inline label="Saving the new order…" /> : null}
@@ -707,15 +718,23 @@ function ProductsAdmin() {
         </View>
       }
       ListEmptyComponent={loading ? <Loading label="Loading products…" /> : undefined}
-      renderItem={({ item, index }) => (
-        <ProductAdminRow
-          product={item}
-          onUpdate={update}
-          first={index === 0 || moving}
-          last={index === products.length - 1 || moving}
-          onMove={(dir) => move(index, dir)}
-        />
-      )}
+      renderItem={({ item, index }) => {
+        const d = drag.handlers(item);
+        return (
+          <Animated.View style={d.isActive ? { transform: [{ translateY: d.translateY }], zIndex: 10, elevation: 6 } : undefined}>
+            <ProductAdminRow
+              product={item}
+              onUpdate={update}
+              first={index === 0 || drag.dragging}
+              last={index === drag.order.length - 1 || drag.dragging}
+              onMove={(dir) => move(index, dir)}
+              dragHandlers={d.panHandlers}
+              dragActive={d.isActive}
+              onMeasure={index === 0 ? drag.measureRowHeight : undefined}
+            />
+          </Animated.View>
+        );
+      }}
     />
   );
 }
@@ -726,12 +745,18 @@ function ProductAdminRow({
   first,
   last,
   onMove,
+  dragHandlers,
+  dragActive,
+  onMeasure,
 }: {
   product: Product;
   onUpdate: (p: Product, patch: Partial<Product>) => Promise<boolean>;
   first: boolean;
   last: boolean;
   onMove: (dir: -1 | 1) => void;
+  dragHandlers: Record<string, unknown>;
+  dragActive: boolean;
+  onMeasure?: (height: number) => void;
 }) {
   const [price, setPrice] = useState(String(product.price));
   // The switches move at once; the server catches up (it's slow from India).
@@ -774,7 +799,9 @@ function ProductAdminRow({
   // Three lines, so nothing is squeezed on a narrow phone: photo and name (tap to edit) on top, then
   // price and stock switch across the full width, then whether it's shown in the shop.
   return (
-    <View style={[st.prodRow, !shown && st.prodHidden]}>
+    <View
+      style={[st.prodRow, !shown && st.prodHidden, dragActive && st.rowLifted]}
+      onLayout={onMeasure ? (e) => onMeasure(e.nativeEvent.layout.height) : undefined}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Pressable onPress={edit} style={[st.prodMain, { flex: 1 }]} accessibilityRole="button" accessibilityLabel={`Edit ${product.name}`}>
           <ProductThumb emoji={product.emoji} photo={product.photo_url} size={44} />
@@ -798,6 +825,7 @@ function ProductAdminRow({
         <Pressable onPress={() => onMove(1)} disabled={last} hitSlop={6} style={[st.iconBtn, last && { opacity: 0.3 }]} accessibilityLabel={`Move ${product.name} down`}>
           <Ionicons name="arrow-down" size={18} color={colors.forest800} />
         </Pressable>
+        <DragHandle panHandlers={dragHandlers} active={dragActive} label={product.name} />
       </View>
       <View style={st.prodControls}>
         <View style={st.priceRow}>
@@ -898,14 +926,10 @@ function CategoriesAdmin() {
     setMsg({ tone: 'success', text: `Added ${value}. Its tile shows in the shop once it has a product.` });
   }
 
-  async function move(index: number, dir: -1 | 1) {
-    const order = [...categories];
-    const j = index + dir;
-    if (j < 0 || j >= order.length) return;
-    [order[index], order[j]] = [order[j], order[index]];
+  // All changed positions at once (one wait, not one per category).
+  async function saveOrder(order: Category[]) {
     setMsg(null);
     setMoving(true);
-    // All changed positions at once (one wait, not one per category).
     const results = await Promise.all(
       order
         .map((c, i) => ({ c, sort: (i + 1) * 10 }))
@@ -917,6 +941,16 @@ function CategoriesAdmin() {
     await reload();
     setMoving(false);
   }
+
+  function move(index: number, dir: -1 | 1) {
+    const order = [...categories];
+    const j = index + dir;
+    if (j < 0 || j >= order.length) return;
+    [order[index], order[j]] = [order[j], order[index]];
+    saveOrder(order);
+  }
+
+  const drag = useDragReorder(categories, (c) => c.id, saveOrder);
 
   async function save(c: Category, patch: { name: string; emoji: string | null }) {
     const { error } = await supabase.from('categories').update(patch).eq('id', c.id);
@@ -937,28 +971,36 @@ function CategoriesAdmin() {
       style={scrollArea}
       contentContainerStyle={st.list}
       keyboardShouldPersistTaps="handled"
+      scrollEnabled={!drag.dragging}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.forest700} />}>
       <Text style={st.muted}>
-        These are the tiles on the shop’s home screen, in this order (after "All"). A category with no products is hidden from
-        customers.
+        These are the tiles on the shop’s home screen, in this order (after "All"). Drag the ⠿ handle, or use the arrows, to
+        reorder them. A category with no products is hidden from customers.
       </Text>
       {error ? <Notice text={error} /> : null}
       {loading ? <Loading label="Loading categories…" /> : null}
       {moving ? <Loading inline label="Saving the new order…" /> : null}
 
-      {categories.map((c, i) => (
-        <CategoryRow
-          key={`${c.id}:${c.name}:${c.emoji}`}
-          category={c}
-          count={productsLoading ? null : products.filter((p) => p.category === c.name).length}
-          first={i === 0 || moving}
-          last={i === categories.length - 1 || moving}
-          onMove={(dir) => move(i, dir)}
-          nameProblem={(value) => nameProblem(value, c.id)}
-          onSave={(patch) => save(c, patch)}
-          onDelete={() => remove(c)}
-        />
-      ))}
+      {drag.order.map((c, i) => {
+        const d = drag.handlers(c);
+        return (
+          <Animated.View key={`${c.id}:${c.name}:${c.emoji}`} style={d.isActive ? { transform: [{ translateY: d.translateY }], zIndex: 10, elevation: 6 } : undefined}>
+            <CategoryRow
+              category={c}
+              count={productsLoading ? null : products.filter((p) => p.category === c.name).length}
+              first={i === 0 || drag.dragging}
+              last={i === drag.order.length - 1 || drag.dragging}
+              onMove={(dir) => move(i, dir)}
+              nameProblem={(value) => nameProblem(value, c.id)}
+              onSave={(patch) => save(c, patch)}
+              onDelete={() => remove(c)}
+              dragHandlers={d.panHandlers}
+              dragActive={d.isActive}
+              onMeasure={i === 0 ? drag.measureRowHeight : undefined}
+            />
+          </Animated.View>
+        );
+      })}
 
       <Card style={{ gap: 12 }}>
         <Text style={st.cardTitle}>Add a category</Text>
@@ -986,6 +1028,9 @@ function CategoryRow({
   nameProblem,
   onSave,
   onDelete,
+  dragHandlers,
+  dragActive,
+  onMeasure,
 }: {
   category: Category;
   /** null while the products are still loading */
@@ -996,6 +1041,9 @@ function CategoryRow({
   nameProblem: (value: string) => string | null;
   onSave: (patch: { name: string; emoji: string | null }) => Promise<string | null>;
   onDelete: () => Promise<string | null>;
+  dragHandlers: Record<string, unknown>;
+  dragActive: boolean;
+  onMeasure?: (height: number) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(category.name);
@@ -1027,7 +1075,7 @@ function CategoryRow({
   }
 
   return (
-    <View style={st.catRow}>
+    <View style={[st.catRow, dragActive && st.rowLifted]} onLayout={onMeasure ? (e) => onMeasure(e.nativeEvent.layout.height) : undefined}>
       <View style={st.catHead}>
         <Text style={st.catEmoji}>{category.emoji ?? '🌱'}</Text>
         <View style={{ flex: 1 }}>
@@ -1040,6 +1088,7 @@ function CategoryRow({
         <Pressable onPress={() => onMove(1)} disabled={last} hitSlop={6} style={[st.iconBtn, last && { opacity: 0.3 }]} accessibilityLabel={`Move ${category.name} down`}>
           <Ionicons name="arrow-down" size={18} color={colors.forest800} />
         </Pressable>
+        <DragHandle panHandlers={dragHandlers} active={dragActive} label={category.name} />
         <Pressable onPress={() => setEditing((v) => !v)} hitSlop={6} style={st.iconBtn} accessibilityLabel={`Edit ${category.name}`}>
           <Ionicons name={editing ? 'close' : 'create-outline'} size={18} color={colors.forest800} />
         </Pressable>
@@ -1579,6 +1628,7 @@ const st = themed(() => ({
   revertRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 2 },
   revertText: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
   catLabel: { fontFamily: fonts.bodyBold, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: colors.forest600, marginTop: 6 },
+  rowLifted: { borderColor: colors.forest700, shadowColor: colors.forest900, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
   prodRow: { gap: 10, padding: 12, backgroundColor: colors.cream50, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream200 },
   prodMain: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   prodBody: { flex: 1, minWidth: 0, gap: 2 },
