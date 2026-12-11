@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/providers/auth';
 import { useCart } from '@/providers/cart';
@@ -22,6 +23,13 @@ export default function TabsLayout() {
   const { isAdminAccount } = useAuth();
   const { count } = useCart();
   const colors = useColors(); // light or dark
+  const insets = useSafeAreaInsets();
+
+  // A fixed height overrides react-navigation's own safe-area handling, so it must add the
+  // bottom inset back in itself: on 3-button nav (a tall system bar) that inset is much bigger
+  // than on gesture nav (a thin pill), and without it the system bar covers the tab labels
+  // (Bharath's report, 2026-12-10: fine for him on gesture nav, broken for a 3-button tester).
+  const tabBarHeight = 58 + insets.bottom;
 
   return (
     <Tabs
@@ -29,7 +37,7 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.forest800,
         tabBarInactiveTintColor: colors.tabInactive,
-        tabBarStyle: { backgroundColor: colors.cream50, borderTopColor: colors.cream200, paddingBottom: 4, height: 58 },
+        tabBarStyle: { backgroundColor: colors.cream50, borderTopColor: colors.cream200, paddingBottom: Math.max(4, insets.bottom), height: tabBarHeight },
         tabBarLabelStyle: { fontFamily: fonts.bodyBold, fontSize: 11, marginBottom: 2 },
       }}>
       {/* Category tiles → a category's products (a stack inside this tab, see (shop)/_layout.tsx) */}

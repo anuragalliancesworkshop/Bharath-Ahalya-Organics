@@ -847,6 +847,110 @@ revoke insert, update, delete on public.orders from anon;
 revoke delete on public.orders from authenticated;
 
 -- ─────────────────────────────────────────────────────────────
+-- Push notification tokens (one row per phone that's registered for push; Bharath's request,
+-- 2026-12-11: a notification for every status change, customer and admin side, plus a daily
+-- 6 am harvest/delivery summary for admins). Expo's push service needs just this token, free.
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.push_tokens (
+  id          bigint generated always as identity primary key,
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  token       text not null unique,
+  created_at  timestamptz not null default now()
+);
+
+alter table public.push_tokens enable row level security;
+
+drop policy if exists "push_tokens: own only" on public.push_tokens;
+create policy "push_tokens: own only" on public.push_tokens
+  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+revoke all on public.push_tokens from anon;
+
+-- Sending a push happens outside PostgREST (an Edge Function, reading tokens with the service role,
+-- which bypasses RLS), so customers and admins never see each other's tokens or anyone else's.
+
+-- pg_net (call a URL from SQL) and pg_cron (run SQL on a schedule) are both included free on every
+-- Supabase project; enabling them costs nothing. Wrapped so a local test database without them
+-- (PGlite has neither) just skips this part instead of failing the whole file.
+do $$
+begin
+  execute 'create extension if not exists pg_net with schema extensions';
+exception when others then
+  raise notice 'pg_net not available here (fine on a local test database): %', sqlerrm;
+end $$;
+
+do $$
+begin
+  execute 'create extension if not exists pg_cron with schema extensions';
+exception when others then
+  raise notice 'pg_cron not available here (fine on a local test database): %', sqlerrm;
+end $$;
+
+-- The Edge Functions below check this same secret on every call, so nothing but this database (and
+-- whoever has the Supabase dashboard) can trigger a push. Its value is never put in this file — it's
+-- set once, directly on live, with: select vault.create_secret('<a random string>', 'push_notify_secret');
+-- and the same string is set as the PUSH_NOTIFY_SECRET env var on both Edge Functions.
+create or replace function public.notify_order_status_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, extensions, vault
+as $$
+declare
+  secret text;
+begin
+  if new.status is distinct from old.status then
+    -- Never let a notification problem (pg_net/vault missing, as on a local test database, or the
+    -- Edge Function being down) block the real status change underneath it.
+    begin
+      select decrypted_secret into secret from vault.decrypted_secrets where name = 'push_notify_secret' limit 1;
+      if secret is not null then
+        perform net.http_post(
+          url := 'https://topqxalgidpzynjwbsyn.functions.supabase.co/order-status-notify',
+          headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || secret),
+          body := jsonb_build_object('order_id', new.id, 'old_status', old.status, 'new_status', new.status)
+        );
+      end if;
+    exception when others then
+      raise notice 'order status push not sent (ok on a local test database): %', sqlerrm;
+    end;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists orders_notify_status on public.orders;
+create trigger orders_notify_status after update on public.orders
+  for each row execute function public.notify_order_status_change();
+
+-- The 6 am summary: unschedule any earlier copy of the job first, so re-running this file never ends
+-- up with two. 30 0 * * * (UTC) is 6:00 am IST. Both wrapped the same way, for the same reason.
+do $$
+begin
+  perform cron.unschedule(jobid) from cron.job where jobname = 'daily-harvest-digest';
+exception when others then null;
+end $$;
+
+do $$
+begin
+  perform cron.schedule(
+    'daily-harvest-digest',
+    '30 0 * * *',
+    $cron$
+      select net.http_post(
+        url := 'https://topqxalgidpzynjwbsyn.functions.supabase.co/daily-harvest-digest',
+        headers := jsonb_build_object(
+          'Content-Type', 'application/json',
+          'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'push_notify_secret' limit 1)
+        )
+      );
+    $cron$
+  );
+exception when others then
+  raise notice 'pg_cron not available here (fine on a local test database): %', sqlerrm;
+end $$;
+
+-- ─────────────────────────────────────────────────────────────
 -- Product photos (Storage bucket, publicly viewable, admin uploads)
 -- ─────────────────────────────────────────────────────────────
 insert into storage.buckets (id, name, public)

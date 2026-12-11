@@ -633,8 +633,10 @@ function DeliverySummary({ orders }: { orders: Order[] }) {
 function ProductsAdmin() {
   const scrollArea = useScrollArea();
   const { products, loading, refreshing, error, refresh, reload, replace } = useProducts();
+  const { categories } = useCategories();
   const [saveError, setSaveError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [moving, setMoving] = useState(false);
   const firstFocus = useRef(true);
 
   // Back from the product editor: show its changes (the first load is already under way).
@@ -661,37 +663,87 @@ function ProductsAdmin() {
     return true;
   }
 
+  // Grouped by category, in the shop's own category order (and "Everything we have" order too,
+  // since both read `products.sort_order`): a header per category, the orphaned rest last. Moving a
+  // product up/down only ever reorders it within its own group; renumbering every product this way
+  // keeps the two lists in step with each other (owner's request, 2026-12-11: "if I want banana to be
+  // up, I'll add banana... I need a reorder section accordingly").
+  const catOrder = categories.map((c) => c.name);
+  const groups = [...new Set(products.map((p) => p.category))]
+    .sort((a, b) => {
+      const ia = catOrder.indexOf(a);
+      const ib = catOrder.indexOf(b);
+      return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib) || a.localeCompare(b);
+    })
+    .map((name) => ({ name, items: products.filter((p) => p.category === name) }));
+
+  async function move(groupIndex: number, itemIndex: number, dir: -1 | 1) {
+    const group = groups[groupIndex];
+    const items = [...group.items];
+    const j = itemIndex + dir;
+    if (j < 0 || j >= items.length) return;
+    [items[itemIndex], items[j]] = [items[j], items[itemIndex]];
+    const reordered = groups.map((g, i) => (i === groupIndex ? items : g.items));
+    setMoving(true);
+    const results = await Promise.all(
+      reordered
+        .flat()
+        .map((p, i) => ({ p, sort: (i + 1) * 10 }))
+        .filter(({ p, sort }) => p.sort_order !== sort)
+        .map(({ p, sort }) => supabase.from('products').update({ sort_order: sort }).eq('id', p.id)),
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) setSaveError(friendlyError(failed.error.message));
+    await reload();
+    setMoving(false);
+  }
+
   return (
-    <FlatList
-      data={products}
-      // Price, stock and shown are in the key, so a row starts fresh once a change is saved.
-      keyExtractor={(p) => `${p.id}:${p.price}:${p.available}:${p.shown}`}
+    <ScrollView
       style={scrollArea}
       contentContainerStyle={st.list}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.forest700} />}
-      ListHeaderComponent={
-        <View style={{ gap: 10 }}>
-          <Button title="Add a product" icon="add-circle-outline" onPress={() => router.push('/edit-product')} />
-          <Text style={st.muted}>
-            Change a price, switch stock, or hide something out of season; customers see it straight away. Tap a product to
-            edit its name, category, its three ⓘ points and more.
-          </Text>
-          {syncing && !refreshing ? <Loading inline label="Updating the list…" /> : null}
-          {error || saveError ? <Notice text={(error ?? saveError)!} /> : null}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.forest700} />}>
+      <Button title="Add a product" icon="add-circle-outline" onPress={() => router.push('/edit-product')} />
+      <Text style={st.muted}>
+        Change a price, switch stock, or hide something out of season; customers see it straight away. The arrows move a
+        product up or down within its category — the same order customers see in the shop. Tap a product to edit its name,
+        category, its three ⓘ points and more.
+      </Text>
+      {syncing && !refreshing ? <Loading inline label="Updating the list…" /> : null}
+      {moving ? <Loading inline label="Saving the new order…" /> : null}
+      {error || saveError ? <Notice text={(error ?? saveError)!} /> : null}
+      {loading ? <Loading label="Loading products…" /> : null}
+      {groups.map((g, gi) => (
+        <View key={g.name} style={{ gap: 8 }}>
+          <Text style={st.catLabel}>{g.name}</Text>
+          {g.items.map((p, i) => (
+            <ProductAdminRow
+              key={`${p.id}:${p.price}:${p.available}:${p.shown}`}
+              product={p}
+              onUpdate={update}
+              first={i === 0 || moving}
+              last={i === g.items.length - 1 || moving}
+              onMove={(dir) => move(gi, i, dir)}
+            />
+          ))}
         </View>
-      }
-      ListEmptyComponent={loading ? <Loading label="Loading products…" /> : undefined}
-      renderItem={({ item }) => <ProductAdminRow product={item} onUpdate={update} />}
-    />
+      ))}
+    </ScrollView>
   );
 }
 
 function ProductAdminRow({
   product,
   onUpdate,
+  first,
+  last,
+  onMove,
 }: {
   product: Product;
   onUpdate: (p: Product, patch: Partial<Product>) => Promise<boolean>;
+  first: boolean;
+  last: boolean;
+  onMove: (dir: -1 | 1) => void;
 }) {
   const [price, setPrice] = useState(String(product.price));
   // The switches move at once; the server catches up (it's slow from India).
@@ -735,22 +787,30 @@ function ProductAdminRow({
   // price and stock switch across the full width, then whether it's shown in the shop.
   return (
     <View style={[st.prodRow, !shown && st.prodHidden]}>
-      <Pressable onPress={edit} style={st.prodMain} accessibilityRole="button" accessibilityLabel={`Edit ${product.name}`}>
-        <ProductThumb emoji={product.emoji} photo={product.photo_url} size={44} />
-        <View style={st.prodBody}>
-          <Text style={st.prodName}>
-            {product.name}
-            {'  '}
-            <Ionicons name="create-outline" size={15} color={colors.forest600} />
-          </Text>
-          <Text style={st.muted}>
-            {product.category}
-            {product.kind ? `  ·  ${KIND_LABEL[product.kind]}` : null}
-            {minNote(product) ? `  ·  ${minNote(product)}` : null}
-            {shown ? null : <Text style={st.hiddenTag}>{'  ·  '}Hidden from the shop</Text>}
-          </Text>
-        </View>
-      </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Pressable onPress={edit} style={[st.prodMain, { flex: 1 }]} accessibilityRole="button" accessibilityLabel={`Edit ${product.name}`}>
+          <ProductThumb emoji={product.emoji} photo={product.photo_url} size={44} />
+          <View style={st.prodBody}>
+            <Text style={st.prodName}>
+              {product.name}
+              {'  '}
+              <Ionicons name="create-outline" size={15} color={colors.forest600} />
+            </Text>
+            <Text style={st.muted}>
+              {product.category}
+              {product.kind ? `  ·  ${KIND_LABEL[product.kind]}` : null}
+              {minNote(product) ? `  ·  ${minNote(product)}` : null}
+              {shown ? null : <Text style={st.hiddenTag}>{'  ·  '}Hidden from the shop</Text>}
+            </Text>
+          </View>
+        </Pressable>
+        <Pressable onPress={() => onMove(-1)} disabled={first} hitSlop={6} style={[st.iconBtn, first && { opacity: 0.3 }]} accessibilityLabel={`Move ${product.name} up`}>
+          <Ionicons name="arrow-up" size={18} color={colors.forest800} />
+        </Pressable>
+        <Pressable onPress={() => onMove(1)} disabled={last} hitSlop={6} style={[st.iconBtn, last && { opacity: 0.3 }]} accessibilityLabel={`Move ${product.name} down`}>
+          <Ionicons name="arrow-down" size={18} color={colors.forest800} />
+        </Pressable>
+      </View>
       <View style={st.prodControls}>
         <View style={st.priceRow}>
           <Text style={st.rupee}>₹</Text>
@@ -1530,6 +1590,7 @@ const st = themed(() => ({
   waBtn: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.forest800 },
   revertRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 2 },
   revertText: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft },
+  catLabel: { fontFamily: fonts.bodyBold, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: colors.forest600, marginTop: 6 },
   prodRow: { gap: 10, padding: 12, backgroundColor: colors.cream50, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream200 },
   prodMain: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   prodBody: { flex: 1, minWidth: 0, gap: 2 },

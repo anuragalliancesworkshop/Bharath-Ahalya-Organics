@@ -4,6 +4,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { registerForPushNotifications } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
 
@@ -58,6 +59,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refreshProfile();
   }, [refreshProfile]);
+
+  // Once signed in, make sure this phone can receive push notifications (order status updates,
+  // and for admins the daily harvest/delivery summary). Quietly does nothing on web or Expo Go.
+  useEffect(() => {
+    if (userId) registerForPushNotifications(userId);
+  }, [userId]);
 
   // This device only. The default ('global') would also sign the person out on their other
   // devices, e.g. signing out on the website would log their phone app out.

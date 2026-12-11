@@ -1,6 +1,13 @@
 // Ahalya Organics · Farm to Family
 // Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
 
+// TextEncoder/TextDecoder's *type* exists in React Native's ambient declarations, but Hermes (the
+// Android JS engine) has no runtime implementation of it — only a web browser does. The `qrcode`
+// package (Account's payment QR) calls `new TextEncoder()` while encoding; without this polyfill,
+// loaded here before anything else can reach that code, the Account screen crashes the whole app
+// on a real device the moment it builds a QR code, while still working fine on the web build.
+import 'fast-text-encoding';
+
 import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
 import { Fraunces_700Bold, Fraunces_700Bold_Italic, Fraunces_800ExtraBold } from '@expo-google-fonts/fraunces';
 import { useFonts } from 'expo-font';

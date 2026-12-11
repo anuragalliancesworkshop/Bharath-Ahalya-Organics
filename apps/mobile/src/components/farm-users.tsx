@@ -97,9 +97,9 @@ const pinList = (pins: string[]) => (pins.length ? pins.map((p) => (p.length < 6
 const peopleCount = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
 function Territories({ people, territories, loaded, error, reload }: ReturnType<typeof usePeople>) {
-  const [open, setOpen] = useState<number | 'other' | null>(null);
+  const [open, setOpen] = useState<number | 'other' | 'all' | null>(null);
   const { groups, otherPins, noPin } = useMemo(() => byTerritory(people, territories), [people, territories]);
-  const toggle = (key: number | 'other') => setOpen((o) => (o === key ? null : key));
+  const toggle = (key: number | 'other' | 'all') => setOpen((o) => (o === key ? null : key));
 
   if (!loaded) return <Loading label="Loading accounts…" />;
   return (
@@ -109,6 +109,15 @@ function Territories({ people, territories, loaded, error, reload }: ReturnType<
         home in Google Maps.
       </Text>
       {error ? <Notice text={error} /> : null}
+      <Group
+        icon="people"
+        title="All"
+        subtitle="Every account, in and out of a territory"
+        count={people.length}
+        open={open === 'all'}
+        onToggle={() => toggle('all')}>
+        {people.length ? people.map((p) => <PersonRow key={p.id} person={p} />) : <Text style={st.muted}>No one here yet.</Text>}
+      </Group>
       {territories.map((t) => (
         <TerritoryCard
           key={`${t.id}:${t.name}:${t.pincodes.join(',')}`}

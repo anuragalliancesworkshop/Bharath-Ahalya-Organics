@@ -612,6 +612,18 @@ ok((await got(w5)).completed_at === null, 're-delivered: not completed yet, even
 await db.exec(`${as(customer)} update public.orders set completed_at = now() where id = ${w5}`); await db.exec('reset role');
 ok((await got(w5)).completed_at === null, "a customer's update reaches no row (RLS): completed_at stays null");
 
+// Push tokens (Bharath's request, 2026-12-11: a notification per status change, plus a daily
+// admin digest). Each phone's own row only — not even another admin can read it over the API;
+// the Edge Functions read every token with the service role, which bypasses RLS entirely.
+await db.exec(`${as(customer)} insert into public.push_tokens (user_id, token) values ('${customer}', 'ExponentPushToken[cust]')`); await db.exec('reset role');
+await db.exec(`${as(farmer)} insert into public.push_tokens (user_id, token) values ('${farmer}', 'ExponentPushToken[farmer]')`); await db.exec('reset role');
+await db.exec(as(customer)); const customerTokens = await q('select token from public.push_tokens'); await db.exec('reset role');
+ok(customerTokens.length === 1 && customerTokens[0].token === 'ExponentPushToken[cust]', 'a customer sees only their own push token');
+await throws(`${as(customer)} insert into public.push_tokens (user_id, token) values ('${farmer}', 'ExponentPushToken[sneaky]')`, "a customer can't register a token for someone else", 'row-level security');
+await db.exec(`${as(customer)} delete from public.push_tokens`); await db.exec('reset role');
+ok((await q('select count(*)::int n from public.push_tokens where user_id = $1', [customer]))[0].n === 0, 'a customer can remove their own token (e.g. signing out)');
+await throws(`set role anon; insert into public.push_tokens (user_id, token) values ('${customer}', 'ExponentPushToken[anon]')`, "signed-out visitors can't register a token", 'permission denied');
+
 // Re-running the schema keeps the admins' choices.
 await asAdmin(`update public.products set kind = 'solo' where name = 'Kopra'; update public.products set min_qty = null where name = 'Papaya';
   update public.products set min_qty = 0.75 where name = 'Wood Apple'`);
