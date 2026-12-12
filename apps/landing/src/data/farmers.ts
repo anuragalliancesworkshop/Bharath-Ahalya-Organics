@@ -28,7 +28,7 @@ export interface Farmer {
 // What Bharath grows (small naati onions, mushrooms) is in the app's product list, not here.
 export const bharath: Pick<Farmer, "name" | "phone"> = {
   name: "Bharath",
-  phone: "8431816924",
+  phone: "8431895396",
 };
 
 /** In this order on the site: Prakash first, then Shashikumar. */

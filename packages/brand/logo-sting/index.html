@@ -1,0 +1,411 @@
+<!--
+Ahalya Organics · Farm to Family
+Designed, developed & maintained by Anurag Gurumurthy · https://anuraggurumurthy.in
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ahalya Organics — Brand Film</title>
+<style>
+  :root {
+    --forest900: #11291b;
+    --forest800: #1c3f28;
+    --forest700: #234934;
+    --sage300: #9dc08b;
+    --sage100: #d9e8cf;
+    --cream50: #faf6ec;
+    --cream200: #eee3c8;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--forest900);
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  .stage {
+    position: relative;
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 42%, var(--forest800) 0%, var(--forest900) 72%);
+  }
+  .vignette {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 45%, rgba(10,22,14,0.55) 100%);
+    pointer-events: none; z-index: 6;
+  }
+
+  /* ---------- farm scene (shared look, two layouts) ---------- */
+  .farm-scene {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+  }
+  .scene-wide { display: block; }
+  .scene-tall { display: none; }
+  @media (max-aspect-ratio: 1/1) {
+    .scene-wide { display: none; }
+    .scene-tall { display: block; }
+  }
+
+  .farm-scene svg { animation: kenBurns 10s ease-in-out forwards; }
+  @keyframes kenBurns {
+    0%   { transform: scale(1) translate(0,0); opacity: 1; }
+    60%  { transform: scale(1.07) translate(-1%,-1%); opacity: 1; }
+    74%  { transform: scale(1.1) translate(-1.5%,-1.5%); opacity: 0; }
+    100% { transform: scale(1.1) translate(-1.5%,-1.5%); opacity: 0; }
+  }
+  .fill-box { transform-box: fill-box; transform-origin: center; }
+
+  .sun-glow { fill: url(#sunGlow); }
+  .sun { fill: var(--cream200); }
+  .sun-group {
+    opacity: 0; transform: translateY(140px) scale(.5);
+    animation: sunRun 10s ease-out forwards;
+  }
+  @keyframes sunRun {
+    0%   { opacity: 0; transform: translateY(140px) scale(.5); }
+    2%   { opacity: 0; transform: translateY(140px) scale(.5); }
+    20%  { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .row { fill: none; stroke: var(--sage300); stroke-width: 4; stroke-linecap: round; opacity: .55; }
+  .row1 { stroke-dasharray: 1; stroke-dashoffset: 1; animation: rowRun1 10s ease-out forwards; }
+  .row2 { stroke-dasharray: 1; stroke-dashoffset: 1; animation: rowRun2 10s ease-out forwards; }
+  .row3 { stroke-dasharray: 1; stroke-dashoffset: 1; animation: rowRun3 10s ease-out forwards; }
+  @keyframes rowRun1 { 0%,4% {opacity:0; stroke-dashoffset:1;} 6%{opacity:.55;} 22%{stroke-dashoffset:0;} 100%{stroke-dashoffset:0; opacity:.55;} }
+  @keyframes rowRun2 { 0%,6% {opacity:0; stroke-dashoffset:1;} 8%{opacity:.55;} 25%{stroke-dashoffset:0;} 100%{stroke-dashoffset:0; opacity:.55;} }
+  @keyframes rowRun3 { 0%,8% {opacity:0; stroke-dashoffset:1;} 10%{opacity:.55;} 28%{stroke-dashoffset:0;} 100%{stroke-dashoffset:0; opacity:.55;} }
+
+  /* sprouts: outer <g> (fixed position, untouched) > inner .sprout (CSS-animated, local coords) */
+  .sprout { fill: var(--sage100); opacity: 0; transform: scale(0) translateY(10px); }
+  .sp1 { animation: sproutRun 10s ease-out forwards; animation-delay: 0s; }
+  .sp2 { animation: sproutRun 10s ease-out forwards; animation-delay: .25s; }
+  .sp3 { animation: sproutRun 10s ease-out forwards; animation-delay: .5s; }
+  .sp4 { animation: sproutRun 10s ease-out forwards; animation-delay: .75s; }
+  .sp5 { animation: sproutRun 10s ease-out forwards; animation-delay: .35s; }
+  .sp6 { animation: sproutRun 10s ease-out forwards; animation-delay: .6s; }
+  .sp7 { animation: sproutRun 10s ease-out forwards; animation-delay: .85s; }
+  .sp8 { animation: sproutRun 10s ease-out forwards; animation-delay: 1.05s; }
+  @keyframes sproutRun {
+    0%   { opacity: 0; transform: scale(0) translateY(10px); }
+    20%  { opacity: 0; transform: scale(0) translateY(10px); }
+    26%  { opacity: 1; transform: scale(1.25) translateY(-4px); }
+    32%  { opacity: 1; transform: scale(1) translateY(0); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .tree { opacity: 0; transform: scale(.4) translateY(20px); animation: treeRun 10s ease-out forwards; }
+  @keyframes treeRun {
+    0%,29%  { opacity: 0; transform: scale(.4) translateY(20px); }
+    40%  { opacity: 1; transform: scale(1.08) translateY(-3px); }
+    47%  { opacity: 1; transform: scale(1) translateY(0); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .house { opacity: 0; transform: translateX(-70px) rotate(-3deg); animation: houseRun 10s ease-out forwards; }
+  @keyframes houseRun {
+    0%,31%  { opacity: 0; transform: translateX(-70px) rotate(-3deg); }
+    43%  { opacity: 1; transform: translateX(0) rotate(0deg); }
+    100% { opacity: 1; transform: translateX(0) rotate(0deg); }
+  }
+  .window-glow { fill: var(--cream200); opacity: 0; animation: glowRun 10s ease-out forwards; }
+  @keyframes glowRun { 0%,45% {opacity:0;} 55%{opacity:.9;} 100%{opacity:.9;} }
+
+  .bird { fill: none; stroke: var(--sage100); stroke-width: 5; stroke-linecap: round; opacity: 0; }
+  .b1 { animation: birdRun1 10s ease-in-out forwards; }
+  .b2 { animation: birdRun2 10s ease-in-out forwards; }
+  @keyframes birdRun1 {
+    0%,27%  { opacity: 0; transform: translate(-40px,0); }
+    31%  { opacity: 1; transform: translate(0,-14px); }
+    44%  { transform: translate(140px,10px); }
+    56%  { opacity: 0; transform: translate(280px,-8px); }
+    100% { opacity: 0; }
+  }
+  @keyframes birdRun2 {
+    0%,34%  { opacity: 0; transform: translate(-40px,20px); }
+    38%  { opacity: 1; transform: translate(0,0); }
+    50%  { transform: translate(130px,-16px); }
+    62%  { opacity: 0; transform: translate(260px,6px); }
+    100% { opacity: 0; }
+  }
+
+  /* ---------- particles / fireflies ---------- */
+  .particles { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .particle {
+    position: absolute; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--sage100); opacity: 0;
+    box-shadow: 0 0 8px 2px rgba(157,192,139,.65);
+    animation: driftRun 10s ease-in-out forwards;
+  }
+  @keyframes driftRun {
+    0%   { opacity: 0; transform: translate(0,0) scale(.6); }
+    8%   { opacity: .85; }
+    50%  { transform: translate(var(--dx), var(--dy)) scale(1); }
+    92%  { opacity: .7; }
+    100% { opacity: 0; transform: translate(calc(var(--dx) * 1.3), calc(var(--dy) * 1.3)) scale(.6); }
+  }
+
+  /* ---------- logo reveal ---------- */
+  .logo-stage {
+    position: relative; z-index: 4;
+    width: min(42vmin, 340px); height: min(42vmin, 340px);
+    opacity: 0; transform: scale(.6) translateY(0);
+    animation: logoRun 10s cubic-bezier(.22,.9,.3,1) forwards;
+  }
+  @keyframes logoRun {
+    0%,57%  { opacity: 0; transform: scale(.6); }
+    68%  { opacity: 1; transform: scale(1.05); }
+    74%  { transform: scale(1); }
+    89%  { opacity: 1; transform: scale(1) translateY(0); }
+    100% { opacity: 1; transform: scale(.86) translateY(-6%); }
+  }
+  .logo-stage img { width: 100%; height: 100%; display: block; border-radius: 50%; }
+  .ring { position: absolute; inset: -14%; border-radius: 50%; border: 2px solid var(--sage300); opacity: 0; transform: scale(.8); }
+  .ring1 { animation: ring1Run 10s ease-out forwards; }
+  .ring2 { animation: ring2Run 10s ease-out forwards; border-color: var(--cream200); }
+  @keyframes ring1Run { 0%,61% {opacity:0; transform:scale(.8);} 66%{opacity:.8; transform:scale(1.12);} 76%{opacity:0; transform:scale(1.32);} 100%{opacity:0;} }
+  @keyframes ring2Run { 0%,65% {opacity:0; transform:scale(.8);} 70%{opacity:.5; transform:scale(1.2);} 82%{opacity:0; transform:scale(1.42);} 100%{opacity:0;} }
+
+  /* ---------- tagline ---------- */
+  .tagline {
+    position: absolute; z-index: 4; left: 50%; bottom: 10%;
+    transform: translateX(-50%);
+    text-align: center; width: 90vw; max-width: 640px;
+    animation: taglineSettle 10s ease-out forwards;
+  }
+  @keyframes taglineSettle { 0%,89% { transform: translateX(-50%) translateY(0);} 100% { transform: translateX(-50%) translateY(-4%);} }
+  .line1 {
+    font-size: clamp(20px, 6.5vmin, 38px); font-weight: 800; letter-spacing: .5px;
+    color: var(--cream50); margin: 0 0 8px;
+  }
+  .line2 {
+    font-size: clamp(11px, 3.2vmin, 16px); font-weight: 500; letter-spacing: .3px;
+    color: var(--sage300); margin: 0;
+  }
+  .ch { display: inline-block; opacity: 0; transform: translateY(14px); transition: opacity .45s ease, transform .45s ease; }
+  .ch.show { opacity: 1; transform: translateY(0); }
+  .ch.sp { width: .32em; }
+
+  .controls {
+    position: fixed; left: 50%; bottom: 0; transform: translateX(-50%);
+    margin-bottom: 18px; display: flex; gap: 10px; z-index: 8;
+  }
+  button {
+    font-family: inherit; font-size: 14px; font-weight: 600;
+    padding: 10px 18px; border-radius: 999px;
+    border: 1.5px solid var(--sage300); background: var(--forest800); color: var(--cream50);
+    cursor: pointer;
+  }
+  button:active { transform: scale(0.97); }
+  .hint {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    color: var(--sage300); font-size: 12px; opacity: .8; text-align: center; padding: 0 16px; z-index: 8;
+  }
+</style>
+</head>
+<body>
+  <div class="hint">10-second brand film (auto: portrait for Shorts, landscape on desktop) · tap Replay, then screen-record</div>
+  <div class="stage" id="stage">
+    <div class="vignette"></div>
+
+    <!-- ===== Landscape / desktop layout ===== -->
+    <div class="farm-scene scene-wide">
+      <svg viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
+        <defs>
+          <radialGradient id="sunGlowWide" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#faf6ec" stop-opacity=".55"/>
+            <stop offset="100%" stop-color="#faf6ec" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <g class="sun-group fill-box">
+          <circle class="sun-glow" cx="500" cy="170" r="140" fill="url(#sunGlowWide)"/>
+          <circle class="sun" cx="500" cy="170" r="46"/>
+        </g>
+
+        <path class="row row1" pathLength="1" d="M 70 400 H 930"/>
+        <path class="row row2" pathLength="1" d="M 50 440 H 950"/>
+        <path class="row row3" pathLength="1" d="M 30 480 H 970"/>
+
+        <g transform="translate(150,400)"><g class="sprout sp1 fill-box"><path d="M0,0 q-10,-18 0,-26 q10,8 0,26 Z"/></g></g>
+        <g transform="translate(260,440)"><g class="sprout sp2 fill-box"><path d="M0,0 q-10,-18 0,-26 q10,8 0,26 Z"/></g></g>
+        <g transform="translate(370,400)"><g class="sprout sp3 fill-box"><path d="M0,0 q-10,-18 0,-26 q10,8 0,26 Z"/></g></g>
+        <g transform="translate(470,480)"><g class="sprout sp4 fill-box"><path d="M0,0 q-10,-18 0,-26 q10,8 0,26 Z"/></g></g>
+        <g transform="translate(580,440)"><g class="sprout sp5 fill-box"><path d="M0,0 q-10,-18 0,-26 q10,8 0,26 Z"/></g></g>
+        <g transform="translate(650,400)"><g class="sprout sp6 fill-box"><path d="M0,0 q-10,-18 0,-26 q10,8 0,26 Z"/></g></g>
+        <g transform="translate(300,480)"><g class="sprout sp7 fill-box"><path d="M0,0 q-10,-18 0,-26 q10,8 0,26 Z"/></g></g>
+        <g transform="translate(410,440)"><g class="sprout sp8 fill-box"><path d="M0,0 q-10,-18 0,-26 q10,8 0,26 Z"/></g></g>
+
+        <g transform="translate(830,330)"><g class="tree fill-box">
+          <rect x="-6" y="0" width="12" height="60" fill="#1c3f28"/>
+          <circle cx="0" cy="-10" r="42" fill="#9dc08b"/>
+          <circle cx="-30" cy="10" r="30" fill="#9dc08b"/>
+          <circle cx="30" cy="10" r="30" fill="#9dc08b"/>
+        </g></g>
+
+        <g transform="translate(110,300)"><g class="house fill-box">
+          <rect x="0" y="40" width="160" height="90" fill="#eee3c8"/>
+          <polygon points="-10,40 80,-20 170,40" fill="#1c3f28"/>
+          <rect x="68" y="80" width="26" height="50" fill="#1c3f28"/>
+          <rect class="window-glow" x="22" y="60" width="26" height="26"/>
+          <rect class="window-glow" x="112" y="60" width="26" height="26"/>
+        </g></g>
+
+        <g transform="translate(220,120)"><path class="bird b1 fill-box" d="M0,0 q10,-14 20,0 q10,-14 20,0"/></g>
+        <g transform="translate(560,90)"><path class="bird b2 fill-box" d="M0,0 q10,-14 20,0 q10,-14 20,0"/></g>
+      </svg>
+    </div>
+
+    <!-- ===== Portrait / YouTube Shorts layout (9:16) ===== -->
+    <div class="farm-scene scene-tall">
+      <svg viewBox="0 0 540 960" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
+        <defs>
+          <radialGradient id="sunGlowTall" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#faf6ec" stop-opacity=".55"/>
+            <stop offset="100%" stop-color="#faf6ec" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <g class="sun-group fill-box">
+          <circle class="sun-glow" cx="270" cy="190" r="120" fill="url(#sunGlowTall)"/>
+          <circle class="sun" cx="270" cy="190" r="40"/>
+        </g>
+
+        <path class="row row1" pathLength="1" d="M 50 560 H 490"/>
+        <path class="row row2" pathLength="1" d="M 40 610 H 500"/>
+        <path class="row row3" pathLength="1" d="M 30 660 H 510"/>
+
+        <g transform="translate(110,560)"><g class="sprout sp1 fill-box"><path d="M0,0 q-9,-16 0,-23 q9,7 0,23 Z"/></g></g>
+        <g transform="translate(200,610)"><g class="sprout sp2 fill-box"><path d="M0,0 q-9,-16 0,-23 q9,7 0,23 Z"/></g></g>
+        <g transform="translate(300,560)"><g class="sprout sp3 fill-box"><path d="M0,0 q-9,-16 0,-23 q9,7 0,23 Z"/></g></g>
+        <g transform="translate(400,660)"><g class="sprout sp4 fill-box"><path d="M0,0 q-9,-16 0,-23 q9,7 0,23 Z"/></g></g>
+        <g transform="translate(160,660)"><g class="sprout sp5 fill-box"><path d="M0,0 q-9,-16 0,-23 q9,7 0,23 Z"/></g></g>
+        <g transform="translate(430,610)"><g class="sprout sp6 fill-box"><path d="M0,0 q-9,-16 0,-23 q9,7 0,23 Z"/></g></g>
+        <g transform="translate(250,660)"><g class="sprout sp7 fill-box"><path d="M0,0 q-9,-16 0,-23 q9,7 0,23 Z"/></g></g>
+        <g transform="translate(350,610)"><g class="sprout sp8 fill-box"><path d="M0,0 q-9,-16 0,-23 q9,7 0,23 Z"/></g></g>
+
+        <g transform="translate(430,500) scale(0.85)"><g class="tree fill-box">
+          <rect x="-6" y="0" width="12" height="60" fill="#1c3f28"/>
+          <circle cx="0" cy="-10" r="42" fill="#9dc08b"/>
+          <circle cx="-30" cy="10" r="30" fill="#9dc08b"/>
+          <circle cx="30" cy="10" r="30" fill="#9dc08b"/>
+        </g></g>
+
+        <g transform="translate(70,470) scale(0.85)"><g class="house fill-box">
+          <rect x="0" y="40" width="160" height="90" fill="#eee3c8"/>
+          <polygon points="-10,40 80,-20 170,40" fill="#1c3f28"/>
+          <rect x="68" y="80" width="26" height="50" fill="#1c3f28"/>
+          <rect class="window-glow" x="22" y="60" width="26" height="26"/>
+          <rect class="window-glow" x="112" y="60" width="26" height="26"/>
+        </g></g>
+
+        <g transform="translate(120,300)"><path class="bird b1 fill-box" d="M0,0 q10,-14 20,0 q10,-14 20,0"/></g>
+        <g transform="translate(320,260)"><path class="bird b2 fill-box" d="M0,0 q10,-14 20,0 q10,-14 20,0"/></g>
+      </svg>
+    </div>
+
+    <div class="particles" id="particles"></div>
+
+    <div class="logo-stage" id="logoStage">
+      <div class="ring ring1"></div>
+      <div class="ring ring2"></div>
+      <img src="../logo/ahalya-logo-round-1024.png" alt="Ahalya Organics logo">
+    </div>
+
+    <div class="tagline">
+      <div class="line1" id="line1"></div>
+      <div class="line2" id="line2"></div>
+    </div>
+  </div>
+
+  <div class="controls"><button id="replayBtn">Replay</button></div>
+
+  <script>
+    const LINE1 = "Farm to Family";
+    const LINE2 = "Grown with care. Delivered with trust.";
+    const LINE1_START = 7600;   // ms
+    const LINE2_START = 8200;   // ms
+    const CHAR_STAGGER = 35;    // ms
+
+    function buildLine(el, text) {
+      el.innerHTML = '';
+      [...text].forEach((ch) => {
+        const span = document.createElement('span');
+        span.className = 'ch' + (ch === ' ' ? ' sp' : '');
+        span.textContent = ch === ' ' ? ' ' : ch;
+        el.appendChild(span);
+      });
+    }
+
+    const line1El = document.getElementById('line1');
+    const line2El = document.getElementById('line2');
+    buildLine(line1El, LINE1);
+    buildLine(line2El, LINE2);
+
+    let timers = [];
+    function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+    function revealLine(el, startMs) {
+      [...el.children].forEach((span, i) => {
+        timers.push(setTimeout(() => span.classList.add('show'), startMs + i * CHAR_STAGGER));
+      });
+    }
+
+    function resetChars() {
+      [...line1El.children, ...line2El.children].forEach((s) => s.classList.remove('show'));
+    }
+
+    const particlesWrap = document.getElementById('particles');
+    function buildParticles() {
+      particlesWrap.innerHTML = '';
+      const n = 10;
+      for (let i = 0; i < n; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        const left = 10 + Math.random() * 80;
+        const top = 20 + Math.random() * 60;
+        const dx = (Math.random() - 0.5) * 120;
+        const dy = -40 - Math.random() * 110;
+        p.style.left = left + '%';
+        p.style.top = top + '%';
+        p.style.setProperty('--dx', dx + 'px');
+        p.style.setProperty('--dy', dy + 'px');
+        p.style.animationDelay = (Math.random() * 0.6) + 's';
+        particlesWrap.appendChild(p);
+      }
+    }
+    buildParticles();
+
+    function restartCssAnimations() {
+      document.querySelectorAll(
+        '.farm-scene svg, .sun-group, .row1, .row2, .row3, .sprout, .tree, .house, .window-glow, .bird, .particle, .logo-stage, .ring, .tagline'
+      ).forEach((el) => {
+        el.style.animation = 'none';
+      });
+      // force reflow
+      void document.body.offsetHeight;
+      document.querySelectorAll(
+        '.farm-scene svg, .sun-group, .row1, .row2, .row3, .sprout, .tree, .house, .window-glow, .bird, .particle, .logo-stage, .ring, .tagline'
+      ).forEach((el) => {
+        el.style.animation = '';
+      });
+    }
+
+    function playSequence() {
+      clearTimers();
+      resetChars();
+      buildParticles();
+      restartCssAnimations();
+      revealLine(line1El, LINE1_START);
+      revealLine(line2El, LINE2_START);
+    }
+
+    document.getElementById('replayBtn').addEventListener('click', playSequence);
+    playSequence();
+  </script>
+</body>
+</html>

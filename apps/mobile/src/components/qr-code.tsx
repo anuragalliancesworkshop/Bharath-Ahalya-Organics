@@ -58,21 +58,24 @@ export function QrCode({ value, size = 200 }: { value: string; size?: number }) 
   const padding = Math.max(10, size * 0.07);
 
   return (
-    <Animated.View
-      style={{
-        padding,
-        borderRadius: (size + padding * 2) * 0.12,
-        backgroundColor: LIGHT,
-        borderWidth: 2,
-        borderColor: glow,
-        shadowColor: DARK,
-        shadowOpacity: 0.25,
-        shadowRadius: 10,
-        shadowOffset: { width: 0, height: 3 },
-        elevation: 4,
-        opacity: reveal,
-        transform: [{ scale: reveal.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }],
-      }}>
+    // Two nested Animated.Views, not one: `reveal` (opacity/scale) is native-driven and `pulse`
+    // (border colour) can only ever be JS-driven, and React Native can't split one component's
+    // style between the two drivers — doing that crashed the app the moment this card appeared
+    // ("JS driven animation on animated node that has been moved to native…", 2026-12-12).
+    <Animated.View style={{ opacity: reveal, transform: [{ scale: reveal.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }}>
+      <Animated.View
+        style={{
+          padding,
+          borderRadius: (size + padding * 2) * 0.12,
+          backgroundColor: LIGHT,
+          borderWidth: 2,
+          borderColor: glow,
+          shadowColor: DARK,
+          shadowOpacity: 0.25,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 3 },
+          elevation: 4,
+        }}>
       <View style={{ width: size, height: size, backgroundColor: LIGHT }}>
         {Array.from({ length: cells }, (_, row) => (
           <View key={row} style={{ flexDirection: 'row' }}>
@@ -109,6 +112,7 @@ export function QrCode({ value, size = 200 }: { value: string; size?: number }) 
           />
         </View>
       </View>
+      </Animated.View>
     </Animated.View>
   );
 }
